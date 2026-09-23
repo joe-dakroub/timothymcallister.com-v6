@@ -72,9 +72,14 @@ export async function saveEntry(db, { id = null, collection, attrs, body = '' })
  * than a silent overwrite, which is the right order of preference.
  */
 async function uniqueSlug(db, collection, base, id) {
+  // The slug itself and its `-2`, `-3` siblings, by prefix — not `LIKE`. D1 caps
+  // a LIKE pattern far below SQLite's default and refuses a longer one as "LIKE
+  // or GLOB pattern too complex"; a link's slug runs to 63 characters, so saving
+  // one was a 500 on D1 and nothing locally, where Miniflare keeps the default.
   const { results } = await db.prepare(
-    'SELECT slug FROM entries WHERE collection = ? AND slug LIKE ? AND id IS NOT ?',
-  ).bind(collection, `${base}%`, id).all();
+    `SELECT slug FROM entries
+     WHERE collection = ? AND id IS NOT ? AND (slug = ? OR substr(slug, 1, ?) = ?)`,
+  ).bind(collection, id, base, base.length + 1, `${base}-`).all();
 
   const taken = new Set(results.map((r) => r.slug));
   if (!taken.has(base)) return base;

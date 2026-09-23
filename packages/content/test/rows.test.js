@@ -119,3 +119,15 @@ test('the slug the editor submits does not become a file key', () => {
   );
   assert.equal(rows.entry.extra, '{}', 'and nothing left in the junk drawer');
 });
+
+test('no query matches with LIKE, which D1 limits and Miniflare does not', async () => {
+  // D1 refuses a LIKE pattern past a few dozen bytes as "LIKE or GLOB pattern too
+  // complex". Local D1 keeps SQLite's default, so a 63-character link slug saved
+  // in every test and was a 500 on the deployed CMS. A prefix is `substr`.
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('..', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const code = readFileSync(new URL(file, dir), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.doesNotMatch(code, /\bLIKE\b/, `${file} matches with LIKE`);
+  }
+});
