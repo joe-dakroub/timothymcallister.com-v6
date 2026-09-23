@@ -102,7 +102,7 @@ test('every page with something to play loads the player', () => {
   }
 });
 
-test('a concerto page shows its composer's bio when there is one to show', () => {
+test("a concerto page shows its composer's bio when there is one to show", () => {
   // v5 rendered the composer bios block on Project Encore only, so the bio on
   // the Adolphus Hailstork page never appeared. Blocks whose composer has no
   // bio or portrait still show nothing — a name under a heading says nothing.
