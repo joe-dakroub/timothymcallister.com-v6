@@ -2,6 +2,7 @@
   import { loadSnapshot, urlFor } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
   import { heroOf, pageAt } from '../lib/pages.js';
+  import { figure } from '../lib/quotes.js';
   import { image, prose, smartypants } from '../lib/site.js';
 
   // Every page reads this. It is one query set for the whole build, memoised in
@@ -118,14 +119,11 @@
       // empty `aria-label` on a div exposes a nameless region to a screen reader.
       alt: found.alt || null,
       role: found.alt ? 'img' : null,
-      quotes: quotes.map((quote) => ({
-        // Links are stripped in the hero: the quote sits over a photograph with
-        // no room for trailing attribution.
-        body: prose(quote.body).replace(/<a\b[^>]*>|<\/a>/g, '').replace(/<br\s*\/?>/gi, ' '),
-        source: smartypants(quote.source ?? ''),
-        author: quote.title,
-        title: quote.title,
-      })),
+      // v5's hero quote, `figure` with its links stripped: the quote sits over a
+      // photograph with no room for a trailing "Full review". Stripped means the
+      // whole link, text and all — dropping only the tags left the words behind,
+      // on four concerto pages.
+      quotes: quotes.map((quote) => ({ ...figure(quote, { stripLinks: true }), title: quote.title })),
     };
   }
 </script>

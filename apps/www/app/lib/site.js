@@ -19,6 +19,13 @@ export function ordinal(n) {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 }
 
+/** `2027-05-15` -> `May 15, 2027` — v5's `formatPlainDate`, which every news date used. */
+export function plainDate(value) {
+  const [y, m, d] = String(value ?? '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return String(value ?? '');
+  return `${MONTHS[m - 1]} ${d}, ${y}`;
+}
+
 /** `2027-05-15 19:30` -> `May 15th, 2027`. */
 export function longDate(value) {
   const [y, m, d] = String(value ?? '').slice(0, 10).split('-').map(Number);
@@ -102,39 +109,65 @@ export function srcset(key, widths, opts = {}) {
  * Used on plain text — a quote's citation, a publication name — and, through
  * `prose`, on rendered markup. See `prose` for why the order matters.
  */
-export function smartypants(text) {
-  // Text only, never markup. Several fields carry raw HTML — a `ticket_url`
-  // reading `Contact <a href="http://example.org">…</a> for details` — and
-  // curling the quotes around that `href` produced `href=”http://…”`, an anchor
-  // the browser will not follow. Splitting on tags with a capture group leaves
-  // them at the odd indices, untouched.
-  return String(text ?? '')
-    .split(/(<[^>]*>)/)
-    .map((part, i) => (i % 2 === 1 ? part : marks(part)))
-    .join('');
+/**
+ * v5's typographic pass, ported exactly: `--` to an en dash, `---` to an em dash,
+ * `...` to an ellipsis, and straight quotes curled. It reads HTML and changes
+ * only the text between tags, skipping `<pre>`, `<code>`, `<script>` and
+ * `<style>` whole, so an attribute value never reaches it.
+ *
+ * Applied to a raw field — a quote's source, a contact's name — it curls that
+ * field's quotes, as v5 did.
+ */
+export function smartypants(html) {
+  const source = String(html ?? '');
+  const out = [];
+  let i = 0;
+  while (i < source.length) {
+    const skip = source.slice(i).match(/^<(pre|code|script|style)\b[\s\S]*?<\/\1>/i);
+    if (skip) {
+      out.push(skip[0]);
+      i += skip[0].length;
+      continue;
+    }
+    if (source[i] === '<') {
+      const end = source.indexOf('>', i);
+      if (end >= 0) {
+        out.push(source.slice(i, end + 1));
+        i = end + 1;
+        continue;
+      }
+    }
+    const next = source.indexOf('<', i);
+    const stop = next < 0 ? source.length : next;
+    out.push(marks(source.slice(i, stop)));
+    i = stop;
+  }
+  return out.join('');
 }
 
 const marks = (text) => text
   .replace(/---/g, '—')
-  .replace(/(^|[-—\s(["])'/g, '$1‘')
-  .replace(/'/g, '’')
-  .replace(/(^|[-—/[(‘\s])"/g, '$1“')
-  .replace(/"/g, '”')
-  .replace(/\.\.\./g, '…');
+  .replace(/--/g, '–')
+  .replace(/\.{3}/g, '…')
+  .replace(/(^|[-\s(\[—–])"(\S)/g, '$1“$2')
+  .replace(/(\S)"/g, '$1”')
+  .replace(/(^|[-\s(\[—–])'(\S)/g, '$1‘$2')
+  .replace(/(\w)'(\w)/g, '$1’$2')
+  .replace(/(\S)'/g, '$1’');
 
 /**
- * The typographic pass, then markdown — in that order, deliberately.
+ * Markdown, then the typographic pass — v5's order, kept for the sake of
+ * publishing exactly what v5 did.
  *
- * The old build ran them the other way round, and that quietly defeated the
- * pass: `marked` escapes an apostrophe to `&#39;`, so by the time smartypants
- * saw the rendered markup there was nothing left to curl. The published site has
- * straight apostrophes throughout for no better reason than that.
- *
- * Running it on the source is what the pass is for, and it is the one place this
- * port deliberately changes what a page says rather than how it is built.
+ * In this order the pass curls no quotes in a body: `marked` has already
+ * escaped every quote to an entity, and the pass sees `&#39;`, not `'`. So a
+ * body keeps straight quotes and gets its dashes and ellipses, which is what the
+ * published site has always shown. Running the pass on the source first would
+ * curl them — this port did that for a while, and it made thirteen pages differ
+ * from v5 by their apostrophes alone.
  */
 export function prose(source) {
-  return renderMarkdown(smartypants(source));
+  return smartypants(renderMarkdown(source));
 }
 
 /**

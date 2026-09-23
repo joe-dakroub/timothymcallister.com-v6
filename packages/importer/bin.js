@@ -15,7 +15,7 @@ import { canonicalize } from './canonicalize.js';
 import { importTree } from './import.js';
 import { exportTree } from './export.js';
 import { diffSemantics, diffTrees, invariants } from './verify.js';
-import { compareOrder, compareSites } from './html.js';
+import { EXPECTED_TEXT_DIFFERENCES, compareOrder, compareSites, compareText } from './html.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SOURCE = process.env.TMC_CONTENT
@@ -99,7 +99,11 @@ const commands = {
     console.log();
     report('tier 2b  the same things in the same order', order);
 
-    if (problems.length || order.length) process.exitCode = 1;
+    const text = compareText(before, after);
+    report('tier 2c  the same text, word for word', text);
+    for (const [url, why] of Object.entries(EXPECTED_TEXT_DIFFERENCES)) console.log(`    (expected: ${url} — ${why})`);
+
+    if (problems.length || order.length || text.length) process.exitCode = 1;
   },
 
   async inventory() {

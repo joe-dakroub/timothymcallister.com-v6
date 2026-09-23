@@ -97,7 +97,9 @@ export function externalLink(link) {
   return {
     title: link.title,
     url: link.link_url,
-    citation: source && when ? `${source}, ${when}` : source || when,
+    // v5 wrote a citation only for a link with a source, and the month only
+    // after one: a month on its own is not shown.
+    citation: source ? (when ? `${source}, ${when}` : source) : '',
   };
 }
 

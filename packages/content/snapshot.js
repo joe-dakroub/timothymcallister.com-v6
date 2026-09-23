@@ -170,8 +170,11 @@ function sorterFor(kind) {
   // tie kept file order.
   const byFile = (a, b) => String(a.filename).localeCompare(String(b.filename));
 
+  // A tie on the date keeps file order, both ways round — which is how the live
+  // site orders two applause quotes dated 2022-04-09: J. Kosman's file,
+  // `2022-04-09-j-kosman.md`, before Harvey Steiman's, `harvey-steiman.md`.
   if (kind === 'date-desc') {
-    return (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')) || bySlug(a, b);
+    return (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')) || byFile(a, b);
   }
   if (kind === 'date-asc') {
     return (a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')) || byFile(a, b);

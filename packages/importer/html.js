@@ -172,3 +172,102 @@ export function compareOrder(oldRoot, newRoot) {
   }
   return problems;
 }
+
+/**
+ * Pages whose text is meant to differ from v5's, and why. Anything not listed
+ * here that differs is a failure.
+ */
+export const EXPECTED_TEXT_DIFFERENCES = {
+  // Asked for: v5 rendered the composer bios block on Project Encore only, so
+  // the bio written for Hailstork never appeared on his concerto page.
+  '/concerto-offerings/adolphus-hailstork/': 'the composer bio v5 never showed',
+  // 73 events carry prose in `ticket_url`. v5 made each a "Ticket information"
+  // button linking to that prose as a relative URL — a 404 — and this shows the
+  // prose instead. The other 116 buttons are unchanged.
+  '/performances/': 'ticket details shown as text where v5 linked them to a 404',
+};
+
+/**
+ * Tier 2c: the same text, word for word, in order.
+ *
+ * Tier 2 compares each page as a bag of words of four letters or more, so it
+ * could not see a date that gained an ordinal (`May 14th`), a `--` that stopped
+ * becoming an en dash, curled apostrophes on thirteen pages, a hero quote that
+ * kept "Full review", or a month printed without its citation. This compares
+ * the visible text as a sequence of words and marks — short words, numbers and
+ * punctuation included.
+ *
+ * @returns {string[]} one line per page whose text differs unexpectedly
+ */
+export function compareText(oldRoot, newRoot, expected = EXPECTED_TEXT_DIFFERENCES) {
+  const before = pages(oldRoot);
+  const after = pages(newRoot);
+  const problems = [];
+
+  const tokens = (html) => html
+    .replace(/<(script|style|template|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi, (m, n) => decodeEntity(n) ?? m)
+    .match(/[\p{L}\p{N}’‘'“”"]+|[^\p{L}\p{N}\s]/gu) ?? [];
+
+  for (const [url, html] of before) {
+    if (!after.has(url)) {
+      problems.push(`${url} is missing`);
+      continue;
+    }
+    if (expected[url]) continue;
+    const a = tokens(html);
+    const b = tokens(after.get(url));
+    const at = a.findIndex((t, i) => t !== b[i]);
+    if (at >= 0 || a.length !== b.length) {
+      const i = at >= 0 ? at : Math.min(a.length, b.length);
+      problems.push(`${url} differs at word ${i}: v5 «${a.slice(Math.max(0, i - 4), i + 6).join(' ')}» — now «${b.slice(Math.max(0, i - 4), i + 6).join(' ')}»`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * An entity's character, as a browser reads it: numeric, or any name HTML
+ * defines. Tier 2's table folds curly quotes into straight ones on purpose;
+ * tier 2c must not, since a curled apostrophe is exactly what it looks for.
+ */
+function decodeEntity(name) {
+  if (name[0] === '#') {
+    const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return Number.isFinite(code) ? String.fromCodePoint(code) : null;
+  }
+  return NAMED[name] ?? null;
+}
+
+const NAMED = {
+  "aacute": "á",
+  "amp": "&",
+  "apos": "'",
+  "auml": "ä",
+  "bull": "•",
+  "ccedil": "ç",
+  "copy": "©",
+  "eacute": "é",
+  "egrave": "è",
+  "gt": ">",
+  "hellip": "…",
+  "ldquo": "“",
+  "lsquo": "‘",
+  "lt": "<",
+  "mdash": "—",
+  "middot": "·",
+  "nbsp": " ",
+  "ndash": "–",
+  "ntilde": "ñ",
+  "oacute": "ó",
+  "ouml": "ö",
+  "quot": "\"",
+  "rdquo": "”",
+  "reg": "®",
+  "rsquo": "’",
+  "szlig": "ß",
+  "trade": "™",
+  "uuml": "ü"
+};
