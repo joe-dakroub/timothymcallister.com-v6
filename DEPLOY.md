@@ -129,7 +129,8 @@ they stay deployed afterwards — moving a custom domain back is the rollback.
 `wrangler d1 export` refuses a database with a virtual table in it, so the load
 is a dump of the verified local database's rows, written parents first, and run
 with `wrangler d1 execute --remote --file`. The FTS triggers fill the search
-index as the rows go in. `scripts/dump-rows.sh` writes the file.
+index as the rows go in. `scripts/dump-rows.js` writes the file; its header has the
+commands.
 
 The old repository stays as the content backup for one release cycle. Nothing
 reads it after cutover.
