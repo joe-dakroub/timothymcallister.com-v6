@@ -18,8 +18,8 @@ import { COLLECTIONS } from '@tmc/content/schema';
 // number here moves when a file is added there — `news`, `performances` and
 // `recordings` each gained one or more after the migration was first verified.
 const EXPECTED = {
-  pages: 29, news: 26, performances: 817, recordings: 54, quotes: 149, premieres: 163,
-  'premiere-categories': 3, 'composers-performers': 152, producers: 23, links: 28,
+  pages: 29, news: 26, performances: 824, recordings: 54, quotes: 149, premieres: 164,
+  'premiere-categories': 3, 'composers-performers': 153, producers: 23, links: 28,
   'live-excerpts': 20, contacts: 5, 'social-links': 5,
 };
 
