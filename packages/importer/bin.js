@@ -15,7 +15,7 @@ import { canonicalize } from './canonicalize.js';
 import { importTree } from './import.js';
 import { exportTree } from './export.js';
 import { diffSemantics, diffTrees, invariants } from './verify.js';
-import { compareSites } from './html.js';
+import { compareOrder, compareSites } from './html.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SOURCE = process.env.TMC_CONTENT
@@ -94,7 +94,12 @@ const commands = {
     // reads as 100%. "Complete" has to mean nothing missing at all.
     const complete = rows.filter((r) => !r.words && !r.links && !r.images).length;
     console.log(`\n${complete}/${rows.length} pages carry everything the old page did`);
-    if (problems.length) process.exitCode = 1;
+
+    const order = compareOrder(before, after);
+    console.log();
+    report('tier 2b  the same things in the same order', order);
+
+    if (problems.length || order.length) process.exitCode = 1;
   },
 
   async inventory() {

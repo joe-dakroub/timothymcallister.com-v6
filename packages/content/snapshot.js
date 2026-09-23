@@ -114,7 +114,13 @@ async function read(db) {
   }
 
   const of = (collection) => [...byId.values()].filter((e) => e.collection === collection);
-  const sorted = (collection) => of(collection).sort(sorterFor(COLLECTIONS[collection].sort));
+  // The site's order, which is not always the CMS list's: `siteSort` where v5's
+  // build ordered a collection differently from the admin's list, `sort` where
+  // the two agree.
+  const sorted = (collection) => {
+    const c = COLLECTIONS[collection];
+    return of(collection).sort(sorterFor(c.siteSort ?? c.sort));
+  };
 
   const pages = new Map(of('pages').map((page) => [page.slug, page]));
   for (const page of pages.values()) page.parent = page.parent_id ? byId.get(page.parent_id) : null;
@@ -160,10 +166,17 @@ function stripEntryId(row) {
  */
 function sorterFor(kind) {
   const bySlug = (a, b) => String(a.slug).localeCompare(String(b.slug));
+  // v5 read each collection's directory in name order and sorted stably, so a
+  // tie kept file order.
+  const byFile = (a, b) => String(a.filename).localeCompare(String(b.filename));
 
   if (kind === 'date-desc') {
     return (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')) || bySlug(a, b);
   }
+  if (kind === 'date-asc') {
+    return (a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')) || byFile(a, b);
+  }
+  if (kind === 'filename') return byFile;
   if (kind === 'order') return (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || bySlug(a, b);
   return (a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')) || bySlug(a, b);
 }

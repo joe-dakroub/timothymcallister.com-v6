@@ -125,3 +125,50 @@ export function compareSites(oldRoot, newRoot) {
   report.sort((a, b) => a.kept - b.kept);
   return { problems, report };
 }
+
+/**
+ * Tier 2b: the same things in the same order.
+ *
+ * `compareSites` reads each page as a bag, so a list that came out reversed
+ * reads as complete — every word is there. That is how `/performances/` shipped
+ * newest first when v5 listed them oldest first, and how the social icons lost
+ * their order on every page. This compares three sequences per page — the links,
+ * the `<time>` values and the headings — keeping only what both pages have, so a
+ * word added or dropped is tier 2's business and a reordering is this one's.
+ *
+ * @returns {string[]} one line per sequence that differs
+ */
+export function compareOrder(oldRoot, newRoot) {
+  const before = pages(oldRoot);
+  const after = pages(newRoot);
+  const problems = [];
+
+  const clean = (s) => s.replace(/<[^>]+>/g, '').replace(/&([a-z#0-9]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? ' ')
+    .replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  const sequences = (html) => {
+    const body = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+    return {
+      links: [...body.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((m) => m[1].replace(/[?#].*$/, '').replace(/\/$/, '')),
+      times: [...body.matchAll(/<time\b[^>]*\bdatetime="([^"]+)"/g)].map((m) => m[1].slice(0, 10)),
+      headings: [...body.matchAll(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/g)].map((m) => clean(m[1])),
+    };
+  };
+  // Each item's first appearance, among the items both sides have.
+  const common = (a, b) => {
+    const other = new Set(b);
+    return [...new Set(a.filter((x) => other.has(x)))];
+  };
+
+  for (const [url, html] of before) {
+    if (!after.has(url)) continue;
+    const a = sequences(html);
+    const b = sequences(after.get(url));
+    for (const kind of ['links', 'times', 'headings']) {
+      const x = common(a[kind], b[kind]);
+      const y = common(b[kind], a[kind]);
+      const at = x.findIndex((item, i) => item !== y[i]);
+      if (at >= 0) problems.push(`${url} ${kind} differ from #${at}: v5 ${x.slice(at, at + 2).join(' | ')} — now ${y.slice(at, at + 2).join(' | ')}`);
+    }
+  }
+  return problems;
+}

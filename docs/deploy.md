@@ -92,6 +92,12 @@ Secrets (`npx wrangler secret put NAME --config apps/cms/wrangler.json`):
 | `DEPLOY_HOOK` | the Workers Build deploy hook, so a save rebuilds the site |
 | `COOKIE_SECRET` | signs cookies; nothing uses one yet |
 
+The CMS also rebuilds the site every night: a cron trigger in `wrangler.json`
+(`5 5 * * *`, after midnight in Detroit in summer and winter) calls the same
+`DEPLOY_HOOK` a save does. The site is files, and a concert is tagged
+"upcoming" by the build that wrote it — without a nightly build a past concert
+keeps the tag until someone next saves.
+
 `TEAM_DOMAIN` is a plain var in `wrangler.json`. Both it and `POLICY_AUD` must be
 present or every request is answered with a 500 — the guard fails closed, because
 the version this replaces trusted an unverified header.

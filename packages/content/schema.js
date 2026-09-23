@@ -42,7 +42,10 @@
  * @property {Record<string, Field>} fields   keyed by dotted path in the file
  * @property {string[]} list         field paths the index table shows, in order
  * @property {string} [bodyLabel]    what the markdown body is called here
- * @property {'title'|'date-desc'|'order'} sort
+ * @property {'title'|'date-desc'|'order'} sort   the CMS list's order
+ * @property {'date-asc'|'filename'|'order'} [siteSort] the site's order, where
+ *   v5's build ordered the collection differently from the admin's list. The
+ *   site reads `siteSort ?? sort`; the CMS reads `sort` alone.
  * @property {string[]} searchable   dotted paths whose text feeds search_doc
  * @property {string[]} [form]       the editor's field order, where it is not the
  *   `fields` order: the order the old admin's shell listed them in. `body` and
@@ -130,6 +133,8 @@ export const COLLECTIONS = {
       published: { col: 'entries.published', kind: 'published' },
     },
     list: ['date', 'title', 'location', 'published'],
+    // The CMS lists the newest first; the site, as v5 did, the oldest first.
+    siteSort: 'date-asc',
     form: ['title', 'date', 'venue', 'event_url', 'ticket_url', 'body'],
     bodyLabel: 'Description (markdown)',
     sort: 'date-desc',
@@ -366,6 +371,8 @@ export const COLLECTIONS = {
       published: { col: 'entries.published', kind: 'published' },
     },
     list: ['title', 'name', 'email', 'published'],
+    // v5 showed contacts in file order — Manager first — and the CMS by title.
+    siteSort: 'filename',
     sort: 'title',
     searchable: ['title', 'name', 'organization'],
     form: ['title', 'name', 'email', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'image'],
@@ -391,6 +398,9 @@ export const COLLECTIONS = {
     },
     list: ['title', 'url', 'published'],
     sort: 'title',
+    // The CMS lists social links by name, as the old admin did; the site draws
+    // them in their `order`, as v5 did — X first.
+    siteSort: 'order',
     searchable: ['title'],
   },
 };

@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { EXPECTED } from '../../../packages/importer/verify.js';
 
 const ROOT = 'dist/static';
 
@@ -60,9 +61,9 @@ test('no page carries a broken attribute from content', () => {
 
 test('the performance list is complete and dated in the venue’s own time', () => {
   const html = pages.get('/performances/');
-  // Tracks the content tree, which still grows until cutover. `EXPECTED` in
-  // `packages/importer/verify.js` holds the same number.
-  assert.equal((html.match(/class="performance-item"/g) ?? []).length, 817);
+  // Tracks the content tree, which still grows until cutover — read from the
+  // importer's `EXPECTED`, which a reload updates, rather than written twice.
+  assert.equal((html.match(/class="performance-item"/g) ?? []).length, EXPECTED.performances);
   // 19:30 at the venue is 7:30 PM on the page, whatever timezone built it.
   assert.match(html, /<span class="time">7:30 PM<\/span>/);
 });

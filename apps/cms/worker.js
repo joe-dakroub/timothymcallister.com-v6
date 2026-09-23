@@ -42,4 +42,16 @@ function appFor(env) {
 
 export default {
   fetch: (request, env, ctx) => appFor(env).fetch(request, env, ctx),
+
+  // The nightly rebuild. The site is files, and a concert is "upcoming" in the
+  // file written before it happened — so without a build after each midnight a
+  // past concert keeps its tag until someone next saves. The cron in
+  // `wrangler.json` fires at 05:05 UTC, after midnight in Detroit summer or
+  // winter; the hook is the same one every save calls.
+  async scheduled(controller, env, ctx) {
+    if (!env.DEPLOY_HOOK) return;
+    ctx.waitUntil(fetch(env.DEPLOY_HOOK, { method: 'POST' }).then((res) => {
+      if (!res.ok) throw new Error(`Nightly rebuild: the deploy hook returned ${res.status}`);
+    }));
+  },
 };

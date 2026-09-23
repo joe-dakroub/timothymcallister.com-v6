@@ -68,7 +68,17 @@
           "pattern": "cms-staging.timothymcallister.com",
           "custom_domain": true
         }
-      ]
+      ],
+      "triggers": {
+        "crons": [
+          "5 5 * * *"
+        ]
+      }
     }
+  },
+  "triggers": {
+    "crons": [
+      "5 5 * * *"
+    ]
   }
 }

@@ -5,6 +5,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from '@transclude/core/production';
 import { disposeLocalD1 } from '@tmc/content/d1-local';
+import { EXPECTED } from '../../../packages/importer/verify.js';
 
 after(disposeLocalD1);
 
@@ -27,7 +28,7 @@ test('an unknown collection is a 404, not a crash', async () => {
 
 test('paging a large collection reports the whole total', async () => {
   const { html } = await get('/collections/performances?page=2');
-  assert.match(html, /of 817/);
+  assert.match(html, new RegExp(`of ${EXPECTED.performances}\\b`));
   assert.match(html, /class="page-btn active"[^>]*>2</, 'page 2 is the current one');
 });
 

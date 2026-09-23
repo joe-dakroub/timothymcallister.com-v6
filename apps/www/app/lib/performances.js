@@ -106,3 +106,17 @@ export function mapData(performances, scope, today) {
 /** Every year that has a concert in it, newest first. */
 export const years = (performances) =>
   [...new Set(performances.map((p) => String(p.date ?? '').slice(0, 4)))].filter(Boolean).sort().reverse();
+
+/**
+ * Today in Detroit, as `YYYY-MM-DD` — the day "upcoming" is measured from.
+ *
+ * Not `toISOString()`, which is UTC: a save at 9pm Eastern builds the site on
+ * tomorrow's UTC date, and that evening's concert lost its tag hours early.
+ * Fixed once per build by each caller, so a build that straddles midnight marks
+ * every concert against the same day.
+ */
+export function siteToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Detroit', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
+}

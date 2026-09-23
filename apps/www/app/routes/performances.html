@@ -1,7 +1,7 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
-  import { describe, mapData, years } from '../lib/performances.js';
+  import { describe, mapData, siteToday, years } from '../lib/performances.js';
   import { envVar } from '../lib/db.js';
 
   // A page whose template needs its own markup gets its own route. The URL is the
@@ -14,7 +14,7 @@
 
     // Fixed for the whole build rather than read per item: a build that straddles
     // midnight would otherwise mark two concerts differently for the same day.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = siteToday();
     const all = site.performances;
     const upcoming = all.filter((p) => String(p.date ?? '').slice(0, 10) >= today).length;
     const seasons = years(all);

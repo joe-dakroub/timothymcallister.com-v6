@@ -2,7 +2,7 @@
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db, envVar } from '../lib/db.js';
   import { blockOf } from '../lib/pages.js';
-  import { describe, mapData } from '../lib/performances.js';
+  import { describe, mapData, siteToday } from '../lib/performances.js';
   import { card } from '../lib/recordings.js';
   import { asset, image, longDate, prose } from '../lib/site.js';
 
@@ -12,7 +12,7 @@
     const site = await loadSnapshot(await db());
     const page = site.pages.get('home');
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = siteToday();
     const year = today.slice(0, 4);
 
     // This year's concerts only. The full list is its own page; the home page is

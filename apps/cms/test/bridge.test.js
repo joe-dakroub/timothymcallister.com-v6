@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { app } from '@transclude/core/production';
 import { disposeLocalD1 } from '@tmc/content/d1-local';
+import { EXPECTED } from '../../../packages/importer/verify.js';
 
 // workerd is a child process. Without this the run passes and then hangs, which
 // reads as a broken test rather than an open handle.
@@ -38,6 +39,6 @@ test('the same page renders off Node as it does off workerd', async () => {
   // leaking once is enough to make an exact count fail for reasons that have
   // nothing to do with the bridge. Performances is the largest collection and
   // nothing writes to it.
-  assert.match(html, /Performances<\/a>\s*<span class="count">817</, 'the loader read the local D1');
+  assert.match(html, new RegExp(`Performances</a>\\s*<span class="count">${EXPECTED.performances}<`), 'the loader read the local D1');
   assert.match(html, /\/collections\/social-links/, 'every collection is listed, empty or not');
 });
