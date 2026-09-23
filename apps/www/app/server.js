@@ -21,7 +21,9 @@ export default function server(app) {
   // was published as a download and every header in it was lost. They are set
   // here instead, on every response the app makes, as v5 wrote them — with one
   // addition: `'inline-speculation-rules'`, which lets the framework's inline
-  // prefetch rules run under a policy that otherwise refuses inline script.
+  // prefetch rules run under a policy that otherwise refuses inline script —
+  // and one removal: Cloudflare's Web Analytics hosts. Its automatic setup is
+  // off, so nothing loads the beacon or reports to it.
   app.use('*', async (c, next) => {
     await next();
 
@@ -61,12 +63,12 @@ const SECURITY_HEADERS = [
   ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()'],
   ['Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' 'inline-speculation-rules' 'wasm-unsafe-eval' https://maps.googleapis.com https://static.cloudflareinsights.com",
+    "script-src 'self' 'inline-speculation-rules' 'wasm-unsafe-eval' https://maps.googleapis.com",
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     'img-src \'self\' data: blob: https:',
     "font-src 'self' https://fonts.gstatic.com",
-    "connect-src 'self' data: blob: https://*.googleapis.com https://cloudflareinsights.com",
+    "connect-src 'self' data: blob: https://*.googleapis.com",
     "media-src 'self' https://media.timothymcallister.com",
     'frame-src https://www.youtube-nocookie.com',
     "object-src 'none'",

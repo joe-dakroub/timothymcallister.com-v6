@@ -150,6 +150,8 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
   assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  // Web Analytics is off, so its hosts are not allowed either.
+  assert.doesNotMatch(res.headers.get('content-security-policy') ?? '', /cloudflareinsights/);
 
   assert.equal((await app.request('http://localhost/_headers')).status, 404);
 });
