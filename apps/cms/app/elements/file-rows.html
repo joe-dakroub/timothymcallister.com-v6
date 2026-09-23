@@ -1,0 +1,189 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  export const prototype = {
+    // Drag to reorder a block's file or photo rows, by the grip the old widget
+    // had.
+    //
+    // The rows are server-rendered and their names carry their position
+    // (`blocks[2].rows[0].file`), so moving a row means renumbering the names —
+    // that is what the server reads, and a row that looked moved but submitted
+    // in its old place would be worse than no dragging at all.
+    //
+    // With no JavaScript there is no reorder, the same as the old admin.
+    // Clearing a path still removes a row, and ✕ is a real submit button.
+    connected({ signal }) {
+      const list = /** @type {HTMLUListElement} */ (this.querySelector('ul'));
+
+      /** @type {HTMLElement|null} */
+      let dragged = null;
+      let onGrip = false;
+
+      const renumber = () => {
+        [...list.children].forEach((li, index) => {
+          for (const field of /** @type {NodeListOf<HTMLInputElement>} */ (li.querySelectorAll('[name]'))) {
+            // The row's own fields, and the ✕, whose intent is `block:row:2:0`.
+            field.name = field.name.startsWith('block:row:')
+              ? field.name.replace(/:\d+$/, `:${index}`)
+              : field.name.replace(/rows\[\d+\]/, `rows[${index}]`);
+          }
+        });
+      };
+
+      this.addEventListener(
+        'pointerdown',
+        (event) => {
+          onGrip = Boolean(closest(event, '.file-list-grip'));
+          // The grip is on a span, so the row has to opt in for the drag to
+          // start at all — and opt out again, or the inputs stop taking a text
+          // selection.
+          const li = closest(event, 'li');
+          if (li) li.draggable = onGrip;
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'dragstart',
+        (event) => {
+          const li = closest(event, 'li');
+          if (!onGrip || !li) {
+            event.preventDefault();
+            return;
+          }
+          // The block list listens for dragstart too, and would cancel this one.
+          event.stopPropagation();
+          dragged = li;
+          li.classList.add('dragging');
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'dragover',
+        (event) => {
+          const li = closest(event, 'li');
+          if (!dragged || !li || li === dragged) return;
+
+          event.preventDefault();
+          const box = li.getBoundingClientRect();
+          const after = event.clientY > box.top + box.height / 2;
+          li.classList.toggle('drop-before', !after);
+          li.classList.toggle('drop-after', after);
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'dragleave',
+        (event) => {
+          closest(event, 'li')?.classList.remove('drop-before', 'drop-after');
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'drop',
+        (event) => {
+          const li = closest(event, 'li');
+          if (!dragged || !li || li === dragged) return;
+
+          event.preventDefault();
+          if (li.classList.contains('drop-after')) li.after(dragged);
+          else li.before(dragged);
+
+          dragged = null;
+          renumber();
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'dragend',
+        (event) => {
+          event.stopPropagation();
+          for (const el of this.querySelectorAll('.dragging, .drop-before, .drop-after')) {
+            el.classList.remove('dragging', 'drop-before', 'drop-after');
+          }
+          for (const li of list.children) /** @type {HTMLElement} */ (li).draggable = false;
+          dragged = null;
+        },
+        { signal },
+      );
+
+      // ✕ takes the row out where it is, as the old widget did, and the rest
+      // close up. With no script the same button submits `block:row`.
+      this.addEventListener(
+        'click',
+        (event) => {
+          const remove = closest(event, '.file-list-remove');
+          const li = remove?.closest('li');
+          if (!li) return;
+          event.preventDefault();
+          li.remove();
+          renumber();
+        },
+        { signal },
+      );
+
+      // The old widget's "+ Add file": the gallery opens for a new row, and the
+      // row stays only if a file is chosen. The page renders a trailing blank row
+      // for this with no script; here it is the pattern each new row is copied
+      // from, and the button stands where it was.
+      const pathOf = (/** @type {Element} */ li) => /** @type {HTMLInputElement} */ (li.querySelector('.file-list-path'));
+      const blank = /** @type {HTMLElement|null} */ (list.lastElementChild);
+      if (!blank || pathOf(blank).value.trim()) return undefined;
+
+      blank.remove();
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'btn-link';
+      add.textContent = '+ Add file';
+      list.after(add);
+
+      let serial = 0;
+      add.addEventListener(
+        'click',
+        () => {
+          const row = /** @type {HTMLElement} */ (blank.cloneNode(true));
+
+          // A copy has the pattern's ids, and the gallery is found by id — so
+          // the copy gets its own before it is connected and upgraded.
+          const was = pathOf(blank).id;
+          const id = `${was}-new${++serial}`;
+          pathOf(row).id = id;
+          row.querySelector('media-browse')?.setAttribute('target', id);
+          for (const el of row.querySelectorAll(`[id="pick-${was}"]`)) el.id = `pick-${id}`;
+          for (const el of row.querySelectorAll(`[commandfor="pick-${was}"]`)) el.setAttribute('commandfor', `pick-${id}`);
+
+          list.append(row);
+          renumber();
+
+          const dialog = /** @type {HTMLDialogElement|null} */ (row.querySelector('dialog'));
+          if (!dialog) return;
+          dialog.addEventListener(
+            'close',
+            () => {
+              if (pathOf(row).value.trim()) return;
+              row.remove();
+              renumber();
+            },
+            { once: true },
+          );
+          dialog.showModal();
+        },
+        { signal },
+      );
+
+      // Run again on every reconnect, so put back what this took out.
+      return () => {
+        add.remove();
+        list.append(blank);
+        renumber();
+      };
+    },
+  };
+</script>
+
+<slot></slot>

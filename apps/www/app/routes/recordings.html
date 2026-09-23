@@ -1,0 +1,73 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { card } from '../lib/recordings.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('recordings');
+
+    return {
+      title: page?.title ?? 'Recordings',
+      recordings: site.recordings.map((recording) => card(recording)),
+    };
+  };
+</script>
+
+
+<section class="page-recordings">
+  <div class="container">
+    <h1>${title}</h1>
+  </div>
+  <!-- A list, and one `.container` per row rather than one around them all: the
+       row is what `recordings.js` observes and what carries the vertical rhythm
+       (`.recording-item` pads its own block), and the container inside it is
+       zeroed by the stylesheet so the two do not stack. -->
+  <ul class="recording-list" id="recordings-list">
+    <li
+      each="recording of recordings"
+      key="recording.slug"
+      class="recording-item"
+      id="${recording.slug}"
+      data-image="${recording.artwork}"
+    >
+      <div class="container">
+        <article class="recording-card">
+          <div class="cover">
+            <img alt="" loading="lazy" src="${recording.artwork}" width="800" height="800" />
+            <div if="recording.sample" class="audio-overlay">
+              <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
+              <button
+                class="audio-button"
+                data-size="lg"
+                data-url="${recording.sample}"
+                aria-pressed="false"
+                aria-label="Play sample of ${recording.title}"
+              >
+                <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+              </button>
+            </div>
+          </div>
+          <div class="body">
+            <p if="recording.eyebrow" class="eyebrow">${recording.eyebrow}</p>
+            <h2>${recording.title}</h2>
+            <div class="prose">${html(recording.body)}</div>
+            <a
+              if="recording.more"
+              class="ghost-button"
+              href="${recording.more}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="More about ${recording.title}"
+              >More</a
+            >
+          </div>
+        </article>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<script src="/js/audio-player.js" type="module"></script>
+<script src="/js/recordings.js" type="module"></script>

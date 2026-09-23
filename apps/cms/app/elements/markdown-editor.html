@@ -1,0 +1,224 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  export const prototype = {
+    // The markdown field, in the shape the stylesheet already knows: a
+    // `.md-editor` with a toolbar of tabs and actions, the textarea, and a
+    // preview pane.
+    //
+    // The textarea inside is real and named, so the field submits whether or not
+    // any of this runs. What this adds is the toolbar and a preview — and the
+    // preview is rendered by the server, through the same markdown function the
+    // site renders with. The old admin had a 78-line reimplementation for this
+    // that disagreed with the real one on anything neither author had thought
+    // about.
+    connected({ signal }) {
+      // One modal for the page, however many editors are on it. A `<dialog>` would
+      // be the modern answer, but `.md-modal` is `display: flex` unconditionally —
+      // it would show through a closed dialog — and the point here is that the
+      // stylesheet ports untouched.
+      //
+      // One modal, but the Escape listener is this element's: it goes on
+      // `document`, so it needs the `signal` that only `connected` is handed.
+      function openCheatsheet() {
+        let modal = document.getElementById('md-cheatsheet-modal');
+
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'md-cheatsheet-modal';
+          modal.className = 'md-modal';
+          modal.innerHTML = `
+            <div class="md-modal-card" role="dialog" aria-modal="true" aria-label="Markdown Cheatsheet">
+              <button type="button" class="md-modal-close" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
+                </svg>
+              </button>
+              <h2>Markdown Cheatsheet</h2>
+              <p>Markdown is a text-to-HTML markup syntax. Write using a plain, easy-to-read format that converts to valid HTML.</p>
+              <h3>Headers</h3>
+              <pre><code># Heading 1
+    ## Heading 2
+    ### Heading 3</code></pre>
+              <h3>Bold &amp; Italic</h3>
+              <pre><code>You can make things *emphasized*, **bold**, or _**both**_.</code></pre>
+              <h3>Links</h3>
+              <pre><code>This is an [example link](http://example.com).</code></pre>
+              <h3>Lists</h3>
+              <pre><code>- An unordered list item
+    - Another item
+
+    1. An ordered list
+    2. Another step</code></pre>
+              <h3>Quotes</h3>
+              <pre><code>&gt; A blockquote line.</code></pre>
+              <h3>Horizontal rule</h3>
+              <pre><code>---</code></pre>
+            </div>`;
+
+          document.body.append(modal);
+          modal.addEventListener('click', (event) => {
+            if (event.target === modal || closest(event, '.md-modal-close')) close();
+          });
+        }
+
+        modal.hidden = false;
+        document.body.classList.add('md-modal-open');
+        document.addEventListener('keydown', escape, { signal });
+      }
+
+      function close() {
+        const modal = document.getElementById('md-cheatsheet-modal');
+        if (modal) modal.hidden = true;
+        document.body.classList.remove('md-modal-open');
+        document.removeEventListener('keydown', escape);
+      }
+
+      /** @param {KeyboardEvent} event */
+      function escape(event) {
+        if (event.key === 'Escape') close();
+      }
+
+      const textarea = /** @type {HTMLTextAreaElement} */ (this.querySelector('textarea'));
+      const editor = /** @type {HTMLElement} */ (this.querySelector('.md-editor'));
+      const preview = /** @type {HTMLElement} */ (this.querySelector('.md-preview'));
+
+      // Before the cheatsheet link, not at the end: the old editor's order is
+      // toolbar, textarea, preview, cheatsheet, and the stylesheet counts on it.
+      /** @type {HTMLElement} */ (this.querySelector('.md-cheatsheet')).before(textarea, preview);
+
+      const tabs = [...this.querySelectorAll('.md-tab')];
+      /** @type {AbortController|null} */
+      let inflight = null;
+
+      const render = async () => {
+        inflight?.abort();
+        inflight = new AbortController();
+
+        const body = new FormData();
+        body.append('body', textarea.value);
+        preview.textContent = 'Rendering…';
+
+        try {
+          const res = await fetch('/preview?fragment=out', { method: 'POST', body, signal: inflight.signal });
+          preview.setHTMLUnsafe(res.ok ? await res.text() : 'Could not render that.');
+          // A fragment is one element with one id, and it arrives with both. An
+          // entry with a body and a block that takes markdown has two editors
+          // in one form, so previewing in each put `id="out"` in the document
+          // twice. The wrapper has done its job by here.
+          const out = preview.querySelector('#out');
+          if (out) out.replaceWith(...out.childNodes);
+        } catch (err) {
+          if (/** @type {Error} */ (err).name !== 'AbortError') throw err;
+        }
+      };
+
+      /**
+       * Wrap the selection, or drop the marker where the caret is.
+       *
+       * @param {string} action
+       */
+      const wrap = (action) => {
+        const marks = /** @type {Record<string, [string, string]>} */ ({
+          bold: ['**', '**'],
+          italic: ['_', '_'],
+          link: ['[', '](https://)'],
+        })[action];
+        if (!marks) {
+          // `.md-fullscreen` is `position: fixed; inset: 0`, so the page behind
+          // it must stop scrolling or the wheel moves the wrong thing. The
+          // stylesheet has carried `body.md-fullscreen-open` all along and
+          // nothing was setting it.
+          const full = editor.classList.toggle('md-fullscreen');
+          document.body.classList.toggle('md-fullscreen-open', full);
+          return;
+        }
+
+        const { selectionStart: from, selectionEnd: to, value } = textarea;
+        textarea.value = value.slice(0, from) + marks[0] + value.slice(from, to) + marks[1] + value.slice(to);
+        textarea.focus();
+        textarea.setSelectionRange(from + marks[0].length, to + marks[0].length);
+      };
+
+      this.addEventListener(
+        'click',
+        async (event) => {
+          const tab = closest(event, '.md-tab');
+          if (tab) {
+            const previewing = tab.dataset.mdMode === 'preview';
+            for (const other of tabs) other.classList.toggle('active', other === tab);
+            textarea.hidden = previewing;
+            preview.hidden = !previewing;
+            if (previewing) await render();
+            return;
+          }
+
+          if (closest(event, '.md-cheatsheet')) {
+            event.preventDefault();
+            openCheatsheet();
+            return;
+          }
+
+          const action = closest(event, '.md-btn')?.dataset.mdAction;
+          if (action) wrap(action);
+        },
+        { signal },
+      );
+
+      // ⌘B and ⌘I, the shortcuts the toolbar's own titles advertise.
+      textarea.addEventListener(
+        'keydown',
+        (event) => {
+          if (!event.metaKey && !event.ctrlKey) return;
+          const action = { b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()];
+          if (!action) return;
+          event.preventDefault();
+          wrap(action);
+        },
+        { signal },
+      );
+
+      // `md-fullscreen-open` is on `<body>`, which outlives this element. If the
+      // editor leaves while it is set, the page is left unable to scroll.
+      return () => document.body.classList.remove('md-fullscreen-open');
+    },
+  };
+</script>
+
+<div class="md-editor" data-md>
+  <div class="md-toolbar">
+    <div class="md-tabs">
+      <button type="button" class="md-tab active" data-md-mode="write">Write</button>
+      <button type="button" class="md-tab" data-md-mode="preview">Preview</button>
+    </div>
+    <div class="md-actions">
+      <button type="button" class="md-btn" data-md-action="bold" title="Bold (⌘B)" aria-label="Bold">B</button>
+      <button type="button" class="md-btn" data-md-action="italic" title="Italic (⌘I)" aria-label="Italic"><i>I</i></button>
+      <button type="button" class="md-btn" data-md-action="link" title="Link (⌘K)" aria-label="Link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      </button>
+      <button type="button" class="md-btn" data-md-action="fullscreen" title="Fullscreen" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 9 4 4 9 4" /><polyline points="20 9 20 4 15 4" />
+          <polyline points="4 15 4 20 9 20" /><polyline points="20 15 20 20 15 20" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="md-preview" hidden></div>
+
+  <a class="md-cheatsheet" href="#">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M22.27 19.385H1.73A1.73 1.73 0 0 1 0 17.655V6.345a1.73 1.73 0 0 1 1.73-1.73h20.54A1.73 1.73 0 0 1 24 6.345v11.31a1.73 1.73 0 0 1-1.73 1.73zM5.769 15.923v-4.5l2.308 2.885 2.307-2.885v4.5h2.308V8.077h-2.308L8.077 10.961 5.769 8.077H3.462v7.846zM17.232 13.038V8.077h-2.308v4.961h-2.307L16.077 16.5l3.461-3.462z" />
+    </svg>
+    Markdown Cheatsheet
+  </a>
+</div>
+
+<!-- The textarea arrives here and is moved into `.md-editor` above, so the page
+     owns the field and this owns only its chrome. -->
+<slot></slot>

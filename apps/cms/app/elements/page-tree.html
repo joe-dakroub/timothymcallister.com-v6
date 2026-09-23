@@ -1,0 +1,253 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  /** How far into a row counts as "before" or "after" rather than "inside". */
+  const ZONE = 0.3;
+
+  /** Enough movement to mean a drag rather than a click on the handle. */
+  const SLOP = 4;
+
+  /**
+   * A drag in progress: the handle it started on, the row it belongs to, the
+   * subtree moving with that row, where the pointer went down, and where it is
+   * now pointing.
+   *
+   * @typedef {{
+   *   handle: HTMLElement,
+   *   row: HTMLElement,
+   *   moving: HTMLElement[],
+   *   y: number,
+   *   target: HTMLElement|null,
+   *   where: 'before'|'after'|'into'|'',
+   *   live: boolean,
+   *   uncaptured?: boolean,
+   * }} Drag
+   */
+
+  export const prototype = {
+    // Drag to reorder and re-nest the page tree.
+    //
+    // Pointer events rather than HTML5 drag-and-drop. The old admin used the
+    // drag-and-drop API, which does nothing at all on a touch screen and cannot
+    // be driven by anything but a real mouse — so the feature was untestable and
+    // unusable on half the devices an editor might pick up. Pointer events are
+    // one code path for mouse, pen and touch.
+    //
+    // Light DOM, and deliberately so: this never renders a list, it moves rows
+    // the server rendered. Every row carries its id, parent and depth, so there
+    // is no second copy of the tree in here to fall out of step with the one on
+    // screen.
+    //
+    // The up and down buttons in each row do the same thing with none of this
+    // running. What dragging adds is re-parenting.
+    connected({ signal }) {
+      const list = /** @type {HTMLElement} */ (this.querySelector('.page-tree'));
+
+      /** The rows on screen, which is the only copy of the tree there is. */
+      const rows = () => /** @type {HTMLElement[]} */ ([...list.children]);
+
+      const status = document.getElementById('tree-status');
+
+      /**
+       * @param {string} text
+       * @param {string} kind  `ok`, `err`, or empty while it is still happening
+       */
+      const say = (text, kind = '') => {
+        if (!status) return;
+        status.textContent = text;
+        status.dataset.kind = kind;
+      };
+
+      /**
+       * Hide every row under a collapsed one.
+       *
+       * The tree is flat, so a subtree is the run of rows after a parent that are
+       * deeper than it — the same span `subtree` moves. One threshold is enough
+       * for nesting: a row collapsed inside an already-hidden run never sets it,
+       * and sets it on the pass after its parent reopens.
+       */
+      const applyCollapse = () => {
+        /** @type {number|null} */
+        let hideBelow = null;
+
+        for (const row of rows()) {
+          const depth = Number(row.dataset.depth);
+          if (hideBelow !== null && depth <= hideBelow) hideBelow = null;
+          row.hidden = hideBelow !== null;
+          if (!row.hidden && 'collapsed' in row.dataset) hideBelow = depth;
+        }
+      };
+
+      list.addEventListener(
+        'click',
+        (event) => {
+          const button = closest(event, '.page-tree-toggle');
+          const row = button?.closest('.page-tree-row');
+          if (!(row instanceof HTMLElement)) return;
+
+          if ('collapsed' in row.dataset) delete row.dataset.collapsed;
+          else row.dataset.collapsed = '';
+
+          row.setAttribute('aria-expanded', String(!('collapsed' in row.dataset)));
+          applyCollapse();
+        },
+        { signal },
+      );
+
+      /** @type {Drag|null} */
+      let drag = null;
+
+      const clear = () => {
+        for (const row of rows()) row.classList.remove('drop-before', 'drop-after', 'drop-into');
+      };
+
+      /**
+       * A row and its descendants: the rows after it that are deeper.
+       *
+       * @param {HTMLElement} row
+       * @returns {HTMLElement[]}
+       */
+      const subtree = (row) => {
+        const all = rows();
+        const from = all.indexOf(row);
+        const depth = Number(row.dataset.depth);
+
+        let end = from + 1;
+        while (end < all.length && Number(all[end].dataset.depth) > depth) end++;
+        return all.slice(from, end);
+      };
+
+      /** The whole tree, renumbered from what is now on screen. */
+      const save = async () => {
+        /** @type {Map<string, number>} */
+        const counters = new Map();
+        const order = rows().map((row) => {
+          const parent = row.dataset.parent || '';
+          const position = counters.get(parent) ?? 0;
+          counters.set(parent, position + 1);
+
+          return {
+            id: Number(row.dataset.id),
+            parent_id: parent === '' ? null : Number(parent),
+            sort_order: position,
+          };
+        });
+
+        const body = new FormData();
+        body.append('intent', 'order');
+        body.append('order', JSON.stringify(order));
+
+        say('Saving…');
+        const res = await fetch('/pages?fragment=tree', { method: 'POST', body });
+
+        // Re-rendered from the server rather than trusted: the server decides
+        // the resulting depths, and if it refused the move — a page dropped
+        // inside its own subtree — this is what puts the rows back.
+        if (!res.ok) {
+          say('Could not save that move.', 'err');
+          return location.reload();
+        }
+
+        const html = await res.text();
+        const inner = html.replace(/^[\s\S]*?<ul[^>]*>/, '').replace(/<\/ul>[\s\S]*$/, '');
+        list.setHTMLUnsafe(inner);
+        // The server sent fresh rows, so whatever was collapsed is gone with the
+        // old ones. Nothing to reapply, and nothing left claiming to be folded.
+        say('Order saved.', 'ok');
+      };
+
+      list.addEventListener(
+        'pointerdown',
+        (event) => {
+          // Home's handle is a placeholder: the root does not move.
+          const handle = closest(event, '.drag-handle:not(.drag-handle-placeholder)');
+          if (!handle || event.button !== 0) return;
+
+          const row = /** @type {HTMLElement} */ (handle.closest('.page-tree-row'));
+          event.preventDefault();
+
+          drag = { handle, row, moving: subtree(row), y: event.clientY, target: null, where: '', live: false };
+
+          // After `drag` is set, not before. Capture keeps events coming when
+          // the pointer leaves the handle, which is worth having — but it throws
+          // `NotFoundError` for a pointer the browser is not tracking, and doing
+          // it first meant one throw stopped the drag from starting at all,
+          // silently.
+          try {
+            handle.setPointerCapture(event.pointerId);
+          } catch {
+            drag.uncaptured = true;
+          }
+        },
+        { signal },
+      );
+
+      list.addEventListener(
+        'pointermove',
+        (event) => {
+          if (!drag) return;
+          if (!drag.live && Math.abs(event.clientY - drag.y) < SLOP) return;
+
+          if (!drag.live) {
+            drag.live = true;
+            for (const row of drag.moving) row.classList.add('dragging');
+          }
+
+          // The pointer is captured, so the event target is the handle whatever
+          // is underneath. This asks the document what is actually there.
+          const under = /** @type {HTMLElement|null} */ (
+            document.elementFromPoint(event.clientX, event.clientY)?.closest('.page-tree-row') ?? null
+          );
+          clear();
+          drag.target = null;
+
+          if (!under || drag.moving.includes(under)) return;
+
+          const box = under.getBoundingClientRect();
+          const at = (event.clientY - box.top) / box.height;
+
+          drag.where = at < ZONE ? 'before' : at > 1 - ZONE ? 'after' : 'into';
+          // Nothing goes above Home or inside it: every other page is already
+          // drawn under it, and a drop there means "first".
+          if ('home' in under.dataset) drag.where = 'after';
+          drag.target = under;
+          under.classList.add(`drop-${drag.where}`);
+        },
+        { signal },
+      );
+
+      /** @param {PointerEvent} event */
+      const finish = async (event) => {
+        if (!drag) return;
+
+        if (!drag.uncaptured) drag.handle.releasePointerCapture?.(event.pointerId);
+        for (const row of drag.moving) row.classList.remove('dragging');
+        clear();
+
+        const { row, moving, target, where, live } = drag;
+        drag = null;
+        if (!live || !target) return;
+
+        const parent = where === 'into' ? target.dataset.id : target.dataset.parent;
+        const base = Number(target.dataset.depth) + (where === 'into' ? 1 : 0);
+        const shift = base - Number(row.dataset.depth);
+
+        row.dataset.parent = parent;
+        for (const moved of moving) {
+          moved.dataset.depth = String(Number(moved.dataset.depth) + shift);
+          moved.style.setProperty('--depth', moved.dataset.depth ?? '0');
+        }
+
+        if (where === 'before') target.before(...moving);
+        else target.after(...moving);
+
+        await save();
+      };
+
+      list.addEventListener('pointerup', finish, { signal });
+      list.addEventListener('pointercancel', finish, { signal });
+    },
+  };
+</script>
+
+<slot></slot>

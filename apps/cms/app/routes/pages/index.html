@@ -1,0 +1,123 @@
+<script server>
+  import { pageTree } from '@tmc/content/query';
+  import { SaveError, reorder } from '@tmc/content/save';
+  import { db } from '../../lib/db.js';
+  import { publish } from '../../lib/deploy.js';
+
+  export const prerender = false;
+
+  // One recursive CTE, ordered by the path it builds as it descends — so the rows
+  // arrive depth-first in menu order and the template only has to indent them.
+  // The old CMS loaded all 29 files to work this out.
+  export default async ({ action }) => {
+    const pages = await pageTree(await db());
+
+    return {
+      pages: pages.map((page, i) => {
+        return {
+          ...page,
+          parent: page.parent_id ?? '',
+          // The old tree's root: Home, with a house for an icon and no handle,
+          // and every other page drawn one level under it. It is a top-level
+          // page like the rest in the data — only the drawing nests them.
+          home: page.slug === 'home',
+          index: i,
+          // The rows arrive depth-first, so a page has children exactly when the
+          // row after it is deeper. A row without them gets a spacer instead of a
+          // toggle, which is what keeps every title on the same left edge.
+          children: (pages[i + 1]?.depth ?? -1) > page.depth,
+        };
+      }),
+      error: action?.error ?? '',
+    };
+  };
+
+  /**
+   * Move one page among its siblings. The drag-and-drop tree comes later; this is
+   * the same operation with buttons, and it is what keeps the page working with
+   * no JavaScript at all.
+   */
+  export const POST = async ({ request, after }) => {
+    const form = await request.formData();
+    const database = await db();
+
+    // The whole tree at once, from a drag. `reorder` is where a page put inside
+    // itself is refused.
+    if (form.get('intent') === 'order') {
+      try {
+        await reorder(database, JSON.parse(String(form.get('order') ?? '[]')).map((row) => ({
+          id: Number(row.id),
+          parent_id: row.parent_id == null || row.parent_id === '' ? null : Number(row.parent_id),
+          sort_order: Number(row.sort_order),
+        })));
+      } catch (err) {
+        if (err instanceof SaveError) return { error: err.message };
+        throw err;
+      }
+      publish(after);
+      return { error: '' };
+    }
+
+    return { error: 'Nothing to do.' };
+  };
+</script>
+
+<title>Pages - CMS</title>
+
+<div class="toolbar">
+  <h2>Pages</h2>
+  <!-- What a drag did, said out loud. The buttons reload the page and report
+       through the flash below; a drag never leaves the page, so this is the only
+       place it can say anything. -->
+  <span id="tree-status" class="tree-status muted" aria-live="polite"></span>
+  <a class="btn primary" href="/collections/pages/new">+ New page</a>
+</div>
+
+<p if="error" class="flash err">${error}</p>
+
+<page-tree>
+<ul id="tree" fragment class="page-tree">
+  <li
+    each="page of pages"
+    key="page.id"
+    class="page-tree-row"
+    style="--depth: ${page.depth}"
+    data-id="${page.id}"
+    data-parent="${page.parent}"
+    data-depth="${page.depth}"
+    data-home="${page.home}"
+    aria-expanded="${page.children ? 'true' : 'false'}"
+  >
+    <!-- Home is the root: a placeholder where the handle would be, so its icon
+         lines up with the grips below, and nothing to drag. -->
+    <span if="page.home" class="drag-handle drag-handle-placeholder" aria-hidden="true"></span>
+    <span else class="drag-handle" title="Drag to reorder">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <circle cx="6" cy="4" r="1" /><circle cx="10" cy="4" r="1" />
+        <circle cx="6" cy="8" r="1" /><circle cx="10" cy="8" r="1" />
+        <circle cx="6" cy="12" r="1" /><circle cx="10" cy="12" r="1" />
+      </svg>
+    </span>
+    <span if="page.home" class="page-tree-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
+      </svg>
+    </span>
+    <button
+      else-if="page.children"
+      type="button"
+      class="page-tree-toggle"
+      aria-label="Toggle children"
+    >
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="6 4 10 8 6 12" />
+      </svg>
+    </button>
+    <span else class="page-tree-toggle-spacer" aria-hidden="true"></span>
+    <a class="page-tree-title" href="/pages/${page.id}">${page.title}</a>
+    <span class="pill unpublished" if="!page.published">Draft</span>
+    <span class="pill published" else>Published</span>
+  </li>
+</ul>
+</page-tree>

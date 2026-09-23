@@ -1,0 +1,104 @@
+<script element>
+  import { target } from '../lib/dom.js';
+
+  export const prototype = {
+    // The form inside works on its own: submit it and /search renders a page.
+    // This upgrades it to fetch the results fragment as you type and drop it
+    // under the input — the framework ships no swapper, so this is the twenty
+    // lines.
+    //
+    // A fragment is a URL: /search?q=…&fragment=results returns the <ol> alone,
+    // rendered by the same markup that renders the whole page, so the two cannot
+    // drift.
+    connected({ signal }) {
+      const form = /** @type {HTMLFormElement} */ (this.querySelector('form'));
+      const input = /** @type {HTMLInputElement} */ (this.querySelector('input[name="q"]'));
+
+      // The panel is a bare holder. What lands in it is the `results` fragment,
+      // which carries `.global-search-results` itself — so the dropdown and the
+      // search page are the same markup, and the ported rules reach it here.
+      const panel = document.createElement('div');
+      panel.hidden = true;
+      this.append(panel);
+
+      /** @type {ReturnType<typeof setTimeout>|undefined} */
+      let timer;
+      /** @type {AbortController|null} */
+      let inflight = null;
+      let latest = 0;
+
+      const close = () => {
+        panel.hidden = true;
+        panel.replaceChildren();
+        input.setAttribute('aria-expanded', 'false');
+      };
+
+      const run = async (query) => {
+        if (query.trim().length < 2) return close();
+
+        inflight?.abort();
+        inflight = new AbortController();
+
+        // Responses can arrive out of order; only the newest may paint. Without
+        // this a slow "jo" lands after a fast "john adams" and the list
+        // contradicts the box.
+        const ticket = ++latest;
+        const url = `/search?q=${encodeURIComponent(query)}&fragment=results`;
+
+        try {
+          const res = await fetch(url, { signal: inflight?.signal });
+          if (!res.ok || ticket !== latest) return;
+          panel.setHTMLUnsafe(await res.text());
+          panel.hidden = false;
+          input.setAttribute('aria-expanded', 'true');
+        } catch (err) {
+          if (/** @type {Error} */ (err).name !== 'AbortError') throw err;
+        }
+      };
+
+      input.addEventListener(
+        'input',
+        () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => run(input.value), 150);
+        },
+        { signal },
+      );
+
+      input.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape') close();
+        },
+        { signal },
+      );
+
+      form.addEventListener(
+        'submit',
+        (event) => {
+          // With results already on screen, a submit would navigate away.
+          if (!panel.hidden) event.preventDefault();
+        },
+        { signal },
+      );
+
+      // On `document`, so it outlives the element unless it is told not to.
+      // `signal` is handed to `connected` for exactly this, and the compiler
+      // refuses to let it be forgotten.
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (!this.contains(target(event))) close();
+        },
+        { signal },
+      );
+
+      // The panel was appended by this connection, so this connection takes it
+      // away again — `connected` runs on every connect, and a moved element
+      // would otherwise grow a second one.
+      return () => panel.remove();
+    },
+  };
+</script>
+
+<slot></slot>

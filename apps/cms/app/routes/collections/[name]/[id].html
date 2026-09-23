@@ -1,0 +1,734 @@
+<script server>
+  import { COLLECTIONS } from '@tmc/content/schema';
+  import { getEntry, incomingRefs, labelsFor } from '@tmc/content/query';
+  import { SaveError, deleteEntry, saveEntry } from '@tmc/content/save';
+  import { db, envVar } from '../../../lib/db.js';
+  import { referencedIds } from '../../../lib/display.js';
+  import { applyBlockIntent, blockModel, blockToShow, editorModel, readForm } from '../../../lib/form.js';
+  import { collectionLabel } from '../../../lib/labels.js';
+  import { publish } from '../../../lib/deploy.js';
+
+  export const prerender = false;
+
+  // `new` is the same editor with nothing in it. One template rather than two
+  // that have to be kept saying the same thing.
+  const isNew = (id) => id === 'new';
+
+  export default async ({ params, url, response, action }) => {
+    const database = await db();
+    const collection = params.name;
+    const label = collectionLabel(collection);
+
+    if (!COLLECTIONS[collection]) {
+      response.status = 404;
+      return notFound(collection, label);
+    }
+
+    const rows = isNew(params.id) ? null : await getEntry(database, Number(params.id));
+    const found = isNew(params.id) || Boolean(rows && rows.entry.collection === collection);
+
+    if (!found) {
+      response.status = 404;
+      return notFound(collection, label);
+    }
+
+    const hasBlocks = Boolean(COLLECTIONS[collection].fields.optional_content);
+
+    const [editor, blocks, labels, incoming] = await Promise.all([
+      editorModel(database, collection, rows),
+      hasBlocks ? blockModel(database, rows?.blocks ?? []) : { blocks: [], types: [] },
+      rows ? labelsFor(database, referencedIds(collection, rows)) : new Map(),
+      rows ? incomingRefs(database, rows.entry.id) : [],
+    ]);
+
+    return {
+      found: true,
+      creating: isNew(params.id),
+      collection,
+      label,
+      heading: rows ? rows.entry.title : `New ${label.replace(/s$/, '')}`,
+      entry: rows?.entry ?? { id: 0, title: '', slug: '', filename: '', published: 1 },
+      editor,
+      // A browser-restricted key, so it belongs in the page the way it always
+      // did — the old admin fetched the same value from /api/maps-key.
+      mapsKey: envVar('MAPS_PLACES_API_KEY') ?? '',
+      mapId: envVar('MAPS_MAP_ID') ?? '',
+      hasBlocks,
+      // Blocks start collapsed, as they did in the old editor, except the one an
+      // operation just touched — `?block=` says which, and `&added` says it is
+      // new and wants the cursor.
+      blocks: blocks.blocks.map((block) => {
+        const params = new URL(url).searchParams;
+        const open = block.index === Number(params.get('block') ?? -1);
+        return { ...block, open, added: open && params.has('added') };
+      }),
+      blockTypes: blocks.types,
+      incoming: incoming.map((r) => ({
+        ...r,
+        href: `/collections/${r.collection}/${r.id}`,
+      })),
+      saved: new URL(url).searchParams.has('saved'),
+      error: action?.error ?? '',
+    };
+  };
+
+  export const POST = async ({ params, request, after, url }) => {
+    const form = await request.formData();
+    const collection = params.name;
+
+    if (form.get('intent') === 'delete') {
+      try {
+        await deleteEntry(await db(), Number(params.id));
+      } catch (err) {
+        if (err instanceof SaveError) return { error: err.message };
+        throw err;
+      }
+      publish(after);
+      return redirect(url, `/collections/${collection}`);
+    }
+
+    const { attrs, body } = readForm(collection, form);
+
+    // Add, remove and move are submit buttons on the same form, so a block
+    // operation carries the whole page with it and is saved like any other edit.
+    // There is no half-applied state to reconcile and nothing to undo.
+    // A submit button sends only its own name, so the intent is a key rather
+    // than a value. `FormData` is iterable, but neither `keys()` nor the iterator
+    // is in the lib this project type-checks against — `forEach` is.
+    let intent = '';
+    form.forEach((_value, key) => {
+      if (!intent && key.startsWith('block:')) intent = key;
+    });
+    if (intent) attrs.optional_content = applyBlockIntent(attrs.optional_content ?? [], intent);
+
+    // An add appends, so the new block is the last one. Carried in the URL
+    // because the operation is a POST and a redirect: without it the next render
+    // has no way to know anything was added, and a new block at the foot of a
+    // long page is added out of sight.
+
+    let saved;
+    try {
+      saved = await saveEntry(await db(), {
+        id: isNew(params.id) ? null : Number(params.id),
+        collection,
+        attrs,
+        body,
+      });
+    } catch (err) {
+      // Nothing was written, so there is nothing to redirect to: the loader runs
+      // and re-renders this page with the message.
+      if (err instanceof SaveError) return { error: err.message };
+      throw err;
+    }
+
+    publish(after);
+    // A block operation lands back on the editor without the "Saved" flash: it is
+    // a step in an edit, not the end of one.
+    const show = intent ? blockToShow(intent, (attrs.optional_content ?? []).length) : -1;
+    const query = show < 0 ? '' : `?block=${show}${intent.startsWith('block:add:') ? '&added' : ''}`;
+
+    return redirect(url, intent
+      ? `/collections/${collection}/${saved.id}${query}`
+      : `/collections/${collection}/${saved.id}?saved`);
+  };
+
+  const redirect = (url, path) => Response.redirect(new URL(path, url), 303);
+
+  const notFound = (collection, label) => ({
+    found: false, creating: false, collection, label,
+    heading: 'Not found',
+    entry: { id: 0, title: '', slug: '', filename: '', published: 1 },
+    editor: { fields: [], venue: [], side: [], body: '', published: true, slugPlaceholder: '' },
+    mapsKey: '', mapId: '', hasBlocks: false, blocks: [], blockTypes: [], incoming: [], saved: false, error: '',
+  });
+</script>
+
+<title>${heading} - CMS</title>
+
+<p if="!found" class="empty-state">No such entry in ${label}.</p>
+
+<div else>
+  <!-- Back, then the heading, then Save — the old editor's toolbar. The button
+       lives outside the form and names it, which is what `form` is for: it keeps
+       Save where an editor looks for it without nesting the toolbar in the form. -->
+  <div class="toolbar entry-toolbar">
+    <a class="btn-link" href="/collections/${collection}">← ${label}</a>
+    <h2>${heading}</h2>
+    <button class="primary" type="submit" form="entry-form">Save &amp; Publish</button>
+  </div>
+
+  <p if="saved" class="flash ok">Saved.</p>
+  <p if="error" class="flash err">${error}</p>
+
+  <form class="editor" id="entry-form" method="post">
+    <div class="col-main">
+      <!-- A field is a `div`, not a `<fieldset>`. A fieldset is a set of
+           controls under a common name, and one control with its own label is
+           neither: a screen reader announces a group boundary per field — eight
+           of them on a recording — and none of them says what the group is.
+           `<fieldset>` is kept where a group is real, which in this form is the
+           block region and nothing else. -->
+      <div
+        each="field of editor.fields"
+        key="field.path"
+        class="${field.wrap}"
+        hidden="${field.control === 'hidden'}"
+      >
+        <!-- A boolean is the switch the stylesheet draws: a hidden checkbox, its
+             label, and a track. Everything else is a label and a control. -->
+        <label if="field.control === 'checkbox'" class="toggle">
+          <input type="checkbox" id="f-${field.name}" name="${field.name}" checked="${field.checked}" />
+          <span class="toggle-label">${field.label}</span>
+          <span class="toggle-track" aria-hidden="true"></span>
+        </label>
+
+        <!-- A field the model keeps and the editor does not ask about. It
+             carries its stored value so a save writes back what it read: an
+             absent field would read as NULL and wipe it. -->
+        <input
+          else-if="field.control === 'hidden'"
+          type="hidden"
+          name="${field.name}"
+          value="${field.value}"
+        />
+
+        <!-- One field. The venue's name is what an editor knows and types; the
+             latitude and longitude are what a search fills in behind it, and
+             there is nothing to do with seven decimal places by hand. They
+             submit as hidden inputs — `place-autocomplete` writes to all three
+             from one selection, which is why the element wraps the group rather
+             than the name alone. -->
+        <place-autocomplete else-if="field.control === 'venue'" apikey="${mapsKey}" mapid="${mapId}">
+          <input
+            each="v of editor.venue"
+            key="v.path"
+            type="${v.name === 'location' ? 'text' : 'hidden'}"
+            id="v-${v.name}"
+            name="${v.name}"
+            value="${v.value}"
+            placeholder="${v.placeholder}"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </place-autocomplete>
+
+
+        <!-- The body is one branch like the others: a label and its control in
+             a `display: contents` wrapper, so it lays out as a field does. -->
+        <div else-if="field.control === 'body'" class="field-body">
+          <label for="f-body">${field.label}</label>
+          <markdown-editor>
+            <textarea
+              id="f-body"
+              name="body"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            >${editor.body}</textarea>
+          </markdown-editor>
+        </div>
+
+        <!-- One chain, so a boolean stops here. Two — a label chain and then a
+             control chain — meant every checkbox also rendered the text input at
+             the end of the second one. `display: contents` keeps this div out of
+             the fieldset's own layout. -->
+        <div else class="field-body">
+          <!-- `<input type="hidden">` is not a labelable element, so a `for`
+               pointing at a media picker's value named nothing at all. The
+               picker's own controls carry their names; this is the group's. -->
+          <span if="field.control === 'media'" class="field-label"
+            >${field.label}<span if="field.required" class="req-mark" aria-hidden="true"> *</span></span
+          >
+          <label else for="f-${field.name}"
+            >${field.label}<span if="field.required" class="req-mark" aria-hidden="true"> *</span></label
+          >
+
+          <media-picker
+            if="field.control === 'media'"
+            name="${field.name}"
+            value="${field.value}"
+            folder="${field.folder}"
+            label="${field.label}"
+            accept="${field.accept}"
+          ></media-picker>
+
+          <!-- A single reference is a select with a link out to the thing it
+               names, so an editor can go and fix it without losing their place. -->
+          <div else-if="field.control === 'ref'" class="slug-single">
+            <select id="f-${field.name}" name="${field.name}">
+              <option value="">Select…</option>
+              <option
+                each="option of field.options"
+                key="option.id"
+                value="${option.id}"
+                selected="${field.selected.has(option.id)}"
+                >${option.label}</option
+              >
+            </select>
+            <a
+              class="slug-single-edit"
+              hidden="${!field.value}"
+              href="/collections/${field.refCollection}/${field.value}"
+              target="_blank"
+              rel="noopener"
+              aria-label="Edit"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+            </a>
+          </div>
+
+          <slug-picker
+            else-if="field.control === 'refs'"
+            label="${field.label}"
+            editbase="/collections/${field.refCollection}/"
+          >
+            <select id="f-${field.name}" name="${field.name}" multiple size="6">
+              <option
+                each="option of field.options"
+                key="option.id"
+                value="${option.id}"
+                selected="${field.selected.has(option.id)}"
+                data-title="${option.title}"
+                data-hint="${option.hint}"
+                >${option.label}</option
+              >
+            </select>
+          </slug-picker>
+
+          <!-- A concert carries a wall-clock time, so the date is two controls and
+               the loader puts them back together. -->
+          <div else-if="field.control === 'datetime'" class="datetime-field">
+            <input
+              type="date"
+              id="f-${field.name}"
+              name="${field.name}"
+              value="${field.date}"
+              required="${field.required}"
+            />
+            <input type="time" id="f-${field.name}-time" name="${field.name}__time" value="${field.time}" />
+          </div>
+
+          <select else-if="field.control === 'parent'" id="f-${field.name}" name="${field.name}" class="parent-select">
+            <option value="">Home</option>
+            <option
+              each="option of field.options"
+              key="option.id"
+              value="${option.id}"
+              selected="${field.selected.has(option.id)}"
+              >${option.label}</option
+            >
+          </select>
+
+          <markdown-editor else-if="field.control === 'textarea'">
+            <textarea
+              id="f-${field.name}"
+              name="${field.name}"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            >${field.value}</textarea>
+          </markdown-editor>
+
+          <input
+            else-if="field.control === 'date'"
+            type="date"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            required="${field.required}"
+          />
+
+          <input
+            else-if="field.control === 'color'"
+            type="color"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            placeholder="${field.placeholder}"
+          />
+
+          <input
+            else-if="field.control === 'email'"
+            type="email"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            placeholder="${field.placeholder}"
+            required="${field.required}"
+            autocomplete="off"
+            spellcheck="false"
+          />
+
+          <input
+            else-if="field.control === 'url'"
+            type="url"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            placeholder="${field.placeholder}"
+            required="${field.required}"
+            autocomplete="off"
+            spellcheck="false"
+          />
+
+          <input
+            else
+            type="text"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            placeholder="${field.placeholder}"
+            required="${field.required}"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+
+
+
+
+
+      <!-- The block editor. Ten heterogeneous types were 620 lines of client
+           state in the old admin; here each is a fieldset in this form, and add,
+           remove and move are submit buttons. It works with JavaScript off. -->
+      <!-- The `if` is on the wrapper, not on the region: a fragment is one
+           element with one id, so it cannot be conditional. -->
+      <div if="hasBlocks">
+        <fieldset id="blocks" fragment>
+          <legend>Page blocks</legend>
+
+          <block-list>
+          <div class="block-editor">
+            <ul class="block-list">
+              <li
+                each="block of blocks"
+                key="block.index"
+                class="block-item ${block.open ? 'is-open' : ''} ${block.enabled ? '' : 'is-disabled'}"
+                data-block-type="${block.type}"
+                data-enabled="${block.enabled}"
+                data-index="${block.index}"
+                data-open="${block.open}"
+                data-added="${block.added}"
+              >
+                <div class="block-row">
+                  <!-- Drag to reorder. `block-list` drives it with pointer events,
+                       which a touch screen has and HTML drag-and-drop does not;
+                       a drop submits `block:move:from:to`. -->
+                  <span class="block-grip" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <circle cx="5" cy="3" r="1.3" /><circle cx="5" cy="8" r="1.3" /><circle cx="5" cy="13" r="1.3" />
+                      <circle cx="11" cy="3" r="1.3" /><circle cx="11" cy="8" r="1.3" /><circle cx="11" cy="13" r="1.3" />
+                    </svg>
+                  </span>
+
+                  <!-- `type="button"`, or it submits the form it is standing in.
+                       `block-list` toggles `is-open` and the body's `hidden`. -->
+                  <button
+                    type="button"
+                    class="block-expand"
+                    aria-label="Toggle block body"
+                    aria-expanded="${block.open ? 'true' : 'false'}"
+                    aria-controls="bb-${block.index}"
+                  >
+                    <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="9 6 15 12 9 18" />
+                    </svg>
+                  </button>
+
+                  <span class="block-label" id="bl-${block.index}">${block.label}</span>
+                  <span class="block-summary">${block.summary}</span>
+
+                  <label class="toggle block-toggle" title="${block.enabled ? 'Enabled' : 'Disabled'}">
+                    <input
+                      type="checkbox"
+                      name="blocks[${block.index}].enabled"
+                      checked="${block.enabled}"
+                      aria-label="Block enabled"
+                    />
+                    <span class="toggle-track" aria-hidden="true"></span>
+                  </label>
+
+                  <!-- The old block menu: four actions behind the kebab. A
+                       `<details>` opens it with no script at all, and each action
+                       is a submit button, so the menu works before `block-list`
+                       has upgraded; the element adds the arrow keys, Escape and
+                       a click outside. -->
+                  <details class="block-menu-wrap">
+                    <summary class="block-menu-btn" aria-label="Block actions">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+                      </svg>
+                    </summary>
+                    <div class="block-menu" role="menu">
+                      <button role="menuitem" name="block:duplicate:${block.index}">Duplicate</button>
+                      <button role="menuitem" name="block:top:${block.index}" disabled="${block.first}">Move to top</button>
+                      <button role="menuitem" name="block:bottom:${block.index}" disabled="${block.last}">Move to bottom</button>
+                      <button role="menuitem" name="block:remove:${block.index}" class="danger">Delete</button>
+                    </div>
+                  </details>
+                </div>
+
+                <div class="block-body" id="bb-${block.index}" role="group" aria-labelledby="bl-${block.index}">
+                  <input type="hidden" name="blocks[${block.index}].type" value="${block.type}" />
+                  <input type="hidden" name="blocks[${block.index}].legacy_id" value="${block.legacyId}" />
+
+                  <div class="field" each="scalar of block.scalars" key="scalar.key">
+                    <span if="scalar.media" class="field-label">${scalar.label}</span>
+                    <label else for="bs-${block.index}-${scalar.key}">${scalar.label}</label>
+                    <markdown-editor if="scalar.long">
+                      <textarea
+                        id="bs-${block.index}-${scalar.key}"
+                        name="blocks[${block.index}].${scalar.key}"
+                        autocomplete="off"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                      >${scalar.value}</textarea>
+                    </markdown-editor>
+                    <media-picker
+                      else-if="scalar.media"
+                      name="blocks[${block.index}].${scalar.key}"
+                      value="${scalar.value}"
+                      folder="${scalar.folder}"
+                      label="${scalar.label}"
+                      accept="${scalar.accept}"
+                    ></media-picker>
+                    <input
+                      else
+                      type="text"
+                      id="bs-${block.index}-${scalar.key}"
+                      name="blocks[${block.index}].${scalar.key}"
+                      value="${scalar.value}"
+                      placeholder="${scalar.placeholder}"
+                      autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                    />
+                  </div>
+
+                  <div class="field" if="block.refs">
+                    <label for="br-${block.index}-${block.refs.key}">${block.refs.label}</label>
+                    <!-- `pullname` turns on the per-row switch the old widget
+                         called a rowToggle; `editbase` is what its edit link
+                         pointed at. Both are absent for the other five ref
+                         blocks, and the picker draws neither. -->
+                    <slug-picker
+                      label="${block.refs.label}"
+                      editbase="/collections/${block.refs.collection}/"
+                      pullname="${block.refs.pullName}"
+                      pulllabel="Pull quote"
+                    >
+                      <select
+                        id="br-${block.index}-${block.refs.key}"
+                        name="blocks[${block.index}].${block.refs.key}"
+                        multiple
+                        size="6"
+                      >
+                        <option
+                          each="option of block.refs.options"
+                          key="option.id"
+                          value="${option.id}"
+                          selected="${option.on}"
+                          data-pull="${option.pull}"
+                          data-title="${option.title}"
+                          data-hint="${option.hint}"
+                          >${option.label}</option
+                        >
+                      </select>
+                      <!-- With no JavaScript these are the pull state, carried
+                           through untouched. The picker removes them and writes
+                           its own, so the switch and the form cannot disagree. -->
+                      <input
+                        each="id of block.refs.pulled"
+                        key="id"
+                        type="hidden"
+                        name="blocks[${block.index}].pull"
+                        value="${id}"
+                      />
+                    </slug-picker>
+                  </div>
+
+                  <!-- The old file-list widget's row, with the same classes: grip,
+                       path, title, Browse, remove. The path is a real input rather
+                       than that widget's read-only span — it is what submits, and
+                       it is how a key gets typed with JavaScript off. The trailing
+                       blank row is the "+ Add file" button, already in place. -->
+                  <div class="field" if="block.files">
+                  <span class="field-label">Files</span>
+                  <file-rows>
+                  <div class="file-list">
+                    <ul>
+                      <li each="row of block.files" key="row.index">
+                        <span class="file-list-grip" aria-hidden="true">
+                          <svg viewBox="0 0 16 16" fill="currentColor">
+                            <circle cx="5" cy="3" r="1.3" /><circle cx="5" cy="8" r="1.3" /><circle cx="5" cy="13" r="1.3" />
+                            <circle cx="11" cy="3" r="1.3" /><circle cx="11" cy="8" r="1.3" /><circle cx="11" cy="13" r="1.3" />
+                          </svg>
+                        </span>
+                        <input
+                          type="text"
+                          class="file-list-path"
+                          id="bf-${block.index}-${row.index}"
+                          name="blocks[${block.index}].rows[${row.index}].file"
+                          value="${row.file}"
+                          placeholder="(no file selected)"
+                          aria-label="File"
+                          autocomplete="off"
+                          spellcheck="false"
+                        />
+                        <input
+                          type="text"
+                          class="file-list-title"
+                          name="blocks[${block.index}].rows[${row.index}].title"
+                          value="${row.title}"
+                          placeholder="Title (optional)"
+                          aria-label="Title"
+                          autocomplete="off"
+                        />
+                        <media-browse
+                          target="bf-${block.index}-${row.index}"
+                          folder="${row.folder}"
+                          buttonclass="btn-link"
+                          ></media-browse>
+                        <button
+                          class="file-list-remove"
+                          name="block:row:${block.index}:${row.index}"
+                          aria-label="Remove"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                  </file-rows>
+                  </div>
+
+                  <!-- The photo downloads block is the old multi-file media widget:
+                       a card per photo, several chosen at once in the gallery,
+                       and several uploaded or dropped at once. The inputs are its
+                       no-script form — one per photo and a blank one. -->
+                  <div class="field" if="block.photos">
+                    <span class="field-label">Photos</span>
+                    <media-multi name="blocks[${block.index}].rows" folder="downloads" label="Photos" accept="image/*">
+                      <input
+                        each="photo of block.photos"
+                        key="photo.index"
+                        type="text"
+                        name="blocks[${block.index}].rows[${photo.index}].asset"
+                        value="${photo.asset}"
+                        aria-label="Photo"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                    </media-multi>
+                  </div>
+                </div>
+              </li>
+            </ul>
+
+            <div class="block-picker-grid">
+              <!-- No class on the tile: the rule is `.block-picker-grid button`,
+                   and `.block-picker-card` is the modal panel the old picker
+                   opened in — a name that means something else. -->
+              <button each="t of blockTypes" key="t.type" name="block:add:${t.type}">
+                <span class="bp-icon" aria-hidden="true">${html(t.icon)}</span>
+                <span class="bp-label">${t.label}</span>
+              </button>
+            </div>
+          </div>
+          </block-list>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="col-side">
+      <div class="${field.wrap}" each="field of editor.side" key="field.path">
+        <label if="field.control === 'checkbox'" class="toggle">
+          <input type="checkbox" id="f-${field.name}" name="${field.name}" checked="${field.checked}" />
+          <span class="toggle-label">${field.label}</span>
+          <span class="toggle-track" aria-hidden="true"></span>
+        </label>
+        <div else class="field-body">
+          <label for="f-${field.name}">${field.label}</label>
+          <input
+            type="text"
+            id="f-${field.name}"
+            name="${field.name}"
+            value="${field.value}"
+            placeholder="${field.placeholder}"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+
+      <div class="field field-toggle">
+        <label class="toggle">
+          <input type="checkbox" id="f-published" name="published" checked="${editor.published}" />
+          <span class="toggle-label">Published</span>
+          <span class="toggle-track" aria-hidden="true"></span>
+        </label>
+      </div>
+
+      <!-- The slug, in the sidebar under Published, editable — which is where
+           the admin this replaces put it. Blank derives it from the title, the
+           same way a new entry does, and `UNIQUE (collection, slug)` is what
+           settles a collision. The filename is not shown: it is derived from the
+           slug and the date and there is nothing to do with it. -->
+      <div class="field">
+        <label for="f-slug">Slug</label>
+        <input
+          type="text"
+          id="f-slug"
+          name="slug"
+          value="${entry.slug}"
+          placeholder="${editor.slugPlaceholder}"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <!-- Delete names its own form, so a stray Enter in the editor cannot reach
+           it. The intent is on the button rather than in a hidden input: a button
+           sends its name only when it is the one that submitted, so there is
+           nothing lying in the DOM for something else to pick up by accident. -->
+      <div class="actions-row" if="!creating">
+        <confirm-form message="Delete this entry? This cannot be undone.">
+          <button class="ghost danger" type="submit" form="delete-form" name="intent" value="delete">
+            Delete
+          </button>
+        </confirm-form>
+      </div>
+    </div>
+  </form>
+
+  <form method="post" id="delete-form" if="!creating"></form>
+
+  <!-- Derived by the database, so it cannot be stale — and the reason a delete
+       can name what is in the way instead of surfacing a constraint error. -->
+  <section if="incoming.length">
+    <h3>Referenced by</h3>
+    <ul class="ref-list">
+      <li each="r of incoming" key="r.id">
+        <a href="${r.href}">${r.title}</a>
+        <span class="muted">${r.site}</span>
+      </li>
+    </ul>
+  </section>
+</div>

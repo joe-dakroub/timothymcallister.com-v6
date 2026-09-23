@@ -1,0 +1,67 @@
+<script server>
+  import { collectionCounts } from '@tmc/content/query';
+  import { db, envVar } from '../lib/db.js';
+  import { collectionHref, collectionLabel } from '../lib/labels.js';
+  import { publish } from '../lib/deploy.js';
+
+  // Reads a binding, so it cannot be a file. The build runs on Node, where
+  // nothing has called `hold`, and 0.7.0 stops the build rather than write a
+  // page whose data came from whichever database the build machine could reach.
+  export const prerender = false;
+
+  export default async ({ action }) => {
+    const collections = await collectionCounts(await db());
+
+    return {
+      // Sorted the way the sidebar is. The same thirteen links in two orders on
+      // two screens is worse than either order.
+      collections: collections
+        .map((c) => ({
+          ...c,
+          label: collectionLabel(c.collection),
+          href: collectionHref(c.collection),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+      total: collections.reduce((n, c) => n + c.total, 0),
+      // No hook configured is not an error — in development there is no site to
+      // rebuild — but the button should say so rather than fail silently.
+      canDeploy: Boolean(envVar('DEPLOY_HOOK')),
+      deployed: action?.deployed ?? '',
+    };
+  };
+
+  // The old dashboard's "Trigger build", which was a fetch and a status line. A
+  // form and a flash, because that is what it always was.
+  export const POST = async ({ after }) => ({
+    deployed: publish(after)
+      ? 'Build triggered. The site should be live in about 30 seconds.'
+      : 'No deploy hook is configured, so there is nothing to rebuild.',
+  });
+</script>
+
+<title>Content - CMS</title>
+
+<h1>Content</h1>
+<p class="muted">${total} entries</p>
+
+<ul class="collections">
+  <li each="c of collections" key="c.collection">
+    <a href="${c.href}">${c.label}</a>
+    <span class="count">${c.total}</span>
+    <span class="hidden-count" if="c.hidden">${c.hidden} hidden</span>
+  </li>
+</ul>
+
+<section class="rebuild">
+  <h3>Rebuild site</h3>
+  <p class="muted">
+    Every save publishes already. Use this only to force a rebuild without
+    changing anything — busting an asset cache, say.
+  </p>
+
+  <p if="deployed" class="flash ok">${deployed}</p>
+
+  <form method="post">
+    <button class="primary" type="submit" disabled="${!canDeploy}">Trigger build</button>
+  </form>
+</section>

@@ -1,0 +1,29 @@
+<script server>
+  import { loadSnapshot, urlFor } from '@tmc/content/snapshot';
+  import { db } from '../../lib/db.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('concerto-offerings');
+
+    return {
+      title: page?.title ?? 'Concerto Offerings',
+      offerings: [...site.pages.values()]
+        .filter((child) => child.parent?.id === page?.id && child.template === 'concerto-offering')
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .map((child) => ({ title: child.title, href: urlFor(child) })),
+    };
+  };
+</script>
+
+
+<section class="page-concerto-index">
+  <div class="container">
+    <h1>${title}</h1>
+    <ul class="concerto-links">
+      <li each="offering of offerings" key="offering.href">
+        <a href="${offering.href}">${offering.title}</a>
+      </li>
+    </ul>
+  </div>
+</section>

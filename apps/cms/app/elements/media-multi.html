@@ -1,0 +1,236 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+  import { wireGallery } from '../lib/gallery.js';
+  import { fallbackThumbnails, glyphFor } from '../lib/thumbs.js';
+
+  export const properties = {
+    /** The rows' name prefix, e.g. `blocks[3].rows`: each key submits as `…[n].asset`. */
+    name: '',
+    folder: 'uploads',
+    label: 'Photos',
+    accept: '',
+  };
+
+  const CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
+  </svg>`;
+
+  const IMAGE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+  export const prototype = {
+    // A media field that holds a list — the photo downloads block. The old
+    // editor drew it as the media widget with a card per photo, chose several
+    // at once in the gallery, and uploaded or took a drop of several at once;
+    // this does the same.
+    //
+    // The page renders one text input per photo, plus a blank one, named as the
+    // rows `readForm` reads. With no script those are the field. Here they are
+    // read once and replaced with hidden inputs rebuilt on every change, so the
+    // submitted rows are always the cards on screen, in order.
+    connected({ signal }) {
+      fallbackThumbnails(this, signal);
+
+      const widget = /** @type {HTMLElement} */ (this.querySelector('.media-widget'));
+      const items = /** @type {HTMLElement} */ (this.querySelector('.media-widget-items'));
+      const dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
+      const prefix = `${this.name}[`;
+
+      const rows = /** @type {HTMLInputElement[]} */ (
+        [...this.querySelectorAll('input[name]')].filter((input) => input.getAttribute('name')?.startsWith(prefix))
+      );
+      let keys = rows.map((input) => input.value.trim()).filter(Boolean);
+
+      // Reused on a reconnect, which runs this again: the inputs it holds are
+      // the ones read above.
+      let store = /** @type {HTMLElement|null} */ (this.querySelector('.media-multi-store'));
+      if (!store) {
+        store = document.createElement('div');
+        store.className = 'media-multi-store';
+        store.hidden = true;
+        widget.append(store);
+      }
+      for (const input of rows) if (input.parentElement !== store) input.remove();
+
+      const write = () => {
+        /** @type {HTMLElement} */ (store).replaceChildren(...keys.map((key, n) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = `${this.name}[${n}].asset`;
+          input.value = key;
+          return input;
+        }));
+      };
+
+      const draw = () => {
+        widget.classList.toggle('is-empty', keys.length === 0);
+        items.replaceChildren(...keys.map((key) => {
+          const li = document.createElement('li');
+          li.className = 'media-widget-item';
+          li.dataset.key = key;
+          li.innerHTML =
+            `<span class="media-widget-thumb">${IMAGE.test(key)
+              ? `<img alt="" loading="lazy" src="/thumb/${key}">`
+              : `<span class="media-widget-glyph">${glyphFor(key)}</span>`}</span>
+             <span class="media-widget-name"></span>
+             <button type="button" class="slug-multi-remove" data-remove aria-label="Remove">${CROSS}</button>`;
+          const name = /** @type {HTMLElement} */ (li.querySelector('.media-widget-name'));
+          name.textContent = key.split('/').pop() ?? key;
+          name.title = key;
+          return li;
+        }));
+      };
+
+      const set = (/** @type {string[]} */ next) => {
+        keys = next;
+        write();
+        draw();
+      };
+
+      set(keys);
+
+      const gallery = wireGallery({
+        dialog,
+        folder: () => this.folder,
+        multiple: true,
+        current: () => keys,
+        choose: set,
+        signal,
+      });
+
+      items.addEventListener(
+        'click',
+        (event) => {
+          const remove = closest(event, '[data-remove]');
+          if (remove) {
+            const key = /** @type {HTMLElement|null} */ (remove.closest('[data-key]'))?.dataset.key;
+            set(keys.filter((k) => k !== key));
+            return;
+          }
+          dialog.showModal();
+        },
+        { signal },
+      );
+
+      // Upload or drop several at once: each lands at the end, in order.
+      const picker = /** @type {HTMLInputElement} */ (this.querySelector('[data-upload-input]'));
+      const hint = /** @type {HTMLElement} */ (this.querySelector('.media-widget-hint'));
+      const hintHtml = hint.innerHTML;
+
+      const send = async (/** @type {File[]} */ files) => {
+        for (const file of files) {
+          hint.textContent = `Uploading ${file.name}…`;
+          const body = new FormData();
+          body.append('file', file);
+          body.append('folder', this.folder);
+          const res = await fetch('/api/upload', { method: 'POST', body });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            hint.textContent = data.error || `The upload failed (${res.status}).`;
+            setTimeout(() => { hint.innerHTML = hintHtml; }, 6000);
+            return;
+          }
+          set([...keys, data.key]);
+        }
+        gallery.invalidate();
+        hint.innerHTML = hintHtml;
+      };
+
+      widget.addEventListener(
+        'click',
+        (event) => {
+          if (!closest(event, '[data-upload]')) return;
+          event.preventDefault();
+          picker.click();
+        },
+        { signal },
+      );
+      picker.addEventListener(
+        'change',
+        () => {
+          if (picker.files?.length) send([...picker.files]);
+          picker.value = '';
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragover',
+        (event) => {
+          event.preventDefault();
+          widget.classList.add('is-dragover');
+        },
+        { signal },
+      );
+      widget.addEventListener('dragleave', () => widget.classList.remove('is-dragover'), { signal });
+      widget.addEventListener(
+        'drop',
+        (event) => {
+          event.preventDefault();
+          widget.classList.remove('is-dragover');
+          if (event.dataTransfer?.files.length) send([...event.dataTransfer.files]);
+        },
+        { signal },
+      );
+    },
+  };
+</script>
+
+<div class="media-widget is-empty" data-multiple="true" data-folder="${folder}">
+  <div class="media-widget-actions">
+    <button type="button" class="btn" command="show-modal" commandfor="pick-${name}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </svg>
+      Browse
+    </button>
+    <span class="media-widget-hint">
+      <a href="/media" class="btn-link" data-upload>Upload file</a> or drag &amp; drop here to replace.
+    </span>
+  </div>
+
+  <ul class="media-widget-items"></ul>
+
+  <!-- The page's inputs: one per photo and a blank one. -->
+  <slot></slot>
+  <input type="file" hidden multiple data-upload-input accept="${accept}" aria-label="Upload ${label}" />
+</div>
+
+<!-- The same dialog `media-picker` carries; see there. -->
+<dialog id="pick-${name}" class="media-gallery-modal">
+  <div class="media-gallery-card">
+    <div class="media-gallery-toolbar media-gallery-titlebar">
+      <h2>Choose from ${folder}</h2>
+      <button type="button" class="btn ghost" command="close" commandfor="pick-${name}">Close</button>
+    </div>
+    <div class="media-gallery-toolbar">
+      <input type="text" data-search placeholder="Search…" aria-label="Search media" autocomplete="off" />
+      <label class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        Upload
+        <input type="file" data-gallery-upload hidden multiple accept="${accept}" />
+      </label>
+      <div class="view-toggle" role="group" aria-label="View">
+        <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+          </svg>
+        </button>
+        <button type="button" data-view="table" aria-label="Table view" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="media-gallery-slot"></div>
+    <div class="media-gallery-footer">
+      <span class="muted" data-count></span>
+      <div>
+        <button type="button" class="ghost" command="close" commandfor="pick-${name}">Cancel</button>
+        <button type="button" class="primary" data-select>Select</button>
+      </div>
+    </div>
+  </div>
+</dialog>

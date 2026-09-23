@@ -1,0 +1,307 @@
+<script server>
+  import { loadSnapshot, urlFor } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { heroOf, pageAt } from '../lib/pages.js';
+  import { image, prose, smartypants } from '../lib/site.js';
+
+  // Every page reads this. It is one query set for the whole build, memoised in
+  // module scope — the loaders run eight at a time with no shared context, so
+  // without that the site would issue hundreds of round trips, and against the
+  // REST adapter used in CI, hundreds of HTTPS requests.
+  //
+  // No `prerender = false` here: this reaches a database, but through `db()`,
+  // which falls through to a Node-side D1 rather than throwing. That is the whole
+  // reason the site can still be a set of files.
+  export default async ({ url }) => {
+    const site = await loadSnapshot(await db());
+    const here = new URL(url).pathname;
+
+    // The hero sits outside <main>, and every template that has one wants the
+    // same one. The layout knows the URL, so it can find the page itself rather
+    // than have thirteen templates fill a slot with the same markup.
+    const { page } = await pageAt(here === '/' ? 'home' : here);
+
+    return {
+      site: site.site,
+      // The layout owns the title, because it is the layout that resolves which
+      // page this URL is. A page setting its own `<title>` wins outright — which
+      // is how every page silently lost the site name off the end of it.
+      title: page && page.slug !== 'home' ? `${page.title} - ${site.site.name}` : site.site.name,
+      // The URL the site publishes, which has a trailing slash — `urlFor`, the
+      // same function every link on the site is built with. The request path
+      // does not: the build asks for `/applause`, and a canonical built from it
+      // told crawlers to move off the `/applause/` they have indexed for years.
+      canonical: `https://timothymcallister.com${page ? urlFor(page) : here}`,
+      slug: page?.slug ?? '',
+      background: page?.background_color ?? '#0a0a0b',
+      hero: page ? hero(site, page) : null,
+      year: new Date().getFullYear(),
+      nav: menu(site, here),
+      social: site.socialLinks.map((link) => ({
+        url: link.url,
+        title: link.title,
+        icon: iconName(link.icon),
+      })),
+    };
+  };
+
+  /**
+   * The menu, derived from the pages themselves. `home` is the wordmark rather
+   * than an item; a page carrying `link_url` is a nav entry that points off-site
+   * and has no page of its own.
+   */
+  function menu(site, here) {
+    // `!== 0`, not `=== 1`. Only 18 of the 29 pages set `in_menu` at all, and an
+    // absent value has always meant yes — treating NULL as no cut the menu from
+    // 25 links to 5, on every page of the site.
+    const inMenu = [...site.pages.values()].filter((p) => p.in_menu !== 0 && p.slug !== 'home');
+    const order = (a, b) => (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity);
+
+    return inMenu
+      .filter((page) => !page.parent || page.parent.slug === 'home')
+      .sort(order)
+      .map((page) => {
+        const children = inMenu
+          .filter((child) => child.parent?.id === page.id)
+          .sort(order)
+          .map((child) => item(child, here));
+
+        return { ...item(page, here), children, open: children.some((c) => c.current) };
+      });
+  }
+
+  function item(page, here) {
+    const href = page.link_url || urlFor(page);
+    const label = page.menu_title || page.title;
+
+    // A trailing "(coming 26/27)" becomes a season badge. Split here rather than
+    // in the markup: `${…}` cannot hold a template literal, and this needs two.
+    const season = /^(.+?)\s+\(coming\s+([^)]+)\)\s*$/i.exec(label);
+
+    return {
+      href,
+      label: season ? season[1] : label,
+      tag: season ? season[2] : '',
+      external: Boolean(page.link_url),
+      current: !page.link_url && href === here,
+    };
+  }
+
+  const iconName = (path) => String(path ?? '').split('/').pop()?.replace(/\.svg$/, '') ?? '';
+
+  /**
+   * Three widths, all 3:2, chosen by media query — a visitor fetches one. The
+   * URLs travel as custom properties rather than in the stylesheet, because
+   * `${…}` inside a <style> is a compile error and a custom property is an
+   * attribute, which is escaped.
+   */
+  function hero(site, page) {
+    const found = heroOf(site, page);
+    if (!found) return null;
+
+    const at = (width, height) =>
+      image(found.image, { width, height, fit: 'cover', focal: found.focal });
+
+    // A concerto offering does not fall back to the seven most recent quotes:
+    // the hero belongs to a guest composer, and pinning unrelated press over it
+    // was never wanted. Every other page keeps the fallback.
+    const concerto = page.template === 'concerto-offering' || page.parent?.slug === 'concerto-offerings';
+    const quotes = found.quotes.length ? found.quotes : concerto ? [] : site.quotes.slice(0, 7);
+
+    return {
+      ...found,
+      sm: at(1024, 683),
+      md: at(2048, 1365),
+      lg: at(3072, 2048),
+      home: page.template === 'home',
+      // `null`, not `''`: an attribute with a null value is dropped, and an
+      // empty `aria-label` on a div exposes a nameless region to a screen reader.
+      alt: found.alt || null,
+      role: found.alt ? 'img' : null,
+      quotes: quotes.map((quote) => ({
+        // Links are stripped in the hero: the quote sits over a photograph with
+        // no room for trailing attribution.
+        body: prose(quote.body).replace(/<a\b[^>]*>|<\/a>/g, '').replace(/<br\s*\/?>/gi, ' '),
+        source: smartypants(quote.source ?? ''),
+        author: quote.title,
+        title: quote.title,
+      })),
+    };
+  }
+</script>
+
+<html lang="en" />
+<body data-page="${slug}" style="--page-bg: ${background}; background-color: var(--page-bg)" />
+
+<title>${title}</title>
+<link rel="canonical" href="${canonical}" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="format-detection" content="telephone=no" />
+<meta name="description" content="${site.name}" />
+
+<link rel="preload" href="/fonts/eb-garamond-roman-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="preload" href="/fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- No <link> for the site stylesheet: `transclude.config.js` names it, so the
+     build hashes it, compresses it and links it itself. It used to be a file in
+     public/ *and* the scaffold's `app/styles/global.css` was still in place —
+     which set `body { max-width: 42rem }` and a system font stack, and neither
+     was anything site.css could see coming. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+<!-- `head`, so it lands in <head> and is listening before a view transition can
+     reject. It suppresses the AbortError the View Transitions API throws on its
+     own promise when a visitor navigates again mid-transition: harmless, and
+     otherwise a console full of it. -->
+<script head src="/js/view-transitions-fix.js"></script>
+<link rel="apple-touch-icon" href="/images/icon-180.png" />
+
+<div class="site-menu-backdrop" aria-hidden="true"></div>
+
+<header class="site-header" id="site-header">
+  <nav class="site-nav" aria-label="Primary">
+    <p class="site-logo" id="logo"><a href="/">${site.header}</a></p>
+    <button class="menu-toggle" id="menu-open" aria-expanded="false" aria-controls="menu">
+      <span class="label">Menu</span>
+      <svg-icon name="menu"></svg-icon>
+    </button>
+  </nav>
+</header>
+
+<nav class="site-menu" id="menu" aria-label="Site navigation" aria-hidden="true" inert>
+  <div class="menu-head">
+    <button class="menu-close" id="menu-close" aria-label="Close menu">
+      <span class="label">Close</span>
+      <svg-icon name="close"></svg-icon>
+    </button>
+  </div>
+
+  <ul class="menu-list">
+    <li each="entry of nav" key="entry.href" class="nav-row">
+      <details if="entry.children.length" class="nav-group" open="${entry.open}">
+        <summary>
+          <span class="label">${entry.label}</span>
+          <svg-icon name="down-arrow" class="chevron"></svg-icon>
+        </summary>
+        <ul>
+          <li each="child of entry.children" key="child.href" class="nav-row">
+            <a
+              class="nav-link nav-link--indent"
+              href="${child.href}"
+              target="${child.external ? '_blank' : ''}"
+              aria-current="${child.current ? 'true' : ''}"
+              >${child.label} <small if="child.tag" class="nav-tag">${child.tag}</small></a
+            >
+          </li>
+        </ul>
+      </details>
+
+      <a
+        else
+        class="nav-link"
+        href="${entry.href}"
+        target="${entry.external ? '_blank' : ''}"
+        aria-current="${entry.current ? 'true' : ''}"
+        >${entry.label} <small if="entry.tag" class="nav-tag">${entry.tag}</small></a
+      >
+    </li>
+  </ul>
+
+  <div class="menu-foot">
+    <span class="footer-label">Follow</span>
+    <div class="social-strip">
+      <a
+        each="link of social"
+        key="link.url"
+        class="social-link"
+        href="${link.url}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg-icon name="${link.icon}"></svg-icon>
+        <span class="visually-hidden">${link.title}</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div
+  if="hero"
+  class="hero"
+  id="hero"
+  role="${hero.role}"
+  aria-label="${hero.alt}"
+  style="--hero-sm: url('${hero.sm}'); --hero: url('${hero.md}'); --hero-lg: url('${hero.lg}'); background-position: ${hero.position}"
+>
+  <figure each="quote of hero.quotes" key="quote.title" class="quote">
+    <blockquote>${html(quote.body)}</blockquote>
+    <figcaption>
+      <!-- The author is the quote's own title. Leaving it out cost every page
+           with a hero its seven attributions, and read as a caption bug rather
+           than a missing field. -->
+      <span class="author">${quote.author}</span>
+      <cite>${html(quote.source)}</cite>
+    </figcaption>
+  </figure>
+
+  <small if="hero.attribution" class="hero-credit">Photo: ${hero.attribution}</small>
+
+  <nav if="hero.home" class="hero-shortcuts" aria-label="Jump to section">
+    <a href="#home-intro">Latest</a>
+    <a href="#home-live">Live</a>
+    <a href="#home-performances">Performances</a>
+  </nav>
+
+  <a else class="hero-scroll-cue" href="#site-wrapper" aria-label="Scroll to content">
+    <svg-icon name="down-arrow"></svg-icon>
+  </a>
+</div>
+
+<main class="site-main" id="site-wrapper"><slot></slot></main>
+
+<footer class="site-footer">
+  <div class="footer-id">
+    <span class="name">${site.footer}</span>
+    <span class="meta">© ${year} · ${site.tagline}</span>
+  </div>
+  <div class="footer-social">
+    <span class="footer-label">Follow</span>
+    <div class="social-strip">
+      <a
+        each="link of social"
+        key="link.url"
+        class="social-link"
+        href="${link.url}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg-icon name="${link.icon}"></svg-icon>
+        <span class="visually-hidden">${link.title}</span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/site.js" type="module"></script>
+
+<style>
+  /* The three URLs arrive as custom properties on #hero itself. A `${…}` inside
+     a <style> is a compile error — text there reaches the page as written, so a
+     value would land in code — and a custom property is an attribute, escaped. */
+  #hero {
+    background-image: var(--hero);
+  }
+
+  @media (max-width: 47.999em) {
+    #hero {
+      background-image: var(--hero-sm);
+    }
+  }
+
+  @media (min-width: 90em) {
+    #hero {
+      background-image: var(--hero-lg);
+    }
+  }
+</style>

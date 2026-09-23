@@ -1,0 +1,27 @@
+{
+  "name": "@tmc/content",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The content model, the SQL, and everything the CMS and the site both need.",
+  "exports": {
+    "./schema": "./schema.js",
+    "./sql": "./sql.js",
+    "./query": "./query.js",
+    "./snapshot": "./snapshot.js",
+    "./emit": "./emit.js",
+    "./rows": "./rows.js",
+    "./search": "./search.js",
+    "./d1-local": "./d1-local.js",
+    "./d1-rest": "./d1-rest.js",
+    "./d1-node": "./d1-node.js",
+    "./save": "./save.js",
+    "./markdown": "./markdown.js",
+    "./r2-s3": "./r2-s3.js"
+  },
+  "dependencies": {
+    "aws4fetch": "^1.0.20",
+    "marked": "^18.0.9",
+    "yaml": "^2"
+  }
+}

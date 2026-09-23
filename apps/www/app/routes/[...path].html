@@ -1,0 +1,39 @@
+<script server>
+  import { pageAt } from '../lib/pages.js';
+  import { prose } from '../lib/site.js';
+  import { pagePaths } from '../lib/pages.js';
+
+  /**
+   * Every URL this route answers, which is every page except `home`. The build
+   * calls this once and writes a file for each — a dynamic route with no `paths`
+   * export stays a server render instead, which for a site backed by a database
+   * the site does not carry would mean 404s.
+   */
+  export const paths = pagePaths;
+
+  export default async ({ params, response }) => {
+    const { page } = await pageAt(params.path);
+
+    if (!page) {
+      response.status = 404;
+      return { found: false, title: 'Not found', body: '', template: '' };
+    }
+
+    return {
+      found: true,
+      title: page.title,
+      template: page.template ?? 'default',
+      body: prose(page.body ?? ''),
+    };
+  };
+</script>
+
+
+<article if="found" class="page" data-template="${template}">
+  <h1>${title}</h1>
+  <!-- The page's own prose, rendered by the same markdown the CMS previews with.
+       It is the site owner's writing, and `html()` says so. -->
+  <div class="prose">${html(body)}</div>
+</article>
+
+<p else>That page is not here.</p>

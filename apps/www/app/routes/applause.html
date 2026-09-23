@@ -1,0 +1,57 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { chunkEvenly, grid, pullCount, pullQuote } from '../lib/quotes.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('applause');
+
+    // Quotes arrive newest first. The top few become pull quotes — one at the
+    // top, breakers between the grid chunks, one closing the page — and the rest
+    // split into that many chunks minus one, so every pull quote but the last
+    // introduces a run. The count scales with the list so the rhythm holds.
+    const featured = site.quotes.slice(0, pullCount(site.quotes.length));
+    const chunks = chunkEvenly(site.quotes.slice(featured.length), Math.max(1, featured.length - 1));
+
+    return {
+      title: page?.title ?? 'Applause',
+      // Three columns at the widest breakpoint, unlike the two a concerto page
+      // uses — the balancing is computed for the layout the page actually has.
+      sections: featured.map((quote, i) => ({
+        pull: pullQuote(quote),
+        grid: (chunks[i] ?? []).length ? grid(chunks[i], 3) : [],
+      })),
+    };
+  };
+</script>
+
+
+<section class="page-applause">
+  <div class="container">
+    <h1>${title}</h1>
+
+    <div class="repeat" each="section of sections" key="section.pull.author">
+      <figure class="pull-quote">
+        <span class="mark" aria-hidden="true">“</span>
+        <blockquote>${html(section.pull.body)}</blockquote>
+        <figcaption>
+          <span class="author">${section.pull.author}</span>
+          <cite if="section.pull.source">${html(section.pull.source)}</cite>
+        </figcaption>
+      </figure>
+
+      <ul if="section.grid.length" class="quotes-grid">
+        <li each="quote of section.grid" key="quote.slug" class="${quote.classes}">
+          <figure class="quote">
+            <blockquote>${html(quote.body)}</blockquote>
+            <figcaption>
+              <span class="author">${quote.author}</span>
+              <cite>${html(quote.source)}</cite>
+            </figcaption>
+          </figure>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>

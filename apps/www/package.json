@@ -1,0 +1,24 @@
+{
+  "name": "@tmc/www",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env \"$(command -v transclude-dev)\"",
+    "build": "TMC_RELEASE_DB=1 node --env-file-if-exists=.env \"$(command -v transclude-build)\"",
+    "start": "node --env-file-if-exists=.env \"$(command -v transclude-serve)\"",
+    "preview": "npm run build && wrangler dev --persist-to ../../.wrangler/state",
+    "deploy": "npm run build && wrangler deploy",
+    "check": "transclude-check",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "@tmc/content": "*",
+    "@transclude/core": "^1.1.0"
+  },
+  "devDependencies": {
+    "miniflare": "^4",
+    "typescript": "^7.0",
+    "vite": "^8",
+    "wrangler": "^4"
+  }
+}

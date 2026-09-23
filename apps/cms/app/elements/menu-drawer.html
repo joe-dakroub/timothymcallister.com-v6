@@ -1,0 +1,87 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  /** The hamburger, drawn wherever one is needed. */
+  const ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" />
+      <line x1="3" y1="18" x2="21" y2="18" />
+    </svg>`;
+
+  export const prototype = {
+    // The sidebar is a drawer under 50rem: a trigger slides it in over the page,
+    // a backdrop dims what is behind it, and the close button inside its own head
+    // puts it away. Above that width every one of those is `display: none` and
+    // this element does nothing.
+    //
+    // The trigger belongs in the page's toolbar, beside the title and the primary
+    // action, and there are six toolbars across the routes. Rather than repeat the
+    // button in each one, this puts it there — which is what the admin this
+    // replaces did, for the same reason.
+    connected({ signal }) {
+      const toolbar = /** @type {HTMLElement|null} */ (document.querySelector('main .toolbar'));
+      if (toolbar && !toolbar.dataset.menu) {
+        toolbar.dataset.menu = '1';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'menu-trigger toolbar-menu-trigger';
+        button.setAttribute('aria-label', 'Open menu');
+        button.setAttribute('aria-controls', 'sidebar');
+        button.setAttribute('aria-expanded', 'false');
+        button.innerHTML = ICON;
+        toolbar.prepend(button);
+      }
+
+      /** @param {boolean} open */
+      const setOpen = (open) => {
+        document.body.classList.toggle('menu-open', open);
+        for (const trigger of document.querySelectorAll('.menu-trigger')) {
+          trigger.setAttribute('aria-expanded', String(open));
+        }
+      };
+
+      // Delegated, because the trigger this element renders and the one it just
+      // put in the toolbar are two buttons with one job.
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (closest(event, '.menu-trigger')) return setOpen(true);
+          if (closest(event, '.menu-backdrop') || closest(event, '.menu-close')) return setOpen(false);
+          // A nav link navigates, and the drawer should not still be open when
+          // the next page paints from the back button.
+          if (closest(event, '#sidebar-nav a')) setOpen(false);
+        },
+        { signal },
+      );
+
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape' && document.body.classList.contains('menu-open')) setOpen(false);
+        },
+        { signal },
+      );
+
+      return () => setOpen(false);
+    },
+  };
+</script>
+
+<!-- Both are `display: none` until the drawer breakpoint. The trigger is the
+     fallback for a page with no toolbar to put one in — the dashboard is the only
+     one — and the stylesheet hides it wherever a toolbar exists. -->
+<button
+  type="button"
+  class="menu-trigger"
+  id="menu-open"
+  aria-label="Open menu"
+  aria-controls="sidebar"
+  aria-expanded="false"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" />
+    <line x1="3" y1="18" x2="21" y2="18" />
+  </svg>
+</button>
+
+<div class="menu-backdrop" id="menu-backdrop" aria-hidden="true"></div>

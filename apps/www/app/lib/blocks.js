@@ -1,0 +1,265 @@
+// `optional_content`, shaped for rendering.
+//
+// The old build had one function with a `context` switch, because the same block
+// type renders differently on a concerto page and on Project Encore — and because
+// several types render on one context only. That switch is here; the markup that
+// used to sit beside it is in the routes.
+
+import { asset, image, inlineProse, prose, smartypants } from './site.js';
+import { blockLayout } from './quotes.js';
+import { card } from './recordings.js';
+
+/** Blocks of one type, already filtered to the enabled ones by the snapshot. */
+export const of = (page, type) => (page.blocks ?? []).filter((b) => b.type === type);
+
+/**
+ * Consecutive video blocks merged into one.
+ *
+ * A concerto page with several clips should read as a compact 2-up gallery rather
+ * than a tall stack, and the editor expresses that by adding several video blocks
+ * in a row. Project Encore keeps each in its own tinted section, so it does not
+ * call this.
+ */
+export function coalesceVideos(blocks) {
+  const out = [];
+  for (const block of blocks) {
+    const previous = out.at(-1);
+    if (block.type === 'video' && previous?.type === 'video') previous.srcs.push(block.src);
+    else if (block.type === 'video') out.push({ ...block, srcs: [block.src] });
+    else out.push(block);
+  }
+  return out;
+}
+
+/**
+ * A YouTube embed as a facade: a thumbnail and a play button, with the real
+ * iframe swapped in on click by `/js/video-facade.js` — pointed at the
+ * no-cookie domain, so nothing is set unless the visitor presses play. It saves
+ * about 25 requests per video on first load.
+ */
+export function video(src) {
+  const id = /\/embed\/([A-Za-z0-9_-]{6,})/.exec(String(src ?? ''))?.[1] ?? '';
+  return {
+    id,
+    src,
+    // Only when the URL is not a YouTube embed, which none currently are.
+    fallback: id ? '' : `${src}?controls=0`,
+    thumbnail: id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : '',
+  };
+}
+
+/** A file download row. A bare string is a path; an object carries a title. */
+export function download(entry) {
+  const path = typeof entry === 'string' ? entry : entry.file;
+  const name = String(path ?? '').split('/').pop() ?? '';
+  return {
+    href: asset(path),
+    label: (typeof entry === 'string' ? '' : entry.title) || name,
+  };
+}
+
+/** A press photo, offered at web and print size. */
+export function photo(key, assets) {
+  const meta = assets.get(key) ?? {};
+  return {
+    alt: meta.alt ?? '',
+    attribution: meta.attribution ?? '',
+    preview: image(key, { width: 1200, height: 600, fit: 'cover', focal: meta.focal_point }),
+    web: image(key, { width: 2000, fit: 'scale-down' }),
+    print: asset(key),
+  };
+}
+
+/** A composer's biography, with a portrait when there is one. */
+export function composerBio(composer, assets) {
+  const meta = composer.image ? assets.get(composer.image) ?? {} : {};
+  return {
+    title: composer.title,
+    body: prose(composer.body || composer.biography || ''),
+    image: composer.image ? image(composer.image, { width: 512, height: 512, fit: 'cover' }) : '',
+    alt: meta.alt || composer.title,
+    attribution: meta.attribution ?? '',
+  };
+}
+
+/** An interview or feature, with its citation. */
+export function externalLink(link) {
+  // One string, built here. Rendering the publication and the date as two
+  // adjacent interpolations ran them together — `Philadelphia Inquirer` and
+  // `September 2023` became `Inquirerseptember`, which cost both words.
+  //
+  // The source may carry inline markup (`<i>Publication</i>`), so it goes through
+  // the typographic pass; the date is plain text and is escaped, because the
+  // whole thing is rendered with `html()`.
+  const source = link.source ? smartypants(link.source) : '';
+  const when = link.month_year ? escapeText(link.month_year) : '';
+
+  return {
+    title: link.title,
+    url: link.link_url,
+    citation: source && when ? `${source}, ${when}` : source || when,
+  };
+}
+
+const escapeText = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * Every block a page has, in order, shaped for one context. A type that does not
+ * belong in this context is dropped — which is what the old switch's early
+ * `return ""` did.
+ *
+ * @param {any} page
+ * @param {{ context: 'biography'|'concerto'|'encore'|'photos', assets: Map<string, any> }} opts
+ */
+export function forPage(page, { context, assets }) {
+  const allowed = ALLOWED[context] ?? new Set();
+  const blocks = context === 'concerto' ? coalesceVideos(page.blocks ?? []) : page.blocks ?? [];
+
+  let videos = 0;
+
+  return blocks
+    .filter((block) => allowed.has(block.type))
+    .map((block) => shape(block, { context, assets, first: block.type === 'video' && videos++ === 0 }))
+    .filter(Boolean);
+}
+
+const ALLOWED = {
+  biography: new Set(['file_downloads']),
+  photos: new Set(['file_downloads', 'photo_downloads']),
+  concerto: new Set(['file_downloads', 'external_links', 'quotes', 'recordings', 'video', 'news', 'live_excerpts']),
+  encore: new Set(['composer_performer_biographies', 'content', 'external_links', 'quotes',
+    'recordings', 'video', 'news', 'live_excerpts']),
+};
+
+function shape(block, { context, assets, first }) {
+  const type = block.type;
+  const entries = block.refs.map((ref) => ref.entry);
+
+  if (type === 'file_downloads') {
+    return entries.length || block.files.length
+      ? { type, files: block.files.map((file) => download(file)) }
+      : null;
+  }
+  if (type === 'photo_downloads') {
+    return { type, photos: block.photos.map((key) => photo(key, assets)) };
+  }
+  if (type === 'composer_performer_biographies') {
+    return { type, composers: entries.map((composer) => composerBio(composer, assets)) };
+  }
+  if (type === 'content') {
+    return block.content ? { type, groups: composerGroups(block.content) } : null;
+  }
+  if (type === 'external_links') {
+    return entries.length ? { type, links: entries.map(externalLink) } : null;
+  }
+  if (type === 'quotes') {
+    return block.refs.length
+      ? { type, heading: context === 'concerto' ? 'The Critics Speak' : 'Applause', sections: blockLayout(block.refs) }
+      : null;
+  }
+  if (type === 'recordings') {
+    return entries.length
+      ? {
+        type,
+        heading: entries.length === 1 ? 'Recording' : 'Recordings',
+        recordings: entries.map((recording) => card(recording)),
+      }
+      : null;
+  }
+  if (type === 'video') {
+    const sources = (block.srcs ?? [block.src]).filter(Boolean);
+    return sources.length ? { type, first, grid: sources.length > 1, videos: sources.map(video) } : null;
+  }
+  if (type === 'news') {
+    return entries.length
+      ? { type, items: entries.map((item) => ({ ...item, summary: inlineProse(item.body ?? '') })) }
+      : null;
+  }
+  if (type === 'live_excerpts') {
+    if (!entries.length) return null;
+
+    return {
+      type,
+      // `scale-down` with a width only: the photo beside the list keeps its own
+      // proportions, and the stylesheet drops the side-by-side grid when there
+      // is no photo at all.
+      image: block.image ? image(block.image, { width: 1024, fit: 'scale-down' }) : '',
+      count: entries.length,
+      label: entries.length === 1 ? '1 excerpt' : `${entries.length} excerpts`,
+      samples: entries.map((sample) => ({
+        slug: sample.slug,
+        title: sample.title,
+        composer: sample.composer?.title ?? '',
+        audio: asset(sample.audio_sample),
+      })),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * The Project Composers block, which is a plain-text list rather than markdown.
+ *
+ * The source is a volume heading ending in a colon, then a name and its URL on
+ * consecutive lines, blank lines between composers:
+ *
+ *     Volume I:
+ *     Nina Shekhar
+ *     https://www.ninashekhar.com
+ *
+ * Rendering it as markdown gives a wall of paragraphs with the raw URL as the
+ * link text. The old build parsed it, and the stylesheet is written for what
+ * that parse produced: a `.composer-group` per volume holding a `<ul>` of names.
+ *
+ * @param {string} raw
+ * @returns {{ heading: string, composers: { name: string, url: string }[] }[]}
+ */
+export function composerGroups(raw) {
+  const lines = String(raw ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+
+  /** @type {{ heading: string, composers: { name: string, url: string }[] }[]} */
+  const groups = [];
+  let current = { heading: '', composers: /** @type {{ name: string, url: string }[]} */ ([]) };
+  let pending = '';
+
+  const close = () => {
+    if (current.heading || current.composers.length) groups.push(current);
+  };
+
+  for (const line of lines) {
+    if (/:\s*$/.test(line)) {
+      close();
+      current = { heading: line.replace(/:\s*$/, ''), composers: [] };
+      pending = '';
+      continue;
+    }
+
+    if (/^https?:\/\//.test(line)) {
+      // A URL belongs to the name above it, unless that name already has one —
+      // then it is a second link and starts a nameless entry, which is what the
+      // old parser did and what the content relies on.
+      const last = current.composers[current.composers.length - 1];
+      if (pending) current.composers.push({ name: pending, url: line });
+      else if (last && !last.url) last.url = line;
+      else current.composers.push({ name: '', url: line });
+      pending = '';
+      continue;
+    }
+
+    if (pending) current.composers.push({ name: pending, url: '' });
+    pending = line;
+  }
+
+  if (pending) current.composers.push({ name: pending, url: '' });
+  close();
+
+  return groups.map((group) => ({
+    heading: group.heading,
+    composers: group.composers.map((composer) => ({
+      name: smartypants(composer.name),
+      url: composer.url,
+    })),
+  }));
+}

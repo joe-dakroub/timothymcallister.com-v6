@@ -1,0 +1,98 @@
+<script element>
+  import { wireGallery } from '../lib/gallery.js';
+  import { fallbackThumbnails } from '../lib/thumbs.js';
+
+  export const properties = {
+    /** The id of the input this fills. Resolved when it is needed, not at connect. */
+    target: '',
+    folder: 'uploads',
+    /** `btn` inside a media field, `btn-link` inside a file row. */
+    buttonclass: 'btn',
+  };
+
+  export const prototype = {
+    // Browse for a file row: the gallery dialog on its own, filling an input the
+    // page owns. `media-picker` carries the same dialog; the behaviour of both
+    // is `wireGallery`.
+    connected({ signal }) {
+      fallbackThumbnails(this, signal);
+
+      const dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
+      const input = () => /** @type {HTMLInputElement|null} */ (document.getElementById(this.target));
+
+      // "Change" once the row holds a file and "Browse" until it does — the old
+      // file list's two words for the same button.
+      const button = /** @type {HTMLElement} */ (this.querySelector('button[command="show-modal"]'));
+      const word = [...button.childNodes].findLast((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+      const relabel = () => {
+        if (word) word.textContent = input()?.value.trim() ? ' Change ' : ' Browse ';
+      };
+      input()?.addEventListener('input', relabel, { signal });
+      relabel();
+
+      wireGallery({
+        dialog,
+        folder: () => this.folder,
+        multiple: false,
+        current: () => {
+          const key = input()?.value.trim() ?? '';
+          return key ? [key] : [];
+        },
+        choose: (keys) => {
+          const field = input();
+          if (!field) return;
+          field.value = keys[0] ?? '';
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        signal,
+      });
+    },
+  };
+</script>
+
+<button type="button" class="${buttonclass}" command="show-modal" commandfor="pick-${target}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </svg>
+  Browse
+</button>
+
+<!-- The same dialog `media-picker` carries; see there. -->
+<dialog id="pick-${target}" class="media-gallery-modal">
+  <div class="media-gallery-card">
+    <div class="media-gallery-toolbar media-gallery-titlebar">
+      <h2>Choose from ${folder}</h2>
+      <button type="button" class="btn ghost" command="close" commandfor="pick-${target}">Close</button>
+    </div>
+    <div class="media-gallery-toolbar">
+      <input type="text" data-search placeholder="Search…" aria-label="Search media" autocomplete="off" />
+      <label class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        Upload
+        <input type="file" data-gallery-upload hidden multiple />
+      </label>
+      <div class="view-toggle" role="group" aria-label="View">
+        <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+          </svg>
+        </button>
+        <button type="button" data-view="table" aria-label="Table view" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="media-gallery-slot"></div>
+    <div class="media-gallery-footer">
+      <span class="muted" data-count></span>
+      <div>
+        <button type="button" class="ghost" command="close" commandfor="pick-${target}">Cancel</button>
+        <button type="button" class="primary" data-select>Select</button>
+      </div>
+    </div>
+  </div>
+</dialog>

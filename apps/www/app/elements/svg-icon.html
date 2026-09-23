@@ -1,0 +1,31 @@
+<script element>
+  export const properties = {
+    // A file in `app/icons/`, without the extension. The build compiles them all
+    // into one `/icons.svg` of `<symbol>`s, so a page fetches one file however
+    // many icons it shows — where the old build inlined every icon into every
+    // page that used it.
+    name: '',
+    // Extra classes for the wrapper, e.g. `chevron`.
+    class: '',
+    // What a screen reader says. Empty means the icon repeats the text beside it,
+    // which is most of them, so it is hidden instead.
+    label: '',
+  };
+</script>
+
+<style>
+  /* `contents`, so this element is invisible to layout and the `.icon` span
+     below sits exactly where the old build's did. The stylesheet has a dozen
+     rules like `.site-menu .nav-link > .icon` that select on being a direct
+     child, and an element in between would break every one of them. */
+  :scope {
+    display: contents;
+  }
+</style>
+
+<!-- Two spellings, because they are different elements to a screen reader:
+     `aria-hidden` and a label together leave one nothing to say. -->
+<span class="icon ${class}" data-icon="${name}">
+  <svg if="label" role="img" aria-label="${label}"><use href="/icons.svg#${name}"></use></svg>
+  <svg else aria-hidden="true"><use href="/icons.svg#${name}"></use></svg>
+</span>

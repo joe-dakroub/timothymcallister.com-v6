@@ -1,0 +1,35 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { forPage } from '../lib/blocks.js';
+  import { prose } from '../lib/site.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('biography');
+
+    return {
+      title: page?.title ?? 'Biography',
+      body: prose(page?.body ?? ''),
+      // Only file downloads render here: the long and short biographies as PDFs.
+      blocks: page ? forPage(page, { context: 'biography', assets: site.assets }) : [],
+    };
+  };
+</script>
+
+
+<section class="page-biography">
+  <div class="container">
+    <h1>${title}</h1>
+    <div class="prose">${html(body)}</div>
+
+    <ul each="block of blocks" key="block.type" class="file-downloads">
+      <li each="file of block.files" key="file.href">
+        <a class="download-card" download href="${file.href}" aria-label="Download ${file.label}">
+          <svg-icon name="download"></svg-icon>
+          <span class="body"><span class="title">${file.label}</span></span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</section>

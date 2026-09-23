@@ -1,0 +1,4351 @@
+/*
+ * Timothy McAllister — site stylesheet
+ *
+ * Hand-authored, single file. The browser reads it directly — no
+ * framework, no preprocessor, no build step.
+ *
+ * Structure (top to bottom):
+ *   1. :root design tokens.
+ *   2. Minimal element reset.
+ *   3. .icon helpers + Google Maps InfoWindow overrides.
+ *   4. Semantic components (nested CSS, one class per component).
+ *   5. Page-specific scopes (.page-applause, .page-recordings, …).
+ *
+ * Conventions:
+ *   - Reach for tokens; avoid hex/rgba literals at call sites.
+ *   - One semantic class per component; inner pieces use short scoped
+ *     class names under the parent via CSS nesting.
+ *   - State on [data-*]/[aria-*]/.is-* — not utility flags.
+ *   - Don't add new utility classes; pick a semantic name.
+ */
+
+/* ------------------------------------------------------------------
+ * Web fonts — self-hosted woff2 from Google Fonts (OFL, latin +
+ * latin-ext). Variable axes (wght 400-700) covered in single files.
+ * ------------------------------------------------------------------ */
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-roman-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-roman-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-italic-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-italic-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ------------------------------------------------------------------
+ * Design tokens — reach for these in new CSS instead of hex literals.
+ * ------------------------------------------------------------------ */
+:root {
+  /* Brand */
+  --color-cyan-500: rgb(6 182 212);
+  --color-cyan-400: rgb(34 211 238);
+  --color-cyan-600: rgb(8 145 178);
+  --color-cyan-700: rgb(14 116 144);
+  --color-cyan-900: rgb(22 78 99);
+
+  /* Neutrals */
+  --color-neutral-50: rgb(250 250 250);
+  --color-neutral-100: rgb(245 245 245);
+  --color-neutral-200: rgb(229 229 229);
+  --color-neutral-300: rgb(212 212 212);
+  --color-neutral-400: rgb(163 163 163);
+  --color-neutral-500: rgb(115 115 115);
+  --color-neutral-600: rgb(82 82 82);
+  --color-neutral-700: rgb(64 64 64);
+  --color-neutral-800: rgb(38 38 38);
+  --color-neutral-900: rgb(23 23 23);
+  --color-neutral-950: rgb(10 10 10);
+  --color-white: rgb(240 238 233); /* PANTONE 11-4201 Cloud Dancer */
+  --color-black: rgb(0 0 0);
+
+  /* Spacing — 4px base scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  /* Typography */
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-serif:
+    "EB Garamond", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --text-2xs: 0.625rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+
+  /* Layout */
+  --layout-fill: calc(100vh - 6.5125rem);
+
+  /* Semantic aliases — names that read like intent, not implementation.
+     Authored CSS reaches for these; tokens above stay as the palette. */
+  --accent: var(--color-cyan-500);
+  --accent-strong: var(--color-cyan-700);
+  --accent-soft: var(--color-cyan-400);
+  --ink: var(--color-white);
+  --ink-muted: var(--color-neutral-400);
+  --paper: var(--color-neutral-950);
+  --rule: color-mix(in srgb, var(--color-white) 10%, transparent);
+
+  /* Fixed-header height — single source of truth for sticky offsets
+     (year chips, page titles, scroll-margin on anchored sections). */
+  --header-height: 3.5rem;
+
+  /* Fixed-footer reveal — approximate rendered footer height. Used
+     for the body padding-bottom buffer so content can scroll past
+     before the footer slides up into view. The footer stacks
+     (taller) below 48em and switches to a row layout (shorter) at
+     48em+; --footer-height is overridden via media query below so
+     every var(--footer-height) consumer picks up the right value. */
+  --footer-height: 5.6875rem;
+  --footer-height-sm: 10.5625rem;
+
+  /* Radii, shadows, motion */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 10px 30px -10px rgb(0 0 0 / 0.5);
+  --duration-1: 150ms;
+  --duration-2: 300ms;
+  --ease: ease-in-out;
+
+  /* Breakpoints — CSS uses media queries; these are reference values. */
+  --bp-md: 48rem;
+  --bp-lg: 64rem;
+  --bp-xl: 80rem;
+}
+
+/* Sub-md viewports: footer stacks into a column and roughly doubles
+   in height. Re-point --footer-height at --footer-height-sm so all
+   the dependent sizes (body padding, .page-performances /
+   .home-performances heights) follow without per-rule overrides. */
+@media (max-width: 47.99em) {
+  :root {
+    --footer-height: var(--footer-height-sm);
+  }
+}
+
+/* ==================================================================
+ * Base reset — minimal element-level rules. Layout/typography
+ * defaults live with each component below.
+ * ================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  line-height: 1.5;
+}
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+hr {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  /* Browser-redistributed line breaks so the final line of a heading
+     isn't an orphaned word. Chrome 114+/FF 121+/Safari 17.5+; older
+     browsers ignore the property and fall back to default wrapping. */
+  text-wrap: balance;
+}
+p {
+  /* Lighter sibling of `balance` — avoids orphans on body paragraphs
+     without the full reflow cost. Safe to use site-wide. */
+  text-wrap: pretty;
+}
+p {
+  margin: 0;
+}
+ol,
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+/* Brand selection — cyan ground with near-black text. Reads as a
+   deliberate highlight on both the dark page bodies and the cream
+   hero/photo surfaces, instead of the browser's default soft blue. */
+::selection {
+  background: var(--accent);
+  color: var(--color-neutral-900);
+}
+
+/* Zero-specificity default focus ring. Any interactive element gets
+   the accent outline on keyboard focus unless a component-scoped
+   rule overrides (e.g. news prose links use offset 4px). Wrapping in
+   :where() means component overrides win automatically without
+   needing !important. */
+:where(a, button, [tabindex], summary, [contenteditable]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: block;
+  vertical-align: middle;
+}
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+[hidden],
+.hidden {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------
+ * Icon wrapper — apply a width/height utility to the .icon span and
+ * the SVG or IMG inside fills it. Used everywhere a glyph appears so
+ * future CMS-uploaded social icons size without needing utility
+ * classes baked into the artwork.
+ * ------------------------------------------------------------------ */
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  line-height: 0;
+  vertical-align: middle;
+}
+.icon > svg,
+.icon > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+/* Stroke-only icons: opt out of the fill, route currentColor to stroke. */
+.icon[data-icon="external-link"] > svg {
+  fill: none;
+  stroke: currentColor;
+}
+.icon.chevron > svg {
+  transition: transform 300ms ease;
+}
+details[open] > summary .icon.chevron > svg {
+  transform: rotate(-180deg);
+}
+
+/* Context-specific icon sizing. */
+.site-logo .icon,
+.menu-toggle .icon,
+.menu-close .icon,
+.site-menu .nav-link > .icon,
+.site-menu .nav-group > summary > .icon:not(.chevron) {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.icon.chevron,
+.site-menu .nav-group > summary > .icon.chevron {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.social-link .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.social-link .icon[data-icon="opus3"] {
+  width: 3.5rem;
+  height: 1.75rem;
+}
+.audio-button .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.audio-button[data-size="lg"] .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Cross-document view transitions. Browsers that support the API
+   (Chrome 126+, Safari 18+) crossfade between same-origin pages on
+   navigation; older browsers ignore this rule and navigate as
+   usual. No JS involved. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+
+/* ------------------------------------------------------------------
+ * Custom overrides — tweak Google Maps' injected InfoWindow markup
+ * so it matches the site's typography.
+ * ------------------------------------------------------------------ */
+.gm-style,
+.gm-style-iw,
+.gm-style-iw * {
+  font-family: var(--font-sans);
+}
+.gm-style-iw .h-event {
+  /* Neutralise sidebar-only chrome on the cloned article. */
+  border: 0;
+  cursor: default;
+  gap: var(--space-2);
+  /* Inline padding keeps the title clear of the bubble border and
+     the floating close button; block padding holds the row off the
+     top edge under the close glyph. */
+  padding-block: var(--space-2) var(--space-3);
+  padding-inline: var(--space-4);
+
+  &.active .row {
+    background-color: transparent;
+  }
+  &:hover .row {
+    background-color: transparent;
+  }
+
+  /* Tighter row inside the bubble. */
+  & .row {
+    gap: var(--space-3);
+    padding: 0;
+  }
+
+  /* Allow the title column to shrink so long titles wrap inside the
+     bubble instead of overflowing past the close button. */
+  & .meta {
+    min-width: 0;
+  }
+  & .p-name {
+    overflow-wrap: anywhere;
+  }
+
+  /* Date column: same typographic recipe as the sidebar (uppercase
+     tracked month / serif numeral day / muted year) but scaled down
+     for the compact bubble context. */
+  & .dt-start {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 2.75rem;
+    line-height: 1;
+  }
+  & .dt-start .month {
+    display: block;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-neutral-600);
+  }
+  & .dt-start .day {
+    display: block;
+    text-align: center;
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-neutral-900);
+  }
+  & .dt-start .year {
+    display: block;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: 0.625rem;
+    color: var(--color-neutral-500);
+  }
+  & .when > .time {
+    font-size: var(--text-2xs);
+  }
+
+  /* Title: italic serif but smaller so long titles don't wrap forever. */
+  & .p-name {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: var(--text-base);
+    line-height: 1.4;
+  }
+  & .p-location {
+    font-size: var(--text-sm);
+    color: var(--color-neutral-600);
+  }
+
+  /* Description (revealed in the bubble, hidden in sidebar). Force
+     long unbreakable strings (URLs, hashtags) to wrap so they don't
+     push the bubble past its maxWidth on mobile. */
+  & .p-summary {
+    padding: 0;
+    margin-block-start: var(--space-1);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--color-neutral-700);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* More Information / Ticket Information render as ghost buttons —
+     pull them out of the InfoWindow's anchor-styling default and let
+     the .ghost-button rules upstream handle their look. The .h-event
+     flex gap above already spaces them; no extra margin. min-width
+     pegs both buttons to the wider label's natural width so they
+     read at the same size without stretching to the full bubble. */
+  & > a.u-url.ghost-button {
+    min-width: 14rem;
+    justify-content: center;
+    margin-block-start: 0;
+    text-decoration: none !important;
+    border-color: var(--accent-strong);
+    color: var(--accent-strong);
+  }
+  & > a.u-url.ghost-button:hover {
+    background: var(--accent-strong);
+    color: var(--color-white);
+  }
+  /* Venue link nested in .p-location must not pick up Google's
+     default anchor underline. */
+  & .p-location a.u-url {
+    text-decoration: none !important;
+  }
+}
+/* Bubble shell — match the year-select chrome (border + radius +
+   shadow) and trim Google's default top padding. overflow: hidden
+   clips child content to the rounded shape so tall descriptions
+   can't burst past the bubble onto the map. The bubble's drop-
+   shadow renders on the same element and isn't affected by
+   overflow. */
+.gm-style-iw-c {
+  padding-top: 0 !important;
+  background-color: var(--color-white) !important;
+  border: 1px solid var(--color-neutral-400) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-card) !important;
+  overflow: hidden !important;
+}
+/* Keep the outer wrappers' overflow visible so the tail + shadow
+   are never clipped by Google's bounding box. */
+.gm-style-iw,
+.gm-style-iw-t {
+  overflow: visible !important;
+}
+/* The tail/tip below the bubble — Google paints it white by default
+   in its own stylesheet. Force it to match the bubble's background
+   so the two read as one shape. */
+.gm-style .gm-style-iw-tc::after {
+  background: var(--color-white) !important;
+}
+/* Cap the inner scrollable wrapper so tall bodies scroll inside the
+   bubble instead of overflowing. The parent .gm-style-iw-c clips to
+   its rounded shape, so scrollbar + content stay within the card.
+   Tint the scrollbar to match the bubble background so it dissolves
+   into the card chrome. */
+.gm-style-iw-d {
+  overflow-y: auto !important;
+  max-height: 60vh !important;
+  scrollbar-color: var(--color-neutral-400) var(--color-white);
+  scrollbar-width: thin;
+}
+.gm-style-iw-d::-webkit-scrollbar {
+  width: 0.5rem;
+  background: var(--color-white);
+}
+.gm-style-iw-d::-webkit-scrollbar-track {
+  background: var(--color-white);
+}
+.gm-style-iw-d::-webkit-scrollbar-thumb {
+  background: var(--color-neutral-400);
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-pill);
+}
+.gm-style-iw-d::-webkit-scrollbar-thumb:hover {
+  background: var(--color-neutral-500);
+}
+
+/* Override Google's close button glyph with the site's close icon.
+   Google's button is .gm-ui-hover-effect with a child <span> that
+   holds the default X; we hide that span and paint our own SVG via
+   a background-image on the button itself. */
+.gm-style-iw .gm-ui-hover-effect {
+  width: 32px !important;
+  height: 32px !important;
+  opacity: 1 !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23404040'><path d='M6.225 4.811a.75.75 0 0 0-1.06 1.06L10.939 11.64l-5.775 5.776a.75.75 0 1 0 1.06 1.06L12 12.7l5.775 5.776a.75.75 0 0 0 1.06-1.06L13.06 11.64l5.776-5.769a.75.75 0 0 0-1.06-1.06L12 10.58z'/></svg>") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 16px 16px !important;
+}
+.gm-style-iw .gm-ui-hover-effect > span {
+  display: none !important;
+}
+.gm-style-iw .gm-ui-hover-effect:hover {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23171717'><path d='M6.225 4.811a.75.75 0 0 0-1.06 1.06L10.939 11.64l-5.775 5.776a.75.75 0 1 0 1.06 1.06L12 12.7l5.775 5.776a.75.75 0 0 0 1.06-1.06L13.06 11.64l5.776-5.769a.75.75 0 0 0-1.06-1.06L12 10.58z'/></svg>") !important;
+}
+
+/* ==================================================================
+ * Semantic components — hand-authored, organised by component.
+ * Add new sections as templates get migrated; rules here override
+ * the utility classes above when applied to the same elements.
+ * ================================================================== */
+
+/* -----------------------------------------------------------------
+ * Site chrome — header, menu drawer, main, footer
+ * ----------------------------------------------------------------- */
+
+/* `display-menu` toggles on <html> from site.js; rules below key
+   off it for the slide-in drawer + body scroll lock. */
+html.display-menu body {
+  overflow: hidden;
+}
+
+.site-header {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 15;
+  min-height: var(--header-height);
+  /* Honor iOS safe-area insets so the logo + menu clear the notch /
+     dynamic island in landscape and on home-screen-installed PWA. */
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Transparent — floats over the hero photo on pages with one,
+     and gets covered by .site-main (z:20) on every other page as
+     content scrolls into the header's area. */
+  background: transparent;
+  transition: opacity var(--duration-2) var(--ease);
+}
+
+.site-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--header-height);
+}
+.site-logo,
+.menu-toggle {
+  color: var(--color-white);
+  text-shadow: 1px 1px 0 var(--color-black);
+
+  & a,
+  & .label {
+    color: var(--color-white);
+  }
+  & .icon > svg {
+    fill: var(--color-white);
+    filter: drop-shadow(1px 1px 0 var(--color-black));
+  }
+}
+
+.site-logo {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  letter-spacing: 0.025em;
+  margin: 0;
+
+  & a {
+    display: block;
+    padding: var(--space-2) var(--space-4);
+    color: var(--ink);
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: inset 0 0 0 1px var(--accent);
+      border-radius: var(--radius-lg);
+    }
+  }
+}
+@media (min-width: 48em) {
+  .site-logo {
+    font-size: var(--text-lg);
+  }
+}
+
+.menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-neutral-300);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--accent);
+    border-radius: var(--radius-lg);
+  }
+  & .label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+  }
+}
+
+/* Slide-in dialog menu. Closed → off-screen right; opens by
+   removing the transform when html.display-menu is set. */
+.site-menu {
+  position: fixed;
+  inset-block: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  /* Grow the drawer by the right safe-area inset so the visible
+     content stays a full 18rem in iOS landscape — otherwise the notch
+     padding below eats ~44px and wraps the concerto offering titles. */
+  width: calc(18rem + env(safe-area-inset-right));
+  background: var(--color-neutral-950);
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  transform: translateX(calc(18rem + env(safe-area-inset-right)));
+  transition: transform var(--duration-2) var(--ease);
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Safe-area padding so the drawer footer clears the home indicator
+     and the close button clears the notch. */
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html.display-menu .site-menu {
+  transform: translateX(0);
+}
+
+/* Backdrop behind the drawer when open. Tap to close is wired in
+   site.js via a pointerdown listener that checks the target isn't
+   inside .site-menu. */
+.site-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgb(0 0 0 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-2) var(--ease);
+}
+html.display-menu .site-menu-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.site-menu .menu-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--header-height);
+  background: linear-gradient(
+    to bottom,
+    var(--color-neutral-950) 50%,
+    transparent
+  );
+}
+.site-menu .menu-close {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-neutral-300);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--accent);
+    border-radius: var(--radius-lg);
+  }
+  & .label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+  }
+}
+.site-menu .menu-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+.site-menu .menu-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  background: linear-gradient(
+    to top,
+    var(--color-neutral-950) 50%,
+    transparent
+  );
+  color: var(--ink);
+
+  & .footer-label {
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  & .social-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+}
+
+/* Main content. Decorative chevron-notch above (cyan triangles
+   pointing inward, replacing the old before:/after: utility soup). */
+.site-main {
+  position: relative;
+  z-index: 20;
+}
+
+/* Footer is fixed at the bottom of the viewport and starts hidden
+   below the fold. JS toggles html.footer-revealed when the user
+   scrolls near the end of .site-main, sliding it into view. */
+.site-footer {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  /* Safe-area-aware padding so the home indicator and notched edges
+     don't crowd the footer text on iOS. */
+  padding-inline: max(var(--space-8), env(safe-area-inset-left))
+    max(var(--space-8), env(safe-area-inset-right));
+  padding-block: var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  background: var(--color-black);
+  color: var(--ink-muted);
+  text-align: center;
+  border-block-start: 1px solid var(--rule);
+  transform: translateY(100%);
+  transition: transform var(--duration-2) var(--ease);
+}
+
+html.footer-revealed .site-footer {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-footer {
+    transition: none;
+  }
+}
+
+/* Body gets enough bottom padding so the last bit of content can
+   scroll above the revealed footer without being obscured. */
+body {
+  padding-block-end: var(--footer-height);
+}
+
+.site-footer .footer-id {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.site-footer .footer-id .name {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+.site-footer .footer-id .meta {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.site-footer .footer-social {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.site-footer .footer-label {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.site-footer .social-strip {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  color: var(--ink);
+}
+
+@media (min-width: 48em) {
+  .site-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0;
+    text-align: start;
+  }
+  .site-footer .footer-social {
+    align-items: flex-end;
+  }
+  .site-footer .social-strip {
+    justify-content: flex-end;
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Layout primitive — `.container`
+ *
+ * Centered column with padding; width narrows in steps at each
+ * breakpoint. Pages opt in by wrapping their content.
+ * ----------------------------------------------------------------- */
+/* Centered content channel with edge-to-edge gutters in the page-bg.
+   80rem cap is comfortable for the wide two-column home intro and
+   the recordings + concerto-entry pages. Page-specific rules (hero,
+   performances-map, year-chips, etc.) opt out by setting their own
+   max-width. */
+.container {
+  max-width: 80rem;
+  margin-inline: auto;
+  /* Inline padding respects the iOS landscape notch via env() so
+     content (titles, prose, hero blockquotes) never sits behind the
+     phone's display cutout. */
+  padding-inline: max(var(--space-6), env(safe-area-inset-left))
+    max(var(--space-6), env(safe-area-inset-right));
+  /* Tighter top padding so page titles land above the fold; bottom
+     keeps the breathing room before the next section. */
+  padding-block: var(--space-8) var(--space-16);
+
+  @media (min-width: 48em) {
+    padding-inline: max(var(--space-8), env(safe-area-inset-left))
+      max(var(--space-8), env(safe-area-inset-right));
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Quote figure
+ *
+ * Shared between .hero (rotator overlay) and .page-applause (stack).
+ *   - .hero .quote  — absolute, rotating, opacity toggled by JS
+ *   - .page-applause — static stack in a 2-col grid at xl
+ * ----------------------------------------------------------------- */
+/* Shared editorial pull-quote typography: upright monospace body for
+   a newspaper/typewriter read, uppercase-tracked sans-serif citation
+   footer, author bold in ink, publication muted. Applies in every
+   context (hero rotator, applause grid, critics-speak block); each
+   context layers its own chrome (positioning, halo, left rule) on top. */
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  text-align: left;
+  color: var(--ink);
+
+  & blockquote {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-style: normal;
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  & blockquote p {
+    margin: 0;
+  }
+  & blockquote p + p {
+    margin-block-start: var(--space-3);
+  }
+
+  & blockquote a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    transition: color var(--duration-1) var(--ease);
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+
+  & figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  & .author {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  & cite {
+    display: block;
+    font-style: normal;
+  }
+}
+
+/* Masonry context: dotted hairline rule + matching inline padding.
+   Muted (not accent) so 8+ repeats across the page read as quiet
+   editorial decoration rather than brand-color clutter. */
+.quotes-grid .quote {
+  padding-inline-start: var(--space-6);
+  border-inline-start: 2px dotted
+    color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.hero {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* `dvh` accounts for the dynamic browser chrome (iOS URL bar etc)
+     so the chevron divider peek at the bottom is visible from the
+     start. On portrait mobile we drop the share so the next section
+     header peeks too; on larger viewports we cap the absolute max
+     so the hero doesn't run away on tall portrait monitors. */
+  height: 90vh;
+  height: min(90dvh, 800px);
+  background-size: cover;
+  background-repeat: no-repeat;
+  transition: filter var(--duration-2) var(--ease);
+
+  @media (min-width: 48em) {
+    height: min(90dvh, 56rem);
+  }
+}
+.hero.is-blurred {
+  filter: blur(64px);
+}
+.hero-credit {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  inset-block-end: var(--space-1);
+  z-index: 1;
+  font-size: var(--text-xs);
+  color: rgb(212 212 212 / 0.8);
+  text-shadow: 0 1px 1px var(--color-black);
+}
+
+/* Home hero: small centered row of section anchors at the bottom. */
+.hero-shortcuts {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--space-2);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding-inline: var(--space-4);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+
+  & a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-white);
+    text-decoration: none;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+    transition: color var(--duration-1) var(--ease);
+
+    &::after {
+      content: "↓";
+      transition: transform var(--duration-1) var(--ease);
+    }
+    &:hover {
+      color: var(--color-cyan-400);
+    }
+    &:hover::after {
+      transform: translateY(2px);
+    }
+    &:focus-visible {
+      border-radius: var(--radius-sm);
+    }
+  }
+}
+
+/* Non-home heroes: single bouncing down-chevron at the bottom-right
+   so the bottom-left quote credit and the scroll cue don't crowd. */
+.hero-scroll-cue {
+  position: absolute;
+  /* Bottom-center, sitting where the home page's shortcut links sit
+     so both affordances live in the same spot across the site. */
+  inset-inline: 0;
+  margin-inline: auto;
+  inset-block-end: 0;
+  z-index: 2;
+  display: flex;
+  width: 3rem;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-white);
+  text-decoration: none;
+  filter: drop-shadow(1px 1px 1px var(--color-black));
+  animation: hero-scroll-cue-bounce 2s ease-in-out infinite;
+  transition: color var(--duration-1) var(--ease);
+
+  & > .icon {
+    width: 2rem;
+    height: 2rem;
+  }
+  & svg {
+    fill: currentColor;
+  }
+  &:hover {
+    color: var(--color-cyan-400);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 999px;
+  }
+}
+@keyframes hero-scroll-cue-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-scroll-cue {
+    animation: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.social-link {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--duration-1) var(--ease);
+
+  &:hover {
+    color: var(--color-cyan-500);
+  }
+  &:focus-visible {
+    border-radius: var(--radius-sm);
+  }
+}
+
+.nav-row {
+  padding-inline: var(--space-2);
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background var(--duration-1) var(--ease),
+    color var(--duration-1) var(--ease);
+
+  & svg {
+    fill: var(--ink);
+    transition: fill var(--duration-1) var(--ease);
+  }
+
+  &:hover {
+    background: var(--color-cyan-500);
+    color: var(--color-neutral-900);
+
+    & svg {
+      fill: var(--color-neutral-900);
+    }
+  }
+
+  &[aria-current="true"] {
+    color: var(--color-cyan-500);
+    cursor: default;
+    pointer-events: none;
+
+    & svg {
+      fill: var(--color-cyan-500);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+}
+
+.nav-link--indent {
+  padding-inline-start: var(--space-4);
+}
+
+/* "(coming YY/YY)" → small cyan badge so upcoming items announce
+   their season without competing with the composer name. */
+.nav-link .nav-tag {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0.125rem 0.4rem;
+  border-radius: 999px;
+  background: var(--color-cyan-500);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--color-neutral-950);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Group children: a subtle left rail visually nests the child rows
+   under their parent. Sub-items get tighter vertical rhythm than
+   top-level so the open group doesn't push every other nav item off-
+   screen on mobile. */
+.nav-group[open] > ul {
+  margin-inline-start: var(--space-4);
+  border-inline-start: 1px solid var(--color-neutral-700);
+
+  & .nav-link {
+    padding-block: var(--space-2);
+    font-size: var(--text-base);
+  }
+}
+
+.nav-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  list-style: none;
+  outline: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  & > .label {
+    margin-inline-end: auto;
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+}
+
+/* Hero context: each quote is a full-bleed overlay anchored to the
+   top of the hero (just below the fixed site header) so the bottom
+   stays clear for the scroll cue / shortcut links. JS rotates the
+   `.is-active` class for the rotator. */
+.hero .quote {
+  position: absolute;
+  bottom: var(--space-12);
+  inset-inline: 0;
+  z-index: 1;
+  /* Inline padding respects the iOS landscape notch via env() so the
+     quote glyphs never sit behind the phone's display cutout. */
+  padding-block: var(--space-4);
+  padding-inline: max(var(--space-8), env(safe-area-inset-left))
+    max(var(--space-8), env(safe-area-inset-right));
+  background: transparent;
+  opacity: 0;
+  transition: opacity var(--duration-2) var(--ease);
+
+  /* Same single-shadow recipe as the header chrome — a soft 1px
+     drop on each glyph for legibility over the hero photo. */
+  color: var(--color-white);
+  text-shadow: 1px 1px 0 var(--color-black);
+
+  & blockquote,
+  & figcaption,
+  & .author,
+  & cite {
+    color: var(--color-white);
+  }
+  & blockquote a {
+    color: var(--color-white);
+    text-decoration-color: var(--color-white);
+  }
+
+  /* Mobile: keep the quote readable but contained. Monospace reads
+     larger than the serif it replaced, so we sit one notch lower. */
+  & blockquote {
+    font-size: var(--text-lg);
+    /* Line-clamp at 5 so a long press quote doesn't run away over
+       the hero subject. The trailing "…" is added by the browser. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow: hidden;
+  }
+  /* md+: bump up a notch and cap the column to a narrow ~34rem so the
+     quote stays bottom-left and photo subjects remain visible behind
+     it. Capped by physical width (not ch) since monospace glyphs are
+     wider — a ch cap would blow the column out. */
+  @media (min-width: 48em) {
+    & blockquote {
+      font-size: var(--text-xl);
+      max-width: 34rem;
+    }
+  }
+}
+.hero .quote.is-active {
+  opacity: 1;
+}
+
+/* -----------------------------------------------------------------
+ * Page-title typography — every page-template emits one <h1> as
+ * the document title. The selector list below carries the shared
+ * recipe; per-page rules below add only the bits that diverge
+ * (margin, padding, color).
+ * ----------------------------------------------------------------- */
+.page-applause > .container > h1,
+.page-news > .container > h1,
+.page-contact > .container > h1,
+.page-premieres > .container > h1,
+.page-photos > .container > h1,
+.page-concerto > .container > h1,
+.page-concerto-index > .container > h1,
+.page-encore > .container > h1,
+.page-biography > .container > h1,
+.page-recordings > .container > h1,
+.page-performances > .perf-head > .container > h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: var(--text-4xl);
+  letter-spacing: 0.025em;
+}
+
+/* -----------------------------------------------------------------
+ * Page: applause
+ * ----------------------------------------------------------------- */
+.page-applause {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & > .container {
+    max-width: 80rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+  & .quotes-grid {
+    column-gap: var(--space-12);
+  }
+}
+
+/* Pull quote — oversized italic serif breaker used inside the
+   /applause/ list and the encore page's quotes block. Centered
+   body with an oversized opening curly mark anchored top-left;
+   the mark scales fluidly between mobile and desktop. */
+.pull-quote {
+  position: relative;
+  margin: 0;
+  margin-inline: auto;
+  padding-block-start: var(--space-12);
+  max-width: 56rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  text-align: center;
+
+  & > .mark {
+    position: absolute;
+    top: 0;
+    left: -1ch;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 10rem;
+    line-height: 1;
+    color: var(--accent);
+    opacity: 0.45;
+    pointer-events: none;
+    user-select: none;
+    width: 2ch;
+  }
+
+  & > blockquote {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: clamp(1.375rem, 3vw, 2rem);
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+  & > blockquote p {
+    margin: 0;
+  }
+  & > blockquote p + p {
+    margin-block-start: var(--space-3);
+  }
+
+  & > figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  & .author {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  & cite {
+    display: block;
+    font-style: normal;
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Lede — CMS-authored intro block at the top of long pages
+ * (project-encore, concerto entries). Larger upright serif so it
+ * reads as "intro" without locking the reader into wall-of-italic.
+ * Only the first paragraph leans italic (true magazine-lede feel);
+ * the rest is upright body for sustained reading.
+ * ----------------------------------------------------------------- */
+.lede {
+  max-width: 100%;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  line-height: 1.6;
+
+  & > p:first-of-type {
+    font-style: italic;
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Prose — body copy with links, emphasis, code, lists
+ *
+ * Used wherever rendered markdown lands (news article body, recording
+ * detail body, biography content, etc.). Defaults match the page's
+ * surrounding text colour; the `[data-surface="light"]` variant lifts
+ * link contrast for light backgrounds.
+ * ----------------------------------------------------------------- */
+.prose {
+  /* Override the older `.prose { color: var(--tw-prose-body); max-width: 65ch }`
+     rule in the legacy dump so prose inherits the page's text colour
+     and isn't artificially capped at 65ch. */
+  color: inherit;
+  max-width: none;
+  line-height: 1.625;
+
+  & a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color var(--duration-1) var(--ease);
+
+    &:hover {
+      color: color-mix(in srgb, var(--accent) 60%, var(--color-white));
+    }
+  }
+  & strong {
+    color: inherit;
+    font-weight: 700;
+  }
+  & em {
+    font-style: italic;
+  }
+  /* Legend markers (*, ^, +, #) wrapped by the build's footnote-ref
+     pass — shrink + raise so they read as references, not punctuation.
+     font-weight: 400 keeps them quiet even when their parent is a
+     <strong> (e.g. **#Viet Cuong** wraps the # inside bold). */
+  & sup.ref {
+    font-size: 0.7em;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 0;
+    color: var(--ink-muted);
+    margin-inline: 0.15em;
+  }
+  & p {
+    margin-top: 0;
+    margin-bottom: var(--space-4);
+  }
+  & p:first-child {
+    margin-top: 0;
+  }
+  & p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Restore list bullets/numbers — the global ol/ul reset strips
+     list-style for UI lists, but markdown bodies need them back. */
+  & ul,
+  & ol {
+    margin: 0 0 var(--space-4);
+    padding-inline-start: var(--space-6);
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li {
+    margin-block: var(--space-1);
+  }
+  & li::marker {
+    color: var(--ink-muted);
+  }
+  /* Markdown bodies are rendered with `breaks: true`, so single
+     newlines become <br>. Give them visible breathing room so
+     consecutive items don't stack on top of each other. */
+  & br {
+    display: block;
+    content: "";
+    margin-block-start: 0.5em;
+  }
+
+  &[data-surface="light"] a {
+    color: var(--accent-strong);
+
+    &:hover {
+      color: var(--color-neutral-950);
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * News article — used on the /news/ list page
+ * ----------------------------------------------------------------- */
+.news-article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  & > header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  /* News article titles emit at h2 on /news/ (direct child under
+     page h1) and h3 in the home rotator (nested under section h2);
+     style both the same. */
+  & :is(h2, h3) {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--color-neutral-950);
+  }
+  & :is(h2, h3) a {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--duration-1) var(--ease);
+
+    &:hover {
+      color: var(--accent-strong);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+  }
+  & time {
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-neutral-600);
+  }
+  & .prose {
+    line-height: 1.7;
+  }
+  @media (min-width: 80em) {
+    & :is(h2, h3) {
+      font-size: var(--text-4xl);
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Page: news
+ * ----------------------------------------------------------------- */
+.page-news {
+  color: var(--color-neutral-950);
+  background-color: var(--color-white);
+
+  & > .container {
+    /* Match biography: ~38rem keeps line-length in the 65–75-char
+       reading sweet spot. */
+    max-width: 38rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+  & .news-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  /* Three-dot divider above each article (except the first) —
+     editorial rhythm without a wall. */
+  & .news-list > li + li {
+    padding-block-start: var(--space-12);
+  }
+  & .news-list > li + li::before {
+    /* margin-block-end gives the dots breathing room before the next
+       article title; combined with the article's own flex gap inside,
+       it keeps each entry feeling like a distinct piece. */
+    margin-block-end: var(--space-8);
+    content: "·  ·  ·";
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: 0.5em;
+    color: var(--ink-muted);
+  }
+  /* Highlight the article the URL hash targets so deep-links land
+     somewhere visible. */
+  & .news-article:target {
+    padding-inline-start: var(--space-6);
+    border-inline-start: 3px solid var(--accent-strong);
+  }
+  /* Light surface — bump link contrast inside body prose. Wrap long
+     URLs so they break to a new line instead of forcing horizontal
+     scroll on the article (and the page). */
+  & .news-article .prose a {
+    color: var(--accent-strong);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+
+    &:hover {
+      color: color-mix(in srgb, var(--accent-strong) 70%, black);
+    }
+  }
+}
+
+/* Site-wide focus style for inline links inside a news article body
+   (full /news/ page + home rotator). Matches the .ghost-button /
+   .more-link pattern so every focus ring on the site reads the same. */
+.news-article .prose a:focus-visible {
+  border-radius: var(--radius-sm);
+}
+
+/* -----------------------------------------------------------------
+ * vcard — h-card microformat list (name, role, org, address, email)
+ *
+ * Used both inside .contact-card (hero overlay on /contact/) and on
+ * the Booking Information block inside concerto entries. Styling is
+ * surface-agnostic; let the enclosing context set text colour.
+ * ----------------------------------------------------------------- */
+.vcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+
+  & .fn {
+    font-weight: 700;
+    margin: 0;
+  }
+  & dd {
+    margin: 0;
+  }
+  & .org {
+    display: flex;
+    flex-direction: column;
+  }
+  & .adr {
+    /* Street-address lines are block; city / region / postal-code
+       stay as inline <span>s on the final line and wrap as a unit
+       (rather than each on its own row). */
+    display: block;
+
+    & .street-address {
+      display: block;
+    }
+  }
+  & .email {
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+
+    &:hover {
+      color: color-mix(in srgb, var(--accent) 60%, var(--color-white));
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Contact card — full-height image card with overlay text
+ *
+ * Cards stack and each sticks at the top of the viewport so the next
+ * pushes it up on scroll. Decorative chevron-notch matches .site-main.
+ * ----------------------------------------------------------------- */
+.contact-card {
+  display: flex;
+  flex-direction: column;
+  /* Mobile: logo sits on top, content centered like a business card. */
+  align-items: center;
+  text-align: center;
+  gap: var(--space-6);
+  padding-block: var(--space-12);
+  color: var(--ink);
+
+  /* At md+ the body floats left, the logo sits top-right. */
+  @media (min-width: 48em) {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    text-align: start;
+    gap: var(--space-8);
+  }
+}
+
+/* Hairline divider between consecutive contact cards. Cards are now
+   wrapped in <li>; target li + li > .contact-card so the rule still
+   fires after the ul/li semantics refactor. */
+.contact-cards > li + li > .contact-card {
+  border-block-start: 1px solid var(--rule);
+}
+.contact-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  flex: 1;
+  min-width: 0;
+}
+/* Move the logo above the body on mobile so each card reads like a
+   business card. Brand-board pattern (logo top-right) takes over at
+   md+. */
+.contact-card > .contact-card-logo {
+  order: -1;
+
+  @media (min-width: 48em) {
+    order: 0;
+  }
+}
+.contact-card-body > h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: var(--text-3xl);
+  color: var(--ink);
+
+  @media (min-width: 64em) {
+    font-size: var(--text-4xl);
+  }
+}
+/* Brand-board pattern: every logo fits inside an identical 8×3rem
+   slot. The SVG's preserveAspectRatio (default xMidYMid meet) does
+   the inner fit — wide wordmarks span the slot's width, square
+   marks span the slot's height, all centered. No per-logo CSS
+   needed: identical bounding box across the row. */
+.contact-card-logo {
+  flex-shrink: 0;
+  /* No align-self: lets the parent .contact-card decide
+     (centered on mobile, flex-start at md+). */
+  display: flex;
+  align-items: center;
+  /* Center each mark within its slot so the column of logos shares
+     a vertical optical axis (narrow marks like U-of-M don't crowd
+     the right edge while wide ones span the slot). */
+  justify-content: center;
+  width: 8rem;
+  height: 4rem;
+  color: var(--ink);
+  opacity: 0.78;
+}
+.contact-card-logo > svg,
+.contact-card-logo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  object-fit: contain;
+}
+
+/* -----------------------------------------------------------------
+ * Page: contact
+ * ----------------------------------------------------------------- */
+.page-contact {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & > .container {
+    /* vCard content (name/address/email + logo) reads best in a
+       narrow column; 48rem leaves room for the logo on the right at
+       md+ without stranding it across an 80rem-wide row. */
+    max-width: 48rem;
+    display: flex;
+    flex-direction: column;
+  }
+  & > .container > h1 {
+    margin-block-end: var(--space-8);
+  }
+  & .contact-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Premiere entry + legend — used on /premieres/
+ * ----------------------------------------------------------------- */
+/* Year jumplist — sticky on every viewport. On mobile/tablet it's a
+   horizontal scrollable strip that clears the floating site-header;
+   on desktop (≥64em) it switches to a vertical rail in the right
+   column. */
+.premiere-jumplist {
+  position: sticky;
+  /* Pin below the sticky page-title (which itself sits below the
+     fixed site header) — header + ~3.5rem for the title block. */
+  top: 0;
+  z-index: 5;
+  min-width: 0;
+  /* Tight padding — the sticky h2 above provides the visual buffer. */
+  padding-block: var(--space-3) var(--space-6);
+  background: color-mix(in srgb, var(--page-bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  margin-inline: calc(var(--space-8) * -1);
+  padding-inline: var(--space-8);
+
+  & > ol {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    list-style: none;
+    margin: 0;
+    padding-block: var(--space-3) var(--space-4);
+    padding-inline: var(--space-8);
+    overflow-x: auto;
+    /* Hide the scrollbar — the mask-fade signals scrollability. */
+    scrollbar-width: none;
+    max-width: 100%;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+    /* Horizontal fade on both ends so the strip dissolves into the
+       bubble's padding regardless of scroll direction. Removed on
+       desktop where the rail is a vertical column with no overflow. */
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 5%,
+      black 95%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 5%,
+      black 95%,
+      transparent
+    );
+  }
+  & a {
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    color: var(--ink-muted);
+    text-decoration: none;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    transition:
+      color var(--duration-1) var(--ease),
+      background var(--duration-1) var(--ease);
+
+    &:hover {
+      color: var(--ink);
+    }
+    &.is-current {
+      color: var(--color-neutral-900);
+      background: var(--accent);
+    }
+  }
+  @media (min-width: 64em) {
+    inset-block-start: 5rem;
+    align-self: start;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 0;
+    margin: 0;
+
+    & > ol {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      padding: 0;
+      overflow: visible;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    & a {
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-pill);
+      transition:
+        color var(--duration-1) var(--ease),
+        background var(--duration-1) var(--ease);
+
+      &.is-current {
+        color: var(--color-neutral-900);
+        background: var(--accent);
+      }
+    }
+  }
+}
+
+.premiere-group {
+  /* Clear the fixed site header (3.5rem) + sticky page title
+     (~3rem) + sticky jumplist (~2.5rem) so anchored scrolls land
+     below the whole stack. */
+  scroll-margin-block-start: 11rem;
+
+  & > h2 {
+    margin: 0 0 var(--space-6);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--rule);
+    font-family: var(--font-serif);
+    font-weight: 300;
+    font-size: var(--text-5xl);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  & > ul {
+    display: flex;
+    flex-direction: column;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.premiere-entry {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-1);
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--rule);
+
+  &:last-child {
+    border-block-end: 0;
+  }
+
+  & .category-tag {
+    grid-row: 1;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  & h3 {
+    grid-row: 2;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: var(--text-lg);
+    line-height: 1.375;
+    color: var(--ink);
+  }
+  & .composer {
+    grid-row: 3;
+    margin: 0;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Page: premieres
+ * ----------------------------------------------------------------- */
+.page-premieres {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & .container {
+    /* Premiere entries are short (work title + composer) — keep the
+       column tight so each row reads as a compact line rather than
+       stretching across an 80rem field. */
+    max-width: 56rem;
+    display: flex;
+    flex-direction: column;
+    /* Tight gap; the jumplist supplies its own bottom padding. */
+    gap: var(--space-2);
+
+    @media (min-width: 64em) {
+      gap: var(--space-12);
+    }
+  }
+  & > .container > h1 {
+    /* Container handles the top padding so the title lines up with
+       other pages' headers; add bottom padding so the jumplist sits
+       a comfortable gap below. */
+    padding-block-end: var(--space-8);
+  }
+  & .premiere-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+  & .premiere-years {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+    min-width: 0;
+  }
+  @media (min-width: 64em) {
+    & .premiere-body {
+      /* Main column + sticky year nav. */
+      grid-template-columns: 1fr 8rem;
+      gap: var(--space-12);
+    }
+    /* DOM order is jumplist → years; swap visually so years sit left. */
+    & .premiere-jumplist {
+      order: 2;
+    }
+    & .premiere-years {
+      order: 1;
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Photo grid — used on /photos-info/ + file_downloads block
+ * ----------------------------------------------------------------- */
+.photo-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @media (min-width: 48em) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-12) var(--space-4);
+  }
+
+  /* Each <li> just relays its <figure> child to the grid/flex
+     container — the figure carries all the visual styling. */
+  & > li {
+    display: contents;
+  }
+}
+
+/* Photo + freestanding download links below — image stays a
+   self-contained rounded rectangle, the pills float underneath. */
+.photo-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  background: transparent;
+
+  & > img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+  }
+  & > .photo-credit {
+    margin: 0;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  & > figcaption.downloads {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-6);
+  }
+}
+
+.download-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-sm);
+  transition:
+    background var(--duration-1) var(--ease),
+    color var(--duration-1) var(--ease);
+
+  & > .icon {
+    width: 1rem;
+    height: 1rem;
+    transition: transform var(--duration-1) var(--ease);
+  }
+
+  & .body {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  & .title {
+    font-weight: 600;
+  }
+  & .meta {
+    font-size: 0.6875rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    transition: color var(--duration-1) var(--ease);
+  }
+
+  &:hover {
+    background: var(--color-cyan-500);
+    color: var(--color-neutral-900);
+
+    & .meta {
+      color: var(--color-neutral-900);
+    }
+    & > .icon {
+      transform: translateY(2px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > .icon {
+      transition: none;
+    }
+    &:hover > .icon {
+      transform: none;
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * File downloads — full-row cards, one per file
+ * ----------------------------------------------------------------- */
+.file-downloads {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @media (min-width: 48em) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Each <li> just relays its <a class="download-card"> child to
+     the grid container — the anchor carries all the visual styling. */
+  & > li {
+    display: contents;
+  }
+}
+.download-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background var(--duration-1) var(--ease),
+    border-color var(--duration-1) var(--ease),
+    color var(--duration-1) var(--ease),
+    transform var(--duration-1) var(--ease);
+
+  & > .icon {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    transition: transform var(--duration-1) var(--ease);
+  }
+  & .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  & .title {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  &:hover {
+    background: var(--color-cyan-500);
+    border-color: var(--color-cyan-500);
+    color: var(--color-neutral-900);
+    transform: translateY(-1px);
+
+    & > .icon {
+      transform: translateY(2px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > .icon {
+      transition: none;
+    }
+    &:hover > .icon {
+      transform: none;
+    }
+  }
+}
+/* Route currentColor on the download glyph to stroke (stroke-only SVG). */
+.icon[data-icon="download"] > svg {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* -----------------------------------------------------------------
+ * Page: photos-info
+ * ----------------------------------------------------------------- */
+.page-photos {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & .container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Composer bio + composer list (used inside concerto entry pages
+ * as optional content blocks)
+ * ----------------------------------------------------------------- */
+.composer-bios {
+  & > .container {
+    /* Cap the bio column at a reading width — 10rem portrait +
+       ~48rem prose body + gap. Without this each bio's text would
+       sprawl to the full 80rem container width on wide screens. */
+    max-width: 64rem;
+  }
+  & .composer-bios-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+/* Two-column composer bio: portrait left (fixed), text right (flex).
+   Stacks portrait-above-text on mobile. CMS-driven — content scales
+   to any bio length, any number of paragraphs. */
+.composer-bio {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  align-items: start;
+
+  @media (min-width: 48em) {
+    grid-template-columns: 10rem 1fr;
+    column-gap: var(--space-16);
+    row-gap: var(--space-6);
+  }
+
+  /* Each bio sits inside a <li>; the divider goes on the article. */
+
+  & > .portrait {
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+
+    @media (min-width: 48em) {
+      margin-inline: 0;
+    }
+
+    & > img {
+      width: 10rem;
+      height: 10rem;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+    & > .credit {
+      font-size: var(--text-xs);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+  }
+
+  & > .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  & > .body > h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: var(--text-3xl);
+    color: var(--ink);
+  }
+  & > .body > .prose {
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    line-height: 1.7;
+
+    & p {
+      margin: 0;
+    }
+    & p + p {
+      margin-block-start: var(--space-4);
+    }
+  }
+  /* Lede recipe: first paragraph italic as an intro, the rest upright. */
+  & > .body > .prose > p:first-of-type {
+    font-style: italic;
+    font-size: var(--text-lg);
+  }
+}
+.composer-bios-list > li + li > .composer-bio {
+  /* Hairline divider between consecutive bios (skipped on the first). */
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: var(--space-12);
+}
+.composer-list-block {
+  & > .container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    padding-block: var(--space-20, 5rem);
+  }
+  & h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-3xl);
+  }
+
+  & .composer-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+
+    & h4 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: var(--text-xl);
+    }
+    & ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-3) var(--space-8);
+
+      @media (min-width: 48em) {
+        grid-template-columns: 1fr 1fr;
+      }
+      @media (min-width: 80em) {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+    }
+    & li {
+      padding-block: var(--space-2);
+      border-block-end: 1px solid var(--rule);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: var(--text-lg);
+    }
+    & li a,
+    & li span {
+      color: var(--ink);
+      text-decoration: none;
+      transition: color var(--duration-1) var(--ease);
+    }
+    & li a:hover {
+      color: var(--accent);
+    }
+    /* Small, refined external-link mark — sits as a superscript at
+       roughly half the body size, dimmed; lights up to the accent on
+       hover so it confirms link discovery. Inline (not inline-block)
+       so the arrow stays bound to the link's last word. */
+    & li a::after {
+      content: "↗";
+      display: inline;
+      margin-inline-start: 0.35em;
+      font-family: var(--font-sans);
+      font-style: normal;
+      font-size: 0.55em;
+      vertical-align: 0.5em;
+      color: var(--ink-muted);
+      transition: color var(--duration-1) var(--ease);
+    }
+    & li a:hover::after {
+      color: var(--accent);
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Concerto link card — used on the concerto-offerings index
+ * ----------------------------------------------------------------- */
+.concerto-links {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @media (min-width: 48em) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  & a {
+    display: block;
+    padding: var(--space-6);
+    border-radius: var(--radius-lg);
+    background: rgb(0 0 0 / 0.3);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    color: inherit;
+    text-decoration: none;
+    transition:
+      background var(--duration-1) var(--ease),
+      color var(--duration-1) var(--ease);
+
+    &:hover {
+      background: var(--accent);
+      color: var(--color-neutral-900);
+    }
+  }
+}
+
+/* -----------------------------------------------------------------
+ * Page: concerto-index (the parent "Concerto Offerings" page) and
+ * concerto-entry (each composer/work page underneath)
+ * ----------------------------------------------------------------- */
+.page-concerto-index,
+.page-concerto {
+  color: var(--ink);
+  background: var(--color-neutral-950);
+}
+.page-concerto-index .container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+/* Concerto entries: one centered column with uniform spacing between
+   every top-level section (title, lede, booking, optional blocks). */
+.page-concerto > .container {
+  /* 64rem keeps the column comfortable while still giving the
+     recording cards' 2-col grid room to breathe at xl. Text blocks
+     (h2/lede/booking) cap tighter for reading; wider blocks
+     (recordings, video, etc.) fill the 64rem column. */
+  max-width: 64rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.page-concerto > .container > h1,
+.page-concerto > .container > .lede,
+.page-concerto > .container > .booking {
+  /* Reading-width text, but flush-left against the container edge so
+     its left edge lines up with the full-width optional-block headings
+     (Video Highlights, Recordings, …) below — not center-indented. */
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: 0;
+}
+.page-concerto .lede {
+  /* Reading-width prose — 48rem keeps line-length in the 65–75-char
+     sweet spot. Optional blocks below stay container width. */
+  max-width: 48rem;
+  /* Subtitle line sits tight under the h2; later paragraphs sit
+     far apart so body copy breathes. */
+  & p {
+    margin-top: 0;
+    margin-bottom: var(--space-8);
+  }
+  /* Paragraph immediately followed by a list (e.g. the repertoire
+     legend → list, or an "Additional/Special Features" subhead →
+     list) tightens to a list-style gap so the heading connects to
+     the items it introduces. */
+  & p:has(+ ul),
+  & p:has(+ ol) {
+    margin-bottom: var(--space-3);
+  }
+  & p:last-child {
+    margin-bottom: 0;
+  }
+}
+.page-concerto .booking {
+  /* Booking vCard is short-form — cap at the same 48rem so it
+     aligns with the lede above. */
+  max-width: 48rem;
+}
+.page-concerto .booking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+
+  & h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-3xl);
+  }
+}
+.page-concerto .optional-blocks {
+  /* Match the .container gap above so every section on the page
+     (title → lede → booking → block → block) sits at the same
+     vertical distance from the next. */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+
+  & h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-3xl);
+  }
+}
+
+/* ----------------------------------------------------- project encore */
+
+.page-encore {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & > .container {
+    /* Container holds only the title + lede on this template
+       (.optional-blocks lives outside, full-width). Match the
+       concerto entry column (64rem) so the title/lede line up with
+       the optional-block content below; text caps tighter for
+       reading (see h1/.lede rule). */
+    max-width: 64rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+
+  & > .container > h1,
+  & > .container > .lede {
+    /* Reading-width text, flush-left against the container edge so it
+       lines up with the optional-block headings/content below — same
+       treatment as the concerto entry page. */
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: 0;
+  }
+
+  & .lede {
+    & p {
+      margin: 0;
+    }
+    & p + p {
+      margin-top: var(--space-8);
+    }
+  }
+
+  & .optional-blocks {
+    display: flex;
+    flex-direction: column;
+  }
+
+  & .optional-block {
+    padding-block: var(--space-24);
+
+    &:nth-child(even) {
+      background: rgb(0 0 0 / 0.3);
+    }
+
+    & .container {
+      padding-block: 0;
+    }
+
+    & > .container {
+      /* Match the title container's 64rem column so every block on the
+         page shares the same left/right edges. */
+      max-width: 64rem;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-8);
+    }
+
+    /* Extra breathing room between successive recordings inside the
+       same encore optional block (e.g. Vol. 1 + Vol. 2). */
+    & .recording-card + .recording-card {
+      margin-block-start: var(--space-16);
+    }
+
+    & h3 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 500;
+      font-size: var(--text-3xl);
+    }
+
+    & iframe {
+      border-radius: var(--radius-lg);
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      border: 0;
+    }
+  }
+}
+
+/* Shared optional-block emitter wrappers (concerto context). */
+.quotes-block,
+.recordings-block,
+.video-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.recordings-block {
+  gap: var(--space-6);
+}
+
+/* A lone video highlight shouldn't fill the full 64rem concerto
+   column — cap it to the reading width the lede/title use above and
+   keep it flush-left so it lines up with its Video Highlights heading
+   and the prose above. Multiple videos pack into .video-grid below and
+   ignore this cap. */
+.video-block > .video-facade,
+.video-block > iframe {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: 0;
+}
+
+/* Two or more highlights: a single-column stack on mobile, 2-up grid
+   from md so a page with several clips stays short to scroll. */
+.video-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+
+  @media (min-width: 48em) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Interviews & Features — title-first editorial list. */
+.external-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  & > ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4) var(--space-12);
+
+    @media (min-width: 48em) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  & > ul > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--rule);
+  }
+  & .ext-link {
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: 1.35;
+    color: var(--ink);
+    text-decoration: none;
+    transition: color var(--duration-1) var(--ease);
+
+    &:hover {
+      color: var(--accent);
+    }
+    &:focus-visible {
+      border-radius: var(--radius-sm);
+    }
+
+    /* Tiny ↗ superscript — same recipe as the composer list.
+       display: inline (not inline-block) so the arrow stays bound to
+       the title's last word; inline-block would let the browser orphan
+       the glyph onto its own line when the title wraps. */
+    &::after {
+      content: "↗";
+      display: inline;
+      margin-inline-start: 0.35em;
+      font-family: var(--font-sans);
+      font-style: normal;
+      font-size: 0.55em;
+      vertical-align: 0.5em;
+      color: var(--ink-muted);
+      transition: color var(--duration-1) var(--ease);
+    }
+    &:hover::after {
+      color: var(--accent);
+    }
+  }
+  & .citation {
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+}
+
+.video-block iframe,
+.quotes-block iframe,
+.external-links iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-lg);
+  display: block;
+}
+
+/* Click-to-load YouTube facade — static thumbnail + play button on
+   page load; static/js/video-facade.js hydrates to a real iframe
+   (youtube-nocookie.com) only when the visitor presses play. Saves
+   ~25 third-party requests per video on initial render. */
+.video-facade {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  background: var(--color-black);
+  border: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  cursor: pointer;
+
+  & > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition:
+      transform var(--duration-2) var(--ease),
+      opacity var(--duration-2) var(--ease);
+  }
+  & > .video-play-icon {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 4rem;
+    height: auto;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: transform var(--duration-1) var(--ease);
+
+    & svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 2px 8px rgba(0 0 0 / 0.4));
+    }
+  }
+  &:hover > img,
+  &:focus-visible > img {
+    transform: scale(1.02);
+    opacity: 0.92;
+  }
+  &:hover > .video-play-icon,
+  &:focus-visible > .video-play-icon {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+/* Quote masonry — CSS multi-column packs the cards by reading order
+   per column, no JS. Each card lives in one column; break-inside
+   prevents the renderer from splitting a single quote across columns. */
+.quotes-grid {
+  column-gap: var(--space-12);
+  column-count: 1;
+  /* column-fill: auto disables the browser's height-balancing pass —
+     items fall into col 1 until they hit an explicit break, then col 2,
+     etc. With column-fill: balance Chrome rebalances around the
+     explicit `break-before: column` markers, producing the lopsided
+     splits we kept seeing on chunks ≥20 items. */
+  column-fill: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  & > li {
+    display: block;
+    margin-block-end: var(--space-12);
+    break-inside: avoid;
+  }
+
+  @media (min-width: 48em) {
+    column-count: 2;
+  }
+}
+
+/* Applause is the dedicated wall of quotes — bump to 3 columns at xl
+   to pack the page. Concerto/encore optional blocks stay at 2. */
+@media (min-width: 80em) {
+  .page-applause .quotes-grid {
+    column-count: 3;
+  }
+}
+
+/* Build-time column-break hints. The browser's multi-column balance
+   algorithm optimizes for equal column *heights* with items it can't
+   split (break-inside:avoid) — which produces unequal *item counts*
+   when heights vary, especially on short chunks. We mark the items at
+   the natural item-count break positions in build.ts and force a
+   column break there. .col-break-md handles the 2-col layout (active
+   at md+); .col-break-xl handles applause's 3-col layout (xl+). */
+@media (min-width: 48em) {
+  .quotes-grid > .col-break-md {
+    break-before: column;
+  }
+}
+@media (min-width: 80em) {
+  .page-applause .quotes-grid > .col-break-md {
+    break-before: auto;
+  }
+  .page-applause .quotes-grid > .col-break-xl {
+    break-before: column;
+  }
+}
+
+/* ----------------------------------------------------- biography */
+
+.page-biography {
+  color: var(--ink);
+  background-color: var(--page-bg);
+
+  & > .container {
+    /* Tighter reading column — ~38rem keeps line-length in the
+       65–75-char sweet spot regardless of viewport. Override the
+       default .container width caps. */
+    max-width: 38rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+
+  & .prose {
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: 1.7;
+
+    & p {
+      margin: 0;
+    }
+    & p + p {
+      margin-top: var(--space-6);
+    }
+    /* Magazine-lede recipe: first paragraph italic, the rest upright. */
+    & > p:first-of-type {
+      font-style: italic;
+      font-size: var(--text-xl);
+      line-height: 1.55;
+    }
+
+    & a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+      transition: color var(--duration-1) var(--ease);
+
+      &:hover {
+        color: var(--ink);
+      }
+    }
+
+    & strong {
+      color: inherit;
+    }
+  }
+}
+
+/* ----------------------------------------------------- recordings */
+
+/* Hero is out of flow on this page, so the site-main (z:20) would
+   otherwise paint over the site header. Raise the header above main
+   so it stays visible until JS opacity-hides it on scroll. */
+body[data-page="recordings"] .site-header {
+  z-index: 30;
+}
+
+/* Full-viewport scrim above the fixed hero, below the content. Hidden
+   while the hero is the landing view; fades in once content starts
+   scrolling over the hero (driven by html.hide-site-header, which
+   the top sentinel in recordings.js toggles on first scroll). */
+body[data-page="recordings"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  background: rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-2) var(--ease);
+}
+html.hide-site-header body[data-page="recordings"]::before {
+  opacity: 1;
+}
+
+/* Hero blur fades in with the scrim so the mosaic is sharp at the top
+   landing view and softens the moment content starts overlapping. */
+body[data-page="recordings"] .hero {
+  transition: filter var(--duration-2) var(--ease);
+}
+html.hide-site-header body[data-page="recordings"] .hero {
+  filter: blur(64px);
+}
+
+/* Hide the site header once the user has scrolled past the top of
+   the recordings page — the recording cards become the focus and
+   the header text would clash with the album art behind it. */
+html.hide-site-header .site-header {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-2) var(--ease);
+}
+
+.page-recordings {
+  color: var(--ink);
+  /* Section bg removed on recordings — the scrim is now a fixed
+     full-viewport overlay (body::before below) so it can't show a
+     visible edge where the section ends. */
+
+  /* Recording cards are two-column at xl so they want more room than
+     the default text-column container; widen on desktop. */
+  & .container {
+    @media (min-width: 48em) {
+      max-width: min(90%, 76rem);
+    }
+    @media (min-width: 64em) {
+      max-width: min(85%, 76rem);
+    }
+  }
+}
+
+/* Pin the cover column so every card's artwork is the same size as the
+   home page's Latest Recording cover (~375px). The shared 1fr/1fr split
+   sizes the cover to half the container, which differs per page — wide
+   on the recordings list, wider still on concerto entries — so the
+   artwork looked inconsistent between pages. A fixed 23.5rem column
+   makes the recordings list, concerto entries, and Project Encore all
+   match the home cover. */
+.page-recordings .recording-card,
+.page-concerto .recording-card,
+.page-encore .recording-card {
+  @media (min-width: 40em) {
+    grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr);
+  }
+}
+
+.recording-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  padding-block-end: var(--space-24);
+  display: flex;
+  flex-direction: column;
+}
+
+.recording-item {
+  padding-block: var(--space-24);
+
+  & .container {
+    padding-block: 0;
+  }
+}
+
+/* First card sits just below the page title — collapse the leading
+   padding so the gap matches the title→content rhythm used by the
+   other pages. */
+.recording-list > .recording-item:first-child {
+  padding-block-start: var(--space-12);
+}
+
+.recording-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+
+  /* Switch to cover-left + text-right grid as soon as the viewport
+     is wide enough — landscape mobile (≥640px) already has the room,
+     and the single-column treatment makes the cover look stretched. */
+  @media (min-width: 40em) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  & > .cover {
+    position: relative;
+    min-width: 0;
+    /* Grid items default to align-self: stretch — the cover would
+       grow to match the body column's height when the body has more
+       text than the image is tall. That leaves transparent space
+       below the <img>, and the absolutely-positioned .audio-overlay
+       (inset: 0) ends up taller than the image, so the centered play
+       button lands below the image's actual midpoint. Anchoring the
+       cover to the top of the grid row keeps it sized to its content. */
+    align-self: start;
+  }
+
+  & > .cover > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  & .audio-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  & > .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    line-height: 1.625;
+  }
+
+  & > .body > .eyebrow {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  /* Light surface (home Latest Recording) — bump the eyebrow to a
+     darker grey for 4.5:1 contrast on #f5f5f5. */
+  &[data-surface="light"] > .body > .eyebrow {
+    color: var(--color-neutral-600);
+  }
+
+  /* /recordings/ emits the card title as h2 (direct under page h1);
+     optional blocks + home Latest Recording emit it as h3 (nested
+     under section h2). Style both the same. */
+  & > .body > :is(h2, h3) {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: var(--text-2xl);
+    line-height: 1.375;
+
+    @media (min-width: 80em) {
+      font-size: var(--text-3xl);
+    }
+  }
+
+  & .prose {
+    max-width: none;
+    color: inherit;
+    line-height: 1.7;
+
+    & a {
+      color: var(--color-cyan-500);
+      text-decoration: none;
+      transition: color var(--duration-1) var(--ease);
+
+      &:hover {
+        color: var(--ink);
+      }
+    }
+    & strong {
+      color: inherit;
+    }
+  }
+
+  &[data-surface="light"] .prose a {
+    color: var(--color-cyan-700);
+  }
+
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+  & tbody tr {
+    border-block-end: 1px solid rgb(255 255 255 / 0.25);
+  }
+  & tbody tr:last-child {
+    border-block-end: 0;
+  }
+  & th {
+    padding-block: var(--space-2);
+    padding-inline-end: var(--space-4);
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    width: 1%;
+    color: var(--ink-muted);
+  }
+  & td {
+    padding-block: var(--space-2);
+    text-align: right;
+    color: var(--ink);
+  }
+}
+
+/* -----------------------------------------------------------------
+ * .more-link — text-only CTA affordance. Same typographic recipe as
+ * .ghost-button (uppercase tracked sans + trailing arrow) but no
+ * border or padding so it sits inline / below prose without the
+ * button chrome. Used by the news rotator and any place we want a
+ * lighter affordance than the bordered ghost button. Surface-aware.
+ * ----------------------------------------------------------------- */
+.more-link {
+  display: block;
+  margin-block-start: var(--space-2);
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration-1) var(--ease);
+}
+.more-link::after {
+  content: "\00a0\2192";
+  display: inline-block;
+  transition: transform var(--duration-1) var(--ease);
+}
+.more-link:hover {
+  color: var(--accent-strong);
+}
+.more-link:hover::after {
+  transform: translateX(var(--space-1));
+}
+.more-link:focus-visible {
+  border-radius: var(--radius-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-link::after {
+    transition: none;
+  }
+  .more-link:hover::after {
+    transform: none;
+  }
+}
+
+[data-surface="light"] .more-link {
+  color: var(--accent-strong);
+}
+[data-surface="light"] .more-link:hover {
+  color: var(--color-neutral-900);
+}
+
+/* -----------------------------------------------------------------
+ * .ghost-button — bordered, transparent button-style CTA. Used by
+ * the recording cards' "More" affordance below the prose where the
+ * card has room for a proper button. Surface-aware.
+ * ----------------------------------------------------------------- */
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background var(--duration-1) var(--ease),
+    color var(--duration-1) var(--ease),
+    border-color var(--duration-1) var(--ease);
+}
+.ghost-button::after {
+  content: "\2192";
+  font-size: 1em;
+  transition: transform var(--duration-1) var(--ease);
+}
+.ghost-button:hover {
+  background: var(--accent);
+  color: var(--color-neutral-900);
+  border-color: var(--accent);
+}
+.ghost-button:hover::after {
+  transform: translateX(var(--space-1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghost-button::after {
+    transition: none;
+  }
+  .ghost-button:hover::after {
+    transform: none;
+  }
+}
+[data-surface="light"] .ghost-button {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+[data-surface="light"] .ghost-button:hover {
+  background: var(--accent-strong);
+  color: var(--color-white);
+  border-color: var(--accent-strong);
+}
+
+.audio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--ink);
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(20px);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background var(--duration-2) var(--ease),
+    color var(--duration-1) var(--ease),
+    border-color var(--duration-1) var(--ease),
+    opacity var(--duration-2) var(--ease);
+
+  & .icon {
+    width: 1rem;
+    height: 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  /* The play glyph's apex shifts its visual centroid left of the
+     bounding-box center; nudge it right so it reads centered. */
+  & .icon[data-id="audio-player-play-icon"] {
+    transform: translateX(0.1em);
+  }
+  & .icon.hidden {
+    display: none;
+  }
+
+  &[data-size="lg"] {
+    width: 4rem;
+    height: 4rem;
+  }
+  &[data-size="lg"] .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  &:hover {
+    background: rgb(0 0 0 / 0.25);
+    color: var(--color-cyan-400);
+    border-color: var(--color-cyan-400);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-color: var(--accent);
+  }
+}
+
+/* ----------------------------------------------------- performances */
+
+.page-performances {
+  /* Header band inherits the page's --page-bg from the body (set
+     per-page in the CMS); the .performances-map sidebar stays light
+     since its entries are designed for a light surface. Section
+     flows normally — the title scrolls off and the year-chips strip
+     becomes sticky on its own once it reaches the viewport top. */
+  color: var(--ink);
+  background: var(--page-bg);
+
+  & > .perf-head > .container {
+    max-width: none;
+    margin: 0;
+    /* Align with the year-chips strip below (var(--space-8) inline)
+       so the title and the chip rail share the same left/right
+       gutters. iOS notch awareness via env(safe-area-inset-*). */
+    padding-inline: max(var(--space-8), env(safe-area-inset-left))
+      max(var(--space-8), env(safe-area-inset-right));
+    /* Match the .container default's top padding so the Performances
+       title lines up with other pages' headers above the fold. */
+    padding-block: var(--space-8) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    @media (min-width: 48em) {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-6);
+    }
+  }
+  & > .perf-head > .container > h1 {
+    color: var(--ink);
+  }
+  & > .perf-head > .container > .page-subtitle {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+}
+
+.performances-map {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Fills the viewport below the sticky year-chips strip. Subtract
+     chip height (~3.5rem) + the footer reveal gutter so neither
+     occludes the map. */
+  height: calc(100vh - 3.5rem - var(--footer-height));
+  height: calc(100dvh - 3.5rem - var(--footer-height));
+  overflow: hidden;
+
+  @media (min-width: 48em) {
+    flex-direction: row;
+  }
+}
+
+/* Year filter — horizontal chip strip. Sits between the page title
+   and the map+list. Inherits the page background. Scrolls
+   horizontally on narrow viewports; the active chip is auto-centered
+   by the JS when the year changes. */
+.year-chips {
+  /* The chip strip pins to the viewport top once the title above it
+     scrolls off; the title is intentionally non-sticky so it
+     disappears into the hero, leaving the map + chips alone in view. */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  color: var(--ink);
+  background: var(--page-bg);
+  box-shadow: 0 0.5rem 0.75rem -0.5rem rgb(0 0 0 / 0.4);
+
+  & > ol {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    list-style: none;
+    margin: 0;
+    /* Inline padding matches the mask's 2rem fade; respects the iOS
+       landscape notch so chips never sit behind the cutout. */
+    padding-block: var(--space-3) var(--space-4);
+    padding-inline: max(var(--space-8), env(safe-area-inset-left))
+      max(var(--space-8), env(safe-area-inset-right));
+    overflow-x: auto;
+    /* Hide the scrollbar — the mask-fade already signals scrollability,
+       and the bottom padding reads as visual space below the chip
+       underline rather than getting eaten by an overlay scrollbar. */
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+    /* Soft edge fade signals the strip is scrollable and hides any
+       half-clipped chip at the right edge. */
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  & .year-chip {
+    flex: 0 0 auto;
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    color: var(--ink-muted);
+    text-decoration: none;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    transition:
+      color var(--duration-1) var(--ease),
+      background var(--duration-1) var(--ease);
+
+    &:hover {
+      color: var(--ink);
+    }
+    &.is-current {
+      color: var(--color-neutral-900);
+      background: var(--accent);
+    }
+  }
+}
+
+.performance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  order: 2;
+  flex: 1 1 50%;
+  min-height: 0;
+  overflow-y: scroll;
+  /* Always show a scrollbar (per client request). Reserve the gutter
+     so the list width doesn't jump, and force a classic non-overlay
+     scrollbar via the WebKit pseudo-elements (the system default on
+     macOS hides the track until the user actively scrolls). Firefox
+     uses scrollbar-color + scrollbar-width. */
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--color-neutral-500) var(--color-neutral-100);
+  /* Buffer so the topmost item has breathing room and the JS scroll
+     target doesn't shave its eyebrow. */
+  scroll-padding-block-start: var(--space-3);
+  background: var(--color-white);
+  border-block-start: 1px solid var(--color-neutral-400);
+
+  &::-webkit-scrollbar {
+    width: 0.625rem;
+    background: var(--color-neutral-100);
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--color-neutral-100);
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--color-neutral-500);
+    border: 2px solid var(--color-neutral-100);
+    border-radius: var(--radius-pill);
+    min-height: 2rem;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-neutral-700);
+  }
+
+  @media (min-width: 48em) {
+    order: 1;
+    flex: 0 0 20rem;
+    width: 20rem;
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--color-neutral-400);
+  }
+}
+
+.map-canvas {
+  display: block;
+  order: 1;
+  flex: 1 1 50%;
+  min-height: 0;
+
+  @media (min-width: 48em) {
+    order: 2;
+  }
+}
+
+.h-event {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-neutral-900);
+  cursor: pointer;
+
+  & .row {
+    display: flex;
+    gap: var(--space-3);
+    /* Extra block padding pushes consecutive items apart so each
+       title/venue block reads as its own unit. Inline padding is
+       safe-area aware so list rows clear the iOS landscape notch. */
+    padding-block: var(--space-6);
+    padding-inline: max(var(--space-4), env(safe-area-inset-left))
+      max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  & .when {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    /* Pad-out the right side and add a divider so the date column
+       reads as its own unit, separated from the title/venue. */
+    padding-inline-end: var(--space-3);
+    border-inline-end: 1px solid var(--color-neutral-400);
+  }
+
+  & .meta {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    /* Breathing room between title and venue so they read as
+       distinct lines without losing their pairing. */
+    gap: var(--space-2);
+    /* With an eyebrow (UPCOMING) above the title, both columns
+       start with text-xs uppercase — no nudge needed. */
+    padding-block-start: 0;
+  }
+  /* Past performances have no eyebrow; the italic serif title is
+     the first child and its tall leading puts the cap-height below
+     "JAN" in the date column. Nudge the meta column down so the
+     visible glyphs line up. Upcoming rows have an .upcoming-tag
+     eyebrow whose cap-height already aligns with "JUN", so they
+     get no extra padding. */
+  & .meta:not(:has(> .upcoming-tag)) {
+    padding-block-start: 4px;
+  }
+
+  & .p-name {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: var(--text-lg);
+    line-height: 1.375;
+  }
+
+  & .p-location {
+    font-size: var(--text-sm);
+    line-height: 1.375;
+    /* Muted relative to the italic event title above so the eye
+       lands on the title first. Same tone as the InfoWindow bubble. */
+    color: var(--color-neutral-600);
+  }
+
+  & .p-location a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* Stacked typographic date — month (uppercase tracked), large
+     numeral day, small year. No boxed card chrome. */
+  & .dt-start {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 3rem;
+    line-height: 1;
+  }
+  & .dt-start .month {
+    display: block;
+    text-align: center;
+    color: var(--color-neutral-600);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  & .dt-start .day {
+    display: block;
+    text-align: center;
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-neutral-900);
+  }
+  & .dt-start .year {
+    display: block;
+    text-align: center;
+    font-size: 0.6875rem;
+    /* neutral-700 keeps the year visually subordinate to the day/month
+       while clearing 4.5:1 on both the paper and neutral-300 backgrounds
+       of the performance row. */
+    color: var(--color-neutral-700);
+  }
+
+  & .when > .time {
+    display: block;
+    text-align: center;
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  & .p-summary {
+    padding-inline: var(--space-4);
+  }
+
+  & .extra-link {
+    padding-inline: var(--space-4);
+    font-weight: 700;
+    color: var(--color-cyan-600);
+  }
+
+  /* Small uppercase eyebrow flagging future-dated entries. Mirror
+     .dt-start .month exactly (font-size, weight, line-height) so the
+     cap-height lines up with "JUN" in the date column above. */
+  & .upcoming-tag {
+    align-self: start;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    /* cyan-900 (not -700) so the tag clears 4.5:1 on the neutral-300
+       background used by the selected row + Maps InfoWindow. */
+    color: var(--color-cyan-900);
+  }
+}
+
+/* Sidebar-only chrome: row dividers, hover tint, active highlight. */
+.performance-item {
+  & > .h-event {
+    border-block-end: 1px solid var(--color-neutral-400);
+    transition: background var(--duration-1) var(--ease);
+  }
+  & > .h-event:hover .row {
+    background: color-mix(in srgb, var(--color-neutral-900) 4%, transparent);
+  }
+  & > .h-event.active .row {
+    background: var(--color-neutral-300);
+  }
+  & > .h-event.active .extra-link {
+    color: var(--color-cyan-900);
+  }
+}
+
+.performance-list > .performance-item:first-child > .h-event {
+  border-block-start: 1px solid var(--color-neutral-400);
+}
+
+/* When the chip strip sits directly above, its bottom border already
+   provides the rule — skip the first-item border to avoid a double line. */
+.year-chips
+  + .performances-map
+  .performance-list
+  > .performance-item:first-child
+  > .h-event {
+  border-block-start: 0;
+}
+
+/* ----------------------------------------------------- home page */
+
+.page-home > .home-section {
+  position: relative;
+  z-index: 20;
+
+  & > .container {
+    max-width: 80rem;
+    /* Match the .container default — tighter top padding so home
+       section titles land above the fold, with iOS notch awareness. */
+    padding-inline: max(var(--space-8), env(safe-area-inset-left))
+      max(var(--space-8), env(safe-area-inset-right));
+    padding-block: var(--space-8) var(--space-16);
+  }
+
+  & > .container > h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-4xl);
+    letter-spacing: 0.025em;
+  }
+
+  & > .home-intro {
+    background-color: var(--color-white);
+  }
+}
+
+.home-intro {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-900);
+}
+.page-home > .home-intro > .container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  /* Tighter top padding so the Latest Recording / Recent News titles
+     land above the fold. */
+  padding-block-start: var(--space-8);
+  padding-block-end: var(--space-24);
+
+  @media (min-width: 48em) {
+    flex-direction: row;
+    gap: var(--space-8);
+    padding-block-end: calc(var(--space-24) + var(--space-8));
+  }
+}
+
+.latest-recording {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+
+  @media (min-width: 48em) {
+    flex: 1;
+  }
+
+  /* Match the news rotator: clamp the body to a handful of lines
+     and let the browser paint the trailing ellipsis. Full body
+     still lives in the DOM; the "More" ghost-button below jumps
+     to the producer's site. */
+  & .recording-card .prose {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+}
+.recent-news {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  /* No overflow: hidden — it clips focus outlines on the rotator's
+     edge links. The rotator stacks via grid-area 1/1 at md+ so it
+     doesn't need a clip parent. */
+
+  @media (min-width: 48em) {
+    flex: 1;
+    padding-inline-start: var(--space-8);
+    border-inline-start: 1px solid var(--color-neutral-400);
+  }
+  @media (min-width: 80em) {
+    flex: 0 0 33%;
+  }
+}
+
+/* Home section headings — Latest Recording, Recent News, Live
+   Excerpts. Heading lives directly inside each section, flex-gap
+   handles spacing to siblings. */
+.latest-recording > h2,
+.recent-news > h2,
+.live-excerpts h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: var(--text-4xl);
+  letter-spacing: 0.025em;
+}
+
+/* Recent News rotator counter — sits as a sibling between the section
+   header and the rotator so the `gap: var(--space-8)` of the parent
+   flex column aligns it with the recording eyebrow in the adjacent
+   column at xl. */
+.recent-news > .count {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  /* Light surface in .home-intro — neutral-600 hits 4.5:1 contrast on
+     the section's near-white background; --ink-muted is too pale here. */
+  color: var(--color-neutral-600);
+}
+
+/* Recent News rotator footer: "View all news →" link sits below the
+   rotator, aligned with the section header. */
+.recent-news > .view-all {
+  align-self: flex-start;
+  margin-block-start: var(--space-4);
+}
+
+.news-rotator {
+  display: flex;
+  flex-direction: column;
+  /* No flex gap — consecutive .news-article pairs space themselves
+     via padding-block-start so the 3-dot divider sits symmetrically
+     between body and headline. */
+  gap: 0;
+
+  /* Mobile (<48em): articles stack vertically — show a 3-dot
+     divider between them. Suppressed at md+ where the rotator
+     collapses to a single overlaid cell. */
+  & .news-article + .news-article {
+    padding-block-start: var(--space-12);
+  }
+  & .news-article + .news-article::before {
+    /* margin-block-end gives the dots breathing room before the next
+       article title — matches the /news/ page rhythm. */
+    margin-block-end: var(--space-8);
+    content: "·  ·  ·";
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: 0.5em;
+    color: var(--ink-muted);
+  }
+
+  /* Clamp the rotator body to a few lines so each article occupies a
+     predictable amount of vertical space. The full body still lives
+     in the DOM (good for a11y/SEO); the "More" link jumps to the
+     full article on the news page. align-self stretches the prose to
+     the article's flex-column width — the parent uses align-items:
+     flex-start which would otherwise size it to max-content. Clip
+     via max-height so nested <p> tags don't break the line counting
+     that -webkit-line-clamp depends on. */
+  & .news-article .prose {
+    /* -webkit-line-clamp adds the trailing ellipsis automatically;
+       align-self: stretch keeps the box at the article's column
+       width so lines wrap properly before being clamped.
+       overflow-clip-margin extends the clip area so focus outlines
+       on inner links aren't shaved by the line-clamp overflow. */
+    align-self: stretch;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: clip;
+    overflow-clip-margin: 0.375rem;
+  }
+
+  @media (min-width: 48em) {
+    /* Stack items in a single grid cell — the cell sizes to the
+       tallest article, so the rotator takes real flow height and
+       siblings (like the "View all news" link) sit beneath it. */
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+
+    & .news-article {
+      grid-area: 1 / 1;
+      opacity: 0;
+      pointer-events: none;
+      /* visibility: hidden takes effect IMMEDIATELY on non-active
+         items so they can't receive keyboard focus during a fade
+         transition. Combined with the JS-applied inert attribute,
+         tab navigation cleanly skips hidden articles. */
+      visibility: hidden;
+      transition: opacity var(--duration-2) var(--ease);
+    }
+    & .news-article.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+    }
+    /* Articles overlay each other in one cell — no flow dividers. */
+    & .news-article + .news-article {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+    & .news-article + .news-article::before {
+      content: none;
+    }
+  }
+}
+
+/* Home Recent News surface tweaks: compact title (no xl bump), the
+   light section bg already darkens the body — link styling matches
+   the page-news surface. */
+.recent-news .news-article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* Stretch so the header (title + date) and prose body wrap to the
+     article's column width instead of sizing to their content (which
+     was causing long titles and paragraphs to overflow). */
+  align-items: stretch;
+  min-width: 0;
+}
+.recent-news .news-article h3 {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  line-height: 1.375;
+}
+.recent-news .news-article .prose {
+  line-height: 1.625;
+
+  & a {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.125em;
+    &:hover {
+      color: var(--color-neutral-900);
+    }
+  }
+}
+
+/* Home Intro is a light surface — pin every .more-link / .ghost-button
+   inside it to the strong accent so the Latest Recording teaser and
+   Recent News rotator + View-all CTA all read at the same cyan weight. */
+.home-intro .more-link {
+  color: var(--accent-strong);
+}
+.home-intro .more-link:hover {
+  color: var(--color-neutral-900);
+}
+
+/* Bottom-align the column CTAs (Latest Recording's More / Recent
+   News's View All News) so they sit on the same baseline regardless
+   of body-copy length. */
+@media (min-width: 48em) {
+  .home-intro .latest-recording > .recording-card,
+  .home-intro .latest-recording > .recording-card > .body {
+    flex: 1;
+  }
+  .home-intro .latest-recording > .recording-card > .body > .ghost-button,
+  .home-intro .recent-news > .ghost-button {
+    margin-block-start: auto;
+  }
+}
+
+.home-intro .ghost-button {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+.home-intro .ghost-button:hover {
+  background: var(--accent-strong);
+  color: var(--color-white);
+  border-color: var(--accent-strong);
+}
+
+/* On mobile the news rotator stacks in flow (no rotation), so the
+   "1 of N" counter is meaningless — hide it until the overlay kicks
+   in at md+. */
+[data-rotator-count] {
+  display: none;
+
+  @media (min-width: 48em) {
+    display: block;
+  }
+}
+@media (min-width: 80em) {
+  .recent-news .news-article h3 {
+    font-size: var(--text-lg);
+  }
+}
+
+.home-live {
+  background: var(--color-black);
+  color: var(--ink);
+}
+
+.live-excerpts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  /* Tighter top so the section title lands above the fold; keep the
+     bottom roomier so the audio buttons aren't flush against the
+     next section. */
+  padding-block: var(--space-8) var(--space-12);
+  padding-inline: var(--space-6);
+  max-width: 48rem;
+  margin-inline: auto;
+
+  /* Side-by-side grid only kicks in at lg+. Below that (including
+     mobile landscape ~900px), keep the photo above the list so
+     titles like "Concerto for Alto Saxophone — Mvt. I" don't get
+     crushed into a 250-300px column. */
+  @media (min-width: 64em) {
+    display: grid;
+    grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+    gap: var(--space-12);
+    padding-inline: var(--space-8);
+    padding-block: var(--space-8) var(--space-24);
+    max-width: 96rem;
+    align-items: start;
+  }
+}
+/* Concerto/composer pages can feature the block without a photo — drop the
+   side-by-side grid so the list fills the column instead of sitting beside
+   an empty gap. */
+.live-excerpts.no-image {
+  @media (min-width: 64em) {
+    display: block;
+    max-width: 56rem;
+  }
+}
+/* On concerto/encore pages the section sits inside `.container`, which
+   already supplies the page's inline padding and reading width. Drop the home
+   page's full-bleed insets (inline padding, max-width, centering) and the
+   per-item inline padding so its start/end line up with the prose above. */
+.page-concerto .live-excerpts,
+.page-encore .live-excerpts {
+  padding-inline: 0;
+  margin-inline: 0;
+  max-width: none;
+
+  @media (min-width: 64em) {
+    padding-inline: 0;
+    max-width: none;
+  }
+}
+/* The section fills .container (heading lines up with the prose), but the row
+   itself keeps comfortable inline padding so its title and play button aren't
+   flush to the edges. Slightly more than the home row to offset the missing
+   section padding here. */
+.page-concerto .live-item,
+.page-encore .live-item {
+  padding-inline: var(--space-6);
+}
+.live-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+
+  @media (min-width: 64em) {
+    position: sticky;
+    inset-block-start: var(--space-12);
+  }
+}
+
+.live-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  max-width: 48rem;
+}
+.live-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  & h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-4xl);
+    letter-spacing: 0.025em;
+    color: var(--ink);
+  }
+  & .subtitle {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    color: var(--ink-muted);
+  }
+  & .count {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+}
+
+.live-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+.live-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-4) var(--space-6) var(--space-4);
+  border-block-end: 1px solid rgb(255 255 255 / 0.1);
+  border-inline-start: 3px solid transparent;
+  cursor: pointer;
+  transition:
+    background var(--duration-1) var(--ease),
+    border-color var(--duration-1) var(--ease);
+
+  &:last-child {
+    border-block-end: 0;
+  }
+  &:hover {
+    background: rgb(255 255 255 / 0.05);
+  }
+
+  /* Now playing — cyan left rail + a faint tint mark the active row. */
+  &.is-playing {
+    background: rgb(6 182 212 / 0.08);
+    border-inline-start-color: var(--accent);
+
+    & .title {
+      color: var(--accent);
+    }
+  }
+
+  & .meta {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+  & .title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.375;
+    transition: color var(--duration-1) var(--ease);
+  }
+  & .byline {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--color-neutral-400);
+
+    & .composer {
+      color: var(--color-neutral-300);
+    }
+    & .duration {
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    & .duration:empty {
+      display: none;
+    }
+  }
+  & .source {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  & .audio-button {
+    flex-shrink: 0;
+    align-self: center;
+  }
+}
+
+.page-home > .home-performances {
+  background: var(--page-bg, var(--color-neutral-100));
+  color: var(--ink);
+  /* Section flows normally — the title scrolls off as the user
+     scrolls past, then the map below becomes sticky and fills the
+     viewport (see .page-home > .home-performances > .performances-map
+     below). */
+
+  & > .container {
+    max-width: none;
+    margin: 0;
+    /* Match the Performances page header gutter so the home title
+       doesn't sit edge-flush; safe-area aware for iOS landscape.
+       Tighter top so the section title lands above the fold. */
+    padding-inline: max(var(--space-8), env(safe-area-inset-left))
+      max(var(--space-8), env(safe-area-inset-right));
+    padding-block: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    @media (min-width: 48em) {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-6);
+    }
+  }
+  & > .container > h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--text-4xl);
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+  }
+  & > .container > .page-subtitle {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    text-align: start;
+
+    @media (min-width: 48em) {
+      text-align: end;
+    }
+  }
+  /* Map pins to the viewport top once the title above it scrolls
+     off; the shared .performances-map height calc subtracts a chip
+     strip we don't have here, so override with a slimmer offset. */
+  & > .performances-map {
+    position: sticky;
+    top: 0;
+    height: calc(100vh - var(--footer-height));
+    height: calc(100dvh - var(--footer-height));
+  }
+}
+
+/* -----------------------------------------------------------------
+ * v6
+ *
+ * Everything above is the old build's `static/css/site.css`, byte for
+ * byte. This section is for markup this version emits and the old one
+ * did not, and there is exactly one thing in it.
+ * ----------------------------------------------------------------- */
+
+/* `each` repeats an element, so a loop that has to emit two siblings —
+   a pull quote and the grid of quotes it introduces — needs a wrapper
+   the old build, which joined strings, never had to write. Every rule
+   that spaces those siblings is a flex `gap` on their section, and a
+   wrapper takes them out of that flex container: the quotes then sit
+   flush under the pull quote.
+
+   `display: contents` drops the wrapper's own box and puts its
+   children back where the stylesheet expects them. It is on a class
+   rather than on `div` so it is the markup asking, not the page
+   guessing. */
+.repeat {
+  display: contents;
+}
+
+/* A performance title can be one long run with no space to break at —
+   "(McAllister/Ames/Bliss/Cornelison)" — and a flex item will not shrink below
+   its longest word, so the card's text column ran out past its edge. The
+   column may shrink now, and a run that still does not fit breaks where it
+   must. */
+.h-event .meta {
+  min-width: 0;
+}
+.h-event .p-name,
+.h-event .p-location {
+  overflow-wrap: anywhere;
+}
+
+/* The menu button stays on screen. The header used to sit under the page
+   (z-index 15 against the main's 20), so the button scrolled away with the
+   hero and the only way back to the menu was the top of the page. The header
+   is above the page now and lets clicks through; once scrolled, the logo steps
+   out of the way and the button takes a backing so it reads over anything.
+   The drawer and its backdrop are 45 and 50, still above it. */
+.site-header {
+  z-index: 30;
+  pointer-events: none;
+}
+.site-logo a,
+.menu-toggle {
+  pointer-events: auto;
+}
+.site-logo {
+  transition: opacity var(--duration-2) var(--ease);
+}
+html.scrolled .site-logo,
+html.hide-site-header .site-logo {
+  opacity: 0;
+}
+html.scrolled .site-logo a,
+html.hide-site-header .site-logo a {
+  pointer-events: none;
+}
+/* The backing changes and nothing else does: no margin, padding or border
+   moves with it, so the button stays exactly where it was at the top. The
+   radius is set at rest too, where there is nothing to see it on. */
+.menu-toggle {
+  border-radius: var(--radius-lg);
+}
+html.scrolled .menu-toggle,
+html.hide-site-header .menu-toggle {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  background: rgb(0 0 0 / 0.55);
+}
+/* Recordings fades the header as the album art takes over; the button stays. */
+html.hide-site-header .site-header {
+  opacity: 1;
+}
+/* Performances pins its year strip to the top of the screen, under the button
+   now. The strip's own padding ends before the button, so the last years
+   scroll clear of it instead of sitting behind it. */
+html.scrolled .year-chips > ol {
+  padding-inline-end: max(8rem, env(safe-area-inset-right));
+}

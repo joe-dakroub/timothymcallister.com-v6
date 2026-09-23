@@ -1,0 +1,211 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db, envVar } from '../lib/db.js';
+  import { blockOf } from '../lib/pages.js';
+  import { describe, mapData } from '../lib/performances.js';
+  import { card } from '../lib/recordings.js';
+  import { asset, image, longDate, prose } from '../lib/site.js';
+
+  // `/` is its own route rather than a case inside the catch-all, because the
+  // catch-all's parameter cannot be empty.
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('home');
+
+    const today = new Date().toISOString().slice(0, 10);
+    const year = today.slice(0, 4);
+
+    // This year's concerts only. The full list is its own page; the home page is
+    // about what is happening now.
+    const thisYear = site.performances.filter((p) => String(p.date ?? '').startsWith(`${year}-`));
+    const upcoming = thisYear.filter((p) => String(p.date ?? '').slice(0, 10) >= today).length;
+
+    const news = blockOf(page, 'news');
+    const live = blockOf(page, 'live_excerpts');
+
+    return {
+      heading: `${year} Performances`,
+      subtitle: upcoming > 0 ? `${upcoming} upcoming` : '',
+      latest: site.recordings[0] ? card(site.recordings[0], { surface: 'light' }) : null,
+      news: (news?.refs ?? []).map((ref) => ({
+        slug: ref.entry.slug,
+        title: ref.entry.title,
+        date: ref.entry.date,
+        when: longDate(ref.entry.date),
+        body: prose(ref.entry.body ?? ''),
+      })),
+      live: live
+        ? {
+          image: live.image ? image(live.image, { width: 1024, fit: 'scale-down' }) : '',
+          label: (live.refs ?? []).length === 1 ? '1 excerpt' : `${(live.refs ?? []).length} excerpts`,
+          items: (live.refs ?? []).map((ref) => ({
+            slug: ref.entry.slug,
+            title: ref.entry.title,
+            composer: ref.entry.composer?.title ?? '',
+            audio: asset(ref.entry.audio_sample),
+          })),
+        }
+        : null,
+      performances: thisYear.map((p) => describe(p, today)),
+      mapJson: JSON.stringify({
+        mapsKey: envVar('MAPS_API_KEY') ?? '',
+        mapsMapId: envVar('MAPS_MAP_ID') ?? '',
+        performances: mapData(site.performances, 'year', today),
+      }),
+    };
+  };
+</script>
+
+<section class="page-home">
+  <h1 class="visually-hidden">Timothy McAllister, Saxophonist</h1>
+
+  <div id="map-bootstrap" hidden data-payload="${mapJson}"></div>
+
+  <section id="home-intro" class="home-section home-intro">
+    <div class="container">
+      <section if="latest" class="latest-recording">
+        <h2>Latest Recording</h2>
+        <article class="recording-card" data-surface="light">
+          <div class="cover">
+            <img alt="" loading="lazy" src="${latest.artwork}" width="800" height="800" />
+            <div if="latest.sample" class="audio-overlay">
+              <noscript><audio controls preload="none" src="${latest.sample}"></audio></noscript>
+              <button
+                class="audio-button"
+                data-size="lg"
+                data-url="${latest.sample}"
+                aria-pressed="false"
+                aria-label="Play sample of ${latest.title}"
+              >
+                <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+              </button>
+            </div>
+          </div>
+          <div class="body">
+            <p if="latest.eyebrow" class="eyebrow">${latest.eyebrow}</p>
+            <h3>${latest.title}</h3>
+            <div class="prose">${html(latest.body)}</div>
+            <a
+              if="latest.more"
+              class="ghost-button"
+              href="${latest.more}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="More about ${latest.title}"
+              >More</a
+            >
+          </div>
+        </article>
+      </section>
+
+      <section if="news.length" class="recent-news">
+        <h2>Recent News</h2>
+        <p class="count" data-rotator-count><span data-rotator-index>1</span> of ${news.length}</p>
+        <div class="news-rotator" id="latest-news">
+          <article each="item of news" key="item.slug" class="news-article">
+            <header>
+              <h3><a href="/news/#${item.slug}">${item.title}</a></h3>
+              <time class="dt-start" datetime="${item.date}">${item.when}</time>
+            </header>
+            <div class="prose">${html(item.body)}</div>
+            <a class="more-link" href="/news/#${item.slug}" aria-label="Read more: ${item.title}">More</a>
+          </article>
+        </div>
+        <a class="ghost-button view-all" href="/news/">View all news</a>
+      </section>
+    </div>
+  </section>
+
+  <section id="home-live" class="home-section home-live">
+    <!-- With no photo set, `no-image` drops the side-by-side grid. -->
+    <section
+      if="live && live.items.length"
+      class="live-excerpts ${live.image ? '' : 'no-image'}"
+      id="live-excerpts"
+    >
+      <img if="live.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${live.image}" />
+      <div class="live-column">
+        <div class="live-header">
+          <h2>Live Excerpts</h2>
+          <p class="count">${live.label}</p>
+        </div>
+        <ul class="live-list" id="live-excerpts-list">
+          <li each="item of live.items" key="item.slug" class="live-item" id="${item.slug}" data-url="${item.audio}">
+            <div class="meta">
+              <h3 class="title">${item.title}</h3>
+              <p class="byline">
+                <span if="item.composer" class="composer">${item.composer}</span>
+                <span class="duration" data-duration></span>
+              </p>
+            </div>
+            <button
+              class="audio-button"
+              data-url="${item.audio}"
+              aria-pressed="false"
+              aria-label="Play sample of ${item.title}"
+            >
+              <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+              <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </section>
+
+  <section id="home-performances" class="home-section home-performances">
+    <div class="container">
+      <h2>${heading}</h2>
+      <p class="page-subtitle">${subtitle}</p>
+    </div>
+    <div class="performances-map" id="performances-map">
+      <ol class="performance-list" id="performance-list">
+        <li each="event of performances" key="event.slug" class="performance-item">
+          <article
+            class="h-event"
+            data-upcoming="${event.upcoming ? 'true' : ''}"
+            data-slug="${event.slug}"
+            data-year="${event.year}"
+            data-lat="${event.latitude}"
+            data-lng="${event.longitude}"
+            data-latitude="${event.latitude}"
+            data-longitude="${event.longitude}"
+          >
+            <div class="row">
+              <div class="when">
+                <time class="dt-start" datetime="${event.datetime}">
+                  <span class="month">${event.month}</span>
+                  <span class="day">${event.day}</span>
+                  <span class="year">${event.year}</span>
+                </time>
+                <span class="time">${event.time}</span>
+              </div>
+              <div class="meta">
+                <span if="event.upcoming" class="upcoming-tag">Upcoming</span>
+                <h3 class="p-name">${event.title}</h3>
+                <div if="event.location" class="p-location">
+                  <a class="u-url" href="${event.maps}" target="_blank">${event.location}</a>
+                </div>
+              </div>
+            </div>
+            <div class="p-summary hidden">${html(event.summary)}</div>
+            <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank"
+              >More information</a
+            >
+            <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank"
+              >Ticket information</a
+            >
+            <p if="event.ticketNote" class="extra-link ticket-note hidden">${html(event.ticketNote)}</p>
+            <p if="event.eventNote" class="extra-link event-note hidden">${html(event.eventNote)}</p>
+          </article>
+        </li>
+      </ol>
+      <div class="map-canvas" id="map-canvas"></div>
+    </div>
+  </section>
+</section>
+
+<script src="/js/audio-player.js" type="module"></script>
+<script src="/js/performances-map.js" type="module"></script>
+<script src="/js/home.js" type="module"></script>

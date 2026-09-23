@@ -1,0 +1,15 @@
+{
+  "name": "@tmc/importer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One-shot: the old content tree into D1, and back out again to prove nothing was lost.",
+  "bin": { "tmc-import": "./bin.js" },
+  "dependencies": {
+    "@tmc/content": "*",
+    "yaml": "^2"
+  },
+  "devDependencies": {
+    "miniflare": "^4"
+  }
+}

@@ -1,0 +1,116 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { describe, mapData, years } from '../lib/performances.js';
+  import { envVar } from '../lib/db.js';
+
+  // A page whose template needs its own markup gets its own route. The URL is the
+  // page's slug, which is structural — an editor renaming `performances` would be
+  // renaming the section, and the old build was coupled the same way through
+  // `template`.
+  export default async ({ url }) => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('performances');
+
+    // Fixed for the whole build rather than read per item: a build that straddles
+    // midnight would otherwise mark two concerts differently for the same day.
+    const today = new Date().toISOString().slice(0, 10);
+    const all = site.performances;
+    const upcoming = all.filter((p) => String(p.date ?? '').slice(0, 10) >= today).length;
+    const seasons = years(all);
+
+    return {
+      title: page?.title ?? 'Performances',
+      currentYear: today.slice(0, 4),
+      years: seasons,
+      subtitle: [upcoming > 0 ? `${upcoming} upcoming` : '', `${all.length} since ${seasons.at(-1) ?? ''}`]
+        .filter(Boolean)
+        .join(' · '),
+      performances: all.map((p) => describe(p, today)),
+      mapJson: JSON.stringify({
+        mapsKey: envVar('MAPS_API_KEY') ?? '',
+        mapsMapId: envVar('MAPS_MAP_ID') ?? '',
+        performances: mapData(all, 'all', today),
+      }),
+    };
+  };
+</script>
+
+
+<section class="page-performances">
+  <!-- The map's data, as an escaped attribute rather than script text.
+       `json()` is the framework's own way to put a value inside a nested
+       <script>, and the compiler implements it — but the type-check shim does
+       not declare `json`, so a page using it builds and fails `npm run check`.
+       An attribute is escaped by the template, which is the property that
+       mattered: nothing in the data can close the tag it sits in. -->
+  <div id="map-bootstrap" hidden data-payload="${mapJson}"></div>
+
+  <div class="perf-head">
+    <div class="container">
+      <h1>${title}</h1>
+      <p class="page-subtitle">${subtitle}</p>
+    </div>
+    <nav class="year-chips" id="year-selector" aria-label="Filter by year">
+      <ol>
+        <li each="year of years" key="year">
+          <a
+            class="year-chip ${year === currentYear ? 'is-current' : ''}"
+            href="?year=${year}"
+            data-year="${year}"
+            >${year}</a
+          >
+        </li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="performances-map" id="performances-map">
+    <ol class="performance-list" id="performance-list">
+      <li each="event of performances" key="event.slug" class="performance-item">
+        <article
+          class="h-event"
+          data-upcoming="${event.upcoming ? 'true' : ''}"
+          data-slug="${event.slug}"
+          data-year="${event.year}"
+          data-lat="${event.latitude}"
+          data-lng="${event.longitude}"
+          data-latitude="${event.latitude}"
+          data-longitude="${event.longitude}"
+        >
+          <div class="row">
+            <div class="when">
+              <time class="dt-start" datetime="${event.datetime}">
+                <span class="month">${event.month}</span>
+                <span class="day">${event.day}</span>
+                <span class="year">${event.year}</span>
+              </time>
+              <span class="time">${event.time}</span>
+            </div>
+            <div class="meta">
+              <span if="event.upcoming" class="upcoming-tag">Upcoming</span>
+              <h2 class="p-name">${event.title}</h2>
+              <div if="event.location" class="p-location">
+                <a class="u-url" href="${event.maps}" target="_blank">${event.location}</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-summary hidden">${html(event.summary)}</div>
+
+          <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank"
+            >More information</a
+          >
+          <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank"
+            >Ticket information</a
+          >
+          <p if="event.ticketNote" class="extra-link ticket-note hidden">${html(event.ticketNote)}</p>
+          <p if="event.eventNote" class="extra-link event-note hidden">${html(event.eventNote)}</p>
+        </article>
+      </li>
+    </ol>
+    <div class="map-canvas" id="map-canvas"></div>
+  </div>
+</section>
+
+<script src="/js/performances-map.js" type="module"></script>

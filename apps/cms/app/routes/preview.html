@@ -1,0 +1,30 @@
+<script server>
+  // Aliased: a page module already defines `render`, and the compiler says so.
+  import { render as renderMarkdown } from '@tmc/content/markdown';
+
+  export const prerender = false;
+
+  // The preview tab asks for `#out`, and gets markdown rendered by the same
+  // function the site renders with. That deletes the admin's own half-CommonMark,
+  // which existed only because the preview had nowhere else to go.
+  export default async ({ action }) => ({ rendered: action?.rendered ?? '' });
+
+  export const POST = async ({ request }) => {
+    const form = await request.formData();
+    return { rendered: renderMarkdown(String(form.get('body') ?? '')) };
+  };
+</script>
+
+<title>Preview - CMS</title>
+
+<!-- `html()` renders this unescaped. It is markdown the owner of this site wrote,
+     rendered by this app, and shown back to the same person who typed it.
+     The field is `rendered`, not `html`: a data field of that name loses to the
+     `html()` global, and `${html(html)}` printed the function's own source.
+
+     No `.md-preview` here. This fragment lands *inside* the editor's own
+     `.md-preview`, which is the box — carrying the class as well drew the
+     border and the padding twice, one inside the other. The rules that style
+     the rendered markdown are descendants of that box and reach this either
+     way. -->
+<div id="out" fragment>${html(rendered)}</div>

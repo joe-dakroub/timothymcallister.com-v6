@@ -1,0 +1,30 @@
+<script element>
+  export const prototype = {
+    // A form whose controls are the whole question: changing one is the answer,
+    // so there is nothing for a button to add.
+    //
+    // The button stays in the markup and this hides it, rather than the markup
+    // leaving it out — with no JavaScript there has to be a way to submit, and a
+    // select that silently does nothing is worse than one extra press.
+    connected({ signal }) {
+      const form = this.querySelector('form');
+      if (!form) return;
+
+      const submits = /** @type {HTMLElement[]} */ (
+        [...form.querySelectorAll('button')].filter(
+          (button) => !button.hasAttribute('type') || button.getAttribute('type') === 'submit',
+        )
+      );
+      for (const button of submits) button.hidden = true;
+
+      form.addEventListener('change', () => form.requestSubmit(), { signal });
+
+      // If this element ever leaves, the button is the control again.
+      return () => {
+        for (const button of submits) button.hidden = false;
+      };
+    },
+  };
+</script>
+
+<slot></slot>

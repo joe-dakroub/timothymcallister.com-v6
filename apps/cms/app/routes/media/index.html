@@ -1,0 +1,413 @@
+<script server>
+  import { db } from '../../lib/db.js';
+  import { UnsupportedType, folders, listFolder, publicUrl, thumbnailUrl, upload } from '../../lib/media.js';
+  import { PAGE_SIZES, pageSize, paging } from '../../lib/paging.js';
+
+  export const prerender = false;
+
+  export default async ({ url, action }) => {
+    const params = new URL(url).searchParams;
+    const folder = params.get('folder') ?? '';
+    const search = (params.get('q') ?? '').toLowerCase();
+    const asked = params.get('view') === 'table' ? 'table' : 'grid';
+    // What the field this gallery was opened from already holds, so the row can
+    // say so. Absent on the page itself, where nothing is chosen.
+    const selected = params.get('selected') ?? '';
+    // A media field's dialog asks for everything at once: it has no footer to
+    // page with, and landing on page 3 of 3 showed nine files out of fifty-nine
+    // and no sign there were more. The largest folder is well inside the biggest
+    // size there is, and the line below says so when one is not.
+    const picker = params.has('picker');
+    const size = picker ? PAGE_SIZES[PAGE_SIZES.length - 1] : pageSize(params.get('size'));
+
+    const [all, objects, meta] = await Promise.all([folders(), listFolder(folder), assetMeta()]);
+
+    // A grid is thumbnails. A folder of audio or PDFs has none, so it is twelve
+    // identical glyphs in twelve boxes — the list says more in less room, and it
+    // is the view this already had.
+    const thumbnails = objects.some((object) => IMAGE.test(object.key));
+    const view = thumbnails ? asked : 'table';
+
+    // A column for the players, and only where there is something to play. An
+    // empty column in a folder of images would be a column of nothing.
+    const audible = objects.some((object) => AUDIO.test(object.key));
+
+    const matching = objects
+      .filter((object) => !search || object.key.toLowerCase().includes(search))
+      .sort((a, b) => String(b.uploaded).localeCompare(String(a.uploaded)));
+
+    // Which page to open on. A field that already holds a file opens on the page
+    // that file is on: at 24 at a time, the chosen one is usually not the first
+    // 24, and a gallery that highlights something it is not showing highlights
+    // nothing. A page asked for by hand still wins.
+    const askedPage = Math.max(0, Number(params.get('page') ?? 0));
+    const chosenAt = selected ? matching.findIndex((object) => object.key === selected) : -1;
+    const page = askedPage || (chosenAt >= 0 ? Math.floor(chosenAt / size) + 1 : 1);
+
+    const pages = Math.max(1, Math.ceil(matching.length / size));
+    const at = Math.min(page, pages);
+    const start = (at - 1) * size;
+
+    /** The same URL with one thing changed, so a toggle keeps the folder. */
+    const link = (changes) => `?${new URLSearchParams({
+      ...(folder ? { folder } : {}),
+      ...(params.get('q') ? { q: params.get('q') } : {}),
+      view,
+      size: String(size),
+      page: String(at),
+      ...changes,
+    })}`;
+
+    return {
+      folder,
+      folders: all,
+      q: params.get('q') ?? '',
+      view,
+      grid: view === 'grid',
+      // A tile's Edit, inside a field's gallery, must not leave the entry.
+      editTarget: picker ? '_blank' : '_self',
+      thumbnails,
+      audible,
+      size,
+      page: at,
+      // The same model the collection lists read, so the two controls cannot
+      // drift apart again — they had grown different sizes and different
+      // buttons for the same job.
+      paging: paging(
+        { page: at, pages, size, total: matching.length },
+        link,
+        [
+          ...(folder ? [{ name: 'folder', value: folder }] : []),
+          ...(params.get('q') ? [{ name: 'q', value: params.get('q') ?? '' }] : []),
+          { name: 'view', value: asked },
+        ],
+      ),
+      // Every link is built here, not in the markup. A template expression
+      // cannot contain an object literal — `href({ view: 'grid' })` is a compile
+      // error, "Expected comma at character 5" — so anything shaped like that has
+      // to be a value by the time the template sees it. Which is no loss: the
+      // whole page is query strings, and it works with no JavaScript at all,
+      // where the modal it replaces did not.
+      gridHref: link({ view: 'grid' }),
+      tableHref: link({ view: 'table' }),
+      items: matching.slice(start, start + size).map((object) => describe(object, meta, view, selected)),
+      // Only a picker can be short of a way to see the rest, and only then does
+      // this need saying.
+      truncated: picker && matching.length > size ? `Showing ${size} of ${matching.length}` : '',
+      error: action?.error ?? '',
+      uploaded: action?.uploaded ?? '',
+      deleted: params.has('deleted'),
+    };
+  };
+
+  /** Which keys have a thumbnail, and so can be a tile. */
+  const IMAGE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+  /** Which keys can be listened to. */
+  const AUDIO = /\.(mp3|wav|m4a|ogg)$/i;
+
+  function describe(object, meta, view, selected) {
+    const info = meta.get(object.key) ?? {};
+
+    return {
+      key: object.key,
+      name: object.key.split('/').pop() ?? object.key,
+      // A string, not a boolean: an attribute interpolated with `false` is
+      // dropped the way `checked` is, and `[aria-pressed="true"]` is what the
+      // stylesheet selects on.
+      pressed: object.key === selected ? 'true' : 'false',
+      href: `/media/${object.key}`,
+      // 256 in the grid, 128 in the table — the two sizes the old gallery asked
+      // for, so the edge keeps caching the same two variants.
+      thumbnail: thumbnailUrl(object.key, view === 'grid' ? 256 : 128, info.focal_point),
+      image: /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(object.key),
+      kind: kindOf(object.key),
+      glyph: GLYPH[kindOf(object.key)] ?? GLYPH.file,
+      audio: kindOf(object.key) === 'audio',
+      // The bytes themselves, not a thumbnail: a sample is chosen by ear.
+      url: publicUrl(object.key),
+      alt: info.alt ?? '',
+      size: bytes(object.size),
+      when: timeAgo(object.uploaded),
+    };
+  }
+
+  /**
+   * What a non-image shows in place of a thumbnail. Carried over from the admin
+   * this replaces: `.media-widget-glyph` is sized for an `<svg>`, and the kind's
+   * name as text sat in a 50%-wide box and clipped.
+   */
+  const GLYPH = {
+    audio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>`,
+    video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5Z" fill="currentColor"/></svg>`,
+    file: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+  };
+
+  const kindOf = (key) => {
+    if (/\.(jpe?g|png|gif|webp|avif|svg)$/i.test(key)) return 'image';
+    if (/\.(mp3|wav|m4a|ogg)$/i.test(key)) return 'audio';
+    if (/\.(mp4|mov)$/i.test(key)) return 'video';
+    if (/\.pdf$/i.test(key)) return 'pdf';
+    return 'file';
+  };
+
+  function bytes(n) {
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+    return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  function timeAgo(when) {
+    const then = new Date(when).getTime();
+    if (Number.isNaN(then)) return '';
+
+    const days = Math.floor((Date.now() - then) / 86400000);
+    if (days < 1) return 'today';
+    if (days < 30) return `${days}d ago`;
+    if (days < 365) return `${Math.floor(days / 30)}mo ago`;
+    return `${Math.floor(days / 365)}y ago`;
+  }
+
+  async function assetMeta() {
+    const { results } = await (await db()).prepare('SELECT * FROM assets').all();
+    return new Map(results.map((row) => [row.key, row]));
+  }
+
+  export const POST = async ({ request }) => {
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      // A malformed multipart body is the sender's mistake, not a server error.
+      return { ...NOTHING, error: 'That upload could not be read.' };
+    }
+
+    const files = /** @type {File[]} */ (
+      form.getAll('file').filter((file) => file instanceof File && file.size > 0)
+    );
+    if (!files.length) return { ...NOTHING, error: 'Choose a file first.' };
+
+    const folder = String(form.get('folder') || 'uploads');
+
+    try {
+      const keys = [];
+      for (const file of files) keys.push((await upload(file, folder)).key);
+      return { ...NOTHING, uploaded: keys.join(', ') };
+    } catch (err) {
+      if (err instanceof UnsupportedType) return { ...NOTHING, error: err.message };
+      throw err;
+    }
+  };
+
+  // An action returns one shape, for the same reason a loader does: `ctx.action`
+  // is typed from the union of everything it can return.
+  const NOTHING = { error: '', uploaded: '' };
+</script>
+
+<title>Media - CMS</title>
+
+<div class="toolbar">
+  <h2>Media</h2>
+</div>
+
+<p if="error" class="flash err">${error}</p>
+<p if="uploaded" class="flash ok">Uploaded ${uploaded}</p>
+<p if="deleted" class="flash ok">File deleted.</p>
+
+<div class="media-gallery-card">
+<div class="media-gallery-toolbar">
+  <form method="get" role="search">
+    <input type="hidden" name="folder" value="${folder}" />
+    <input type="hidden" name="view" value="${view}" />
+    <input type="search" name="q" value="${q}" placeholder="Search…" aria-label="Search media" autocomplete="off" />
+  </form>
+
+  <!-- Picking a folder is the whole of this form, so picking one submits it.
+       Show is still here for a browser running no JavaScript; `auto-submit`
+       hides it. -->
+  <auto-submit>
+    <form method="get" class="media-folder">
+      <input type="hidden" name="view" value="${view}" />
+      <select name="folder" aria-label="Folder">
+        <option value="" selected="${folder === ''}">All folders</option>
+        <option each="f of folders" key="f" value="${f}" selected="${f === folder}">${f}</option>
+      </select>
+      <button class="btn ghost" type="submit">Show</button>
+    </form>
+  </auto-submit>
+
+  <!-- Choosing files is the upload, as it was in the old gallery. Send is for a
+       browser running no JavaScript; `auto-submit` hides it and submits on the
+       choice. -->
+  <auto-submit>
+  <form method="post" enctype="multipart/form-data" class="media-upload">
+    <input type="hidden" name="folder" value="${folder || 'uploads'}" />
+    <label class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+      Upload
+      <input type="file" name="file" multiple hidden />
+    </label>
+    <button class="btn ghost" type="submit">Send</button>
+  </form>
+  </auto-submit>
+
+  <div class="view-toggle" role="group" aria-label="View" if="thumbnails">
+    <a class="${grid ? 'active' : ''}" href="${gridHref}" aria-label="Grid view" aria-pressed="${grid}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+      </svg>
+    </a>
+    <a class="${grid ? '' : 'active'}" href="${tableHref}" aria-label="Table view" aria-pressed="${!grid}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </svg>
+    </a>
+  </div>
+</div>
+
+<media-grid>
+<div id="grid" fragment class="media-gallery-body">
+  <p if="truncated" class="flash info">${truncated}. Narrow it with a folder.</p>
+  <div if="!items.length" class="empty-state">No matching files.</div>
+
+  <div else-if="grid" class="media-gallery-grid">
+    <!-- A cell rather than the tile itself, so an audio sample can carry a
+         player *beside* the link instead of inside it — controls in an anchor
+         would choose the file rather than play it. -->
+    <div each="item of items" key="item.key" class="media-gallery-cell">
+      <a class="media-gallery-tile" href="${item.href}" data-key="${item.key}" aria-pressed="${item.pressed}">
+        <span class="media-gallery-thumb">
+          <img if="item.image" src="${item.thumbnail}" alt="${item.alt}" loading="lazy" width="256" height="256" />
+          <span else class="media-widget-glyph" data-kind="${item.kind}">${html(item.glyph)}</span>
+        </span>
+        <span class="media-gallery-name" title="${item.key}">${item.name}</span>
+      </a>
+      <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}"></audio>
+      <!-- The old tile menu: Edit, Copy URL, Download, Delete. A `<details>`
+           opens it with no script; copying and deleting need one, and
+           `wireTileMenus` does both. Inside a field's gallery, Edit opens
+           in a new tab — navigating away would drop the entry being
+           edited. -->
+      <details class="media-tile-menu-wrap">
+        <summary class="media-tile-menu-btn" aria-label="More actions">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+          </svg>
+        </summary>
+        <div class="media-tile-menu" role="menu">
+          <a role="menuitem" class="media-tile-link" href="${item.href}" target="${editTarget}">Edit</a>
+          <button type="button" role="menuitem" data-copy="${item.url}">Copy URL</button>
+          <a role="menuitem" class="media-tile-link" href="${item.url}" download="${item.name}">Download</a>
+          <button type="button" role="menuitem" class="danger" data-delete="${item.key}">Delete</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <table else class="entries media-gallery-table">
+    <thead>
+      <tr>
+        <th></th>
+        <th></th>
+        <th>Name</th>
+        <th if="audible" class="col-audio"><span class="sr-only">Preview</span></th>
+        <th class="col-size">Size</th>
+        <th class="col-uploaded">Uploaded</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr each="item of items" key="item.key" data-key="${item.key}" aria-pressed="${item.pressed}">
+        <!-- The old list's selection box. It follows the row's `aria-pressed`, so
+             a click in a field's gallery ticks it with nothing redrawn. -->
+        <td class="media-gallery-check-cell">
+          <span class="media-tile-check" aria-hidden="true">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 6 5 9 10 3" /></svg>
+          </span>
+        </td>
+        <td class="media-gallery-thumb-cell">
+          <img if="item.image" src="${item.thumbnail}" alt="${item.alt}" loading="lazy" width="128" height="128" />
+          <span else class="media-widget-glyph" data-kind="${item.kind}">${html(item.glyph)}</span>
+        </td>
+        <td title="${item.key}"><a href="${item.href}">${item.name}</a></td>
+        <!-- Its own cell, so the players line up down the column rather than
+             sitting under names of every length — and outside the anchor, so the
+             controls play the file rather than choose it. -->
+        <td if="audible" class="col-audio">
+          <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}"></audio>
+        </td>
+        <td class="muted col-size">${item.size}</td>
+        <td class="muted col-uploaded">${item.when}</td>
+        <td class="media-gallery-actions-cell">
+          <!-- The old tile menu: Edit, Copy URL, Download, Delete. A `<details>`
+               opens it with no script; copying and deleting need one, and
+               `wireTileMenus` does both. Inside a field's gallery, Edit opens
+               in a new tab — navigating away would drop the entry being
+               edited. -->
+          <details class="media-tile-menu-wrap">
+            <summary class="media-tile-menu-btn" aria-label="More actions">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+              </svg>
+            </summary>
+            <div class="media-tile-menu" role="menu">
+              <a role="menuitem" class="media-tile-link" href="${item.href}" target="${editTarget}">Edit</a>
+              <button type="button" role="menuitem" data-copy="${item.url}">Copy URL</button>
+              <a role="menuitem" class="media-tile-link" href="${item.url}" download="${item.name}">Download</a>
+              <button type="button" role="menuitem" class="danger" data-delete="${item.key}">Delete</button>
+            </div>
+          </details>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+</div>
+</media-grid>
+
+<div class="media-gallery-footer">
+  <!-- Info, pages, size — the three groups the ported sheet styles, and the same
+       three the media gallery draws from the same model. -->
+  <div class="pagination" if="paging.show">
+    <div class="pagination-info muted">${paging.from}–${paging.to} of ${paging.total}</div>
+
+    <div class="pagination-pages">
+      <a if="paging.previous" class="page-btn" href="${paging.previous}" aria-label="Previous page">←</a>
+      <span else class="page-btn" aria-disabled="true">←</span>
+
+      <span each="p of paging.numbers" key="p.n">
+        <span if="p.gap" class="page-gap">…</span>
+        <a
+          else
+          class="page-btn ${p.active ? 'active' : ''}"
+          href="${p.href}"
+          aria-current="${p.active ? 'page' : 'false'}"
+          >${p.n}</a
+        >
+      </span>
+
+      <a if="paging.next" class="page-btn" href="${paging.next}" aria-label="Next page">→</a>
+      <span else class="page-btn" aria-disabled="true">→</span>
+    </div>
+
+    <!-- A select, which is what the ported `.pagination-size select` is written
+         for, and `auto-submit` makes choosing one the whole interaction. -->
+    <auto-submit>
+      <form method="get" class="pagination-size">
+        <input each="h of paging.keep" key="h.name" type="hidden" name="${h.name}" value="${h.value}" />
+        <label class="sr-only" for="page-size">Per page</label>
+        <select id="page-size" name="size">
+          <option each="s of paging.sizes" key="s.n" value="${s.n}" selected="${s.active}">${s.n} per page</option>
+        </select>
+        <button class="btn ghost" type="submit">Show</button>
+      </form>
+    </auto-submit>
+  </div>
+</div>
+</div>

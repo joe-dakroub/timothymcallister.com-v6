@@ -1,0 +1,147 @@
+<script server>
+  import { assetUses } from '@tmc/content/query';
+  import { db } from '../../lib/db.js';
+  import { publicUrl, remove, thumbnailUrl } from '../../lib/media.js';
+
+  export const prerender = false;
+
+  // One asset: its metadata, and where it is used. The alt text and the focal
+  // point were `content/assets.yaml`; the usage list is new, and comes free from
+  // the same columns the site already reads.
+  // No `action` here: the only handler redirects, so there is nothing to render
+  // from and `ctx.action` is typed `never`.
+  export default async ({ params, url, action }) => {
+    const key = params.key;
+    const database = await db();
+
+    const [meta, usage] = await Promise.all([
+      database.prepare('SELECT * FROM assets WHERE key = ?').bind(key).first(),
+      assetUses(database, key),
+    ]);
+
+    return {
+      key,
+      name: key.split('/').pop(),
+      url: publicUrl(key),
+      preview: thumbnailUrl(key, 640, meta?.focal_point),
+      isImage: /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(key),
+      isAudio: /\.(mp3|wav|m4a|ogg)$/i.test(key),
+      isVideo: /\.(mp4|mov)$/i.test(key),
+      isPdf: /\.pdf$/i.test(key),
+      alt: meta?.alt ?? '',
+      focal: meta?.focal_point ?? '',
+      attribution: meta?.attribution ?? '',
+      usage,
+      saved: new URL(url).searchParams.has('saved'),
+      error: action?.error ?? '',
+    };
+  };
+
+  export const POST = async ({ params, request, url }) => {
+    const form = await request.formData();
+    const database = await db();
+
+    if (form.get('intent') === 'delete') {
+      // Checked here and not in `remove`, so there is one place that decides what
+      // "in use" means and it is the same one this page prints. A file whose last
+      // reference was removed a second ago is deletable; one still on a page is
+      // not, because the site would render a broken image and say nothing.
+      const uses = await assetUses(database, params.key);
+      if (uses.length) {
+        return { error: `Still used by ${uses.length} ${uses.length === 1 ? 'entry' : 'entries'}.` };
+      }
+
+      await remove(params.key, database);
+      return Response.redirect(new URL('/media?deleted', url), 303);
+    }
+
+    await database.prepare(
+      `INSERT INTO assets (key, alt, focal_point, attribution) VALUES (?, ?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET alt = excluded.alt,
+         focal_point = excluded.focal_point, attribution = excluded.attribution`,
+    ).bind(
+      params.key,
+      String(form.get('alt') ?? '') || null,
+      String(form.get('focal_point') ?? '') || null,
+      String(form.get('attribution') ?? '') || null,
+    ).run();
+
+    return Response.redirect(new URL(`/media/${params.key}?saved`, url), 303);
+  };
+
+</script>
+
+<title>${name} - CMS</title>
+
+<div class="toolbar">
+  <h2>${name}</h2>
+  <a class="btn ghost" href="/media">Back to media</a>
+</div>
+
+<p if="saved" class="flash ok">Saved.</p>
+<p if="error" class="flash err">${error}</p>
+
+<div class="asset">
+  <!-- One preview and one link. A PDF used to get an "Open …" button *and* the
+       key below it, both pointing at the same URL — so the file is shown here
+       the way every other kind is, and the key stays the single way to open the
+       original. Everything in the bucket is an image, an mp3 or a PDF. -->
+  <div class="asset-preview-pane">
+    <img if="isImage" src="${preview}" alt="${alt}" class="asset-preview" />
+    <audio else-if="isAudio" controls preload="none" src="${url}"></audio>
+    <video else-if="isVideo" controls preload="metadata" src="${url}" class="asset-preview"></video>
+    <embed else-if="isPdf" src="${url}" type="application/pdf" class="asset-preview asset-pdf" title="${name}" />
+    <p else class="muted">No preview for this kind of file.</p>
+    <p class="muted"><a href="${url}">${key}</a></p>
+  </div>
+
+  <!-- Alt text, a focal point and an attribution are things an image has. A PDF
+       in `biographies` or an mp3 in `live-excerpts` has none of them, and the
+       admin this replaces hid all three for exactly that reason — so for those
+       there is no form here at all, and `auto-fit` gives the preview the row. -->
+  <form if="isImage" method="post" class="asset-meta">
+    <label class="field">
+      <span class="field-label">Alt text</span>
+      <input type="text" name="alt" value="${alt}" />
+    </label>
+
+    <div class="field">
+      <span class="field-label">Focal point</span>
+      <!-- Stored as it always was, `65% 35%`, and turned into a cdn-cgi gravity
+           when the site asks for a crop. -->
+      <focal-point name="focal_point" value="${focal}" src="${preview}" alt="${alt}"></focal-point>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Attribution</span>
+      <input type="text" name="attribution" value="${attribution}" />
+    </label>
+
+    <button class="btn primary" type="submit">Save</button>
+  </form>
+</div>
+
+<section if="usage.length">
+  <h3>Used by</h3>
+  <ul class="ref-list">
+    <li each="u of usage" key="u.id">
+      <a href="/collections/${u.collection}/${u.id}">${u.title}</a>
+      <span class="muted">${u.collection} · ${u.field}</span>
+    </li>
+  </ul>
+</section>
+
+<!-- The same shape the entry editor uses to delete an entry: its own form, at the
+     bottom, behind a confirmation. A file still pointed at is refused above, so
+     the button is offered only when nothing would break. -->
+<div class="danger-zone">
+  <p if="usage.length" class="muted">
+    Remove it from the ${usage.length === 1 ? 'entry' : 'entries'} above before deleting it.
+  </p>
+  <form method="post" if="!usage.length">
+    <input type="hidden" name="intent" value="delete" />
+    <confirm-form message="Delete ${name}? This cannot be undone.">
+      <button class="btn danger" type="submit">Delete file</button>
+    </confirm-form>
+  </form>
+</div>

@@ -1,0 +1,61 @@
+{
+  "name": "tmc-www",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/routes.json"
+      ],
+      "fallthrough": true
+    }
+  ],
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tmc-content",
+      "database_id": "07d459dc-b2ca-44f0-8f7f-17bb8844d8ba",
+      "migrations_dir": "../../migrations"
+    }
+  ],
+  "vars": {
+    "R2_PUBLIC_URL": "https://media.timothymcallister.com",
+    "IMAGE_RESIZE_BASE": "https://media.timothymcallister.com/cdn-cgi/image"
+  },
+  "routes": [
+    {
+      "pattern": "timothymcallister.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.timothymcallister.com",
+      "custom_domain": true
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "tmc-www-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tmc-content",
+          "database_id": "07d459dc-b2ca-44f0-8f7f-17bb8844d8ba",
+          "migrations_dir": "../../migrations"
+        }
+      ],
+      "vars": {
+        "R2_PUBLIC_URL": "https://media.timothymcallister.com",
+        "IMAGE_RESIZE_BASE": "https://media.timothymcallister.com/cdn-cgi/image",
+        "NOINDEX": "1"
+      },
+      "routes": [
+        {
+          "pattern": "staging.timothymcallister.com",
+          "custom_domain": true
+        }
+      ]
+    }
+  }
+}

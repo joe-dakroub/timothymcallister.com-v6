@@ -1,0 +1,8 @@
+{
+  "name": "Timothy McAllister",
+  "short_name": "Timothy McAllister",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#010101",
+  "description": "Offline version of timothymcallister.com"
+}

@@ -1,0 +1,213 @@
+<script server>
+  import { COLLECTIONS } from '@tmc/content/schema';
+  import { listEntries } from '@tmc/content/query';
+  import { db } from '../../lib/db.js';
+  import { thumbnailUrl } from '../../lib/media.js';
+  import { collectionLabel } from '../../lib/labels.js';
+  import { pageSize, paging } from '../../lib/paging.js';
+
+  export const prerender = false;
+
+  const EMPTY = { entries: [], total: 0, page: 1, size: 25, pages: 0 };
+
+  export default async ({ params, url, response }) => {
+    const collection = params.name;
+    const known = Boolean(COLLECTIONS[collection]);
+    const search = new URL(url).searchParams;
+    const q = search.get('q') ?? '';
+
+    // Pages are a tree. The registry gives them no list columns, so this route
+    // would render a table with no columns and no way to reorder or re-nest —
+    // `/pages` is where they are browsed, and a link that predates that should
+    // still arrive.
+    if (collection === 'pages') return Response.redirect(new URL('/pages', url), 302);
+
+    if (!known) response.status = 404;
+
+    // One shape from both branches. Two would type-check as a union, and every
+    // field either half does not have becomes an error at the point it is read.
+    const rows = known
+      ? await listEntries(await db(), {
+        collection,
+        page: Number(search.get('page') ?? 1),
+        size: pageSize(search.get('size')),
+        q,
+      })
+      : EMPTY;
+
+    const columns = (known ? COLLECTIONS[collection].list : []).map((key) => ({
+      key,
+      label: columnLabel(key),
+      // `col-title`, `col-month_year` — the classes the ported table rules use.
+      className: key === 'title' ? 'col-title' : `muted col-${key}`,
+    }));
+
+    return {
+      known,
+      collection,
+      label: known ? collectionLabel(collection) : collection,
+      q,
+      rows,
+      columns,
+      // A cell is decided here, not in the markup: a template expression cannot
+      // hold an object literal, and the three shapes a cell takes — a link, a
+      // pill, a thumbnail — are the old `renderCell` verbatim.
+      list: rows.entries.map((entry) => ({
+        id: entry.id,
+        href: `/collections/${collection}/${entry.id}`,
+        cells: columns.map((column) => cellOf(entry, column)),
+      })),
+      // The same model the media gallery reads, so the two controls cannot drift
+      // apart again. Every link is built here: a template expression cannot hold
+      // an object literal.
+      paging: paging(rows, (changes) => `?${new URLSearchParams({
+        ...(q ? { q } : {}),
+        page: String(rows.page),
+        size: String(rows.size),
+        ...changes,
+      })}`),
+      empty: q ? `No matches for "${q}".` : 'No entries yet. Click + New entry to start.',
+    };
+  };
+
+  const IMAGE = /\.(svg|png|jpe?g|gif|webp|avif)$/i;
+
+  /** `month_year` -> `Month Year`, which is what the old list headers said. */
+  const columnLabel = (key) =>
+    key.replace(/[-_.]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+  function cellOf(entry, column) {
+    const { key, className } = column;
+    const value = String(entry[key] ?? '');
+
+    if (key === 'published') {
+      return entry.published
+        ? { key, className, kind: 'pill', pill: 'published', text: 'Published', src: '' }
+        : { key, className, kind: 'pill', pill: 'unpublished', text: 'Draft', src: '' };
+    }
+
+    // An image path shows as a thumbnail — a premiere category is its icon, and a
+    // filename is not what an editor is looking for.
+    if (IMAGE.test(value)) {
+      return { key, className, kind: 'thumb', pill: '', text: '', src: thumbnailUrl(value, 48) };
+    }
+
+    return {
+      key,
+      className,
+      kind: key === 'title' ? 'title' : 'text',
+      pill: '',
+      // A few stored strings carry markup — one quote's source is
+      // `<i>review of BBC PROMS</i>` — and a list row reads as plain text.
+      text: value.replace(/<\/?[a-z][^>]*>/gi, ''),
+      src: '',
+    };
+  }
+
+  /** At most seven page numbers, always including the first, last and current. */
+</script>
+
+<title>${label} - CMS</title>
+
+<div if="!known" class="empty-state">
+  <p>No collection called “${collection}”.</p>
+</div>
+
+<div else>
+  <div class="toolbar">
+    <h2>${label}</h2>
+
+    <!-- Narrows this list in place. The sidebar's search finds an entry across
+         every collection and caps at twenty; this one filters what is on screen,
+         which is the thing a 817-row list needs. -->
+    <form class="list-search-form" method="get" role="search">
+      <input
+        type="search"
+        name="q"
+        value="${q}"
+        class="list-search"
+        placeholder="Search ${label.toLowerCase()}…"
+        aria-label="Search ${label}"
+      />
+    </form>
+
+    <a class="btn primary" href="/collections/${collection}/new">+ New entry</a>
+  </div>
+
+  <!-- Its own URL: /collections/news?q=welcome&fragment=rows returns this div
+       alone, rendered by the markup below rather than by a second template. -->
+  <div id="rows" fragment>
+    <!-- The message is built in the loader. A template literal inside `${…}`
+         cannot be written here: the compiler has no escape for a literal `${`,
+         so the nested interpolation ends the expression early. -->
+    <p if="!rows.total" class="empty-state">${empty}</p>
+
+    <div else>
+      <div class="table-wrap">
+        <row-links>
+        <table class="entries">
+          <thead>
+            <tr>
+              <th each="column of columns" key="column.key" class="col-${column.key}">${column.label}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr each="row of list" key="row.id">
+              <td each="cell of row.cells" key="cell.key" class="${cell.className}">
+                <a if="cell.kind === 'title'" href="${row.href}">${cell.text}</a>
+                <span else-if="cell.kind === 'pill'" class="pill ${cell.pill}">${cell.text}</span>
+                <img
+                  else-if="cell.kind === 'thumb'"
+                  class="cell-thumb"
+                  src="${cell.src}"
+                  alt=""
+                  loading="lazy"
+                />
+                <span else>${cell.text}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        </row-links>
+      </div>
+
+      <!-- Info, pages, size — the three groups the ported sheet styles, and the same
+           three the media gallery draws from the same model. -->
+      <div class="pagination" if="paging.show">
+        <div class="pagination-info muted">${paging.from}–${paging.to} of ${paging.total}</div>
+
+        <div class="pagination-pages">
+          <a if="paging.previous" class="page-btn" href="${paging.previous}" aria-label="Previous page">←</a>
+          <span else class="page-btn" aria-disabled="true">←</span>
+
+          <span each="p of paging.numbers" key="p.n">
+            <span if="p.gap" class="page-gap">…</span>
+            <a
+              else
+              class="page-btn ${p.active ? 'active' : ''}"
+              href="${p.href}"
+              aria-current="${p.active ? 'page' : 'false'}"
+              >${p.n}</a
+            >
+          </span>
+
+          <a if="paging.next" class="page-btn" href="${paging.next}" aria-label="Next page">→</a>
+          <span else class="page-btn" aria-disabled="true">→</span>
+        </div>
+
+        <!-- A select, which is what the ported `.pagination-size select` is written
+             for, and `auto-submit` makes choosing one the whole interaction. -->
+        <auto-submit>
+          <form method="get" class="pagination-size">
+            <input each="h of paging.keep" key="h.name" type="hidden" name="${h.name}" value="${h.value}" />
+            <label class="sr-only" for="page-size">Per page</label>
+            <select id="page-size" name="size">
+              <option each="s of paging.sizes" key="s.n" value="${s.n}" selected="${s.active}">${s.n} per page</option>
+            </select>
+            <button class="btn ghost" type="submit">Show</button>
+          </form>
+        </auto-submit>
+      </div>
+    </div>
+  </div>
+</div>

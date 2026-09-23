@@ -1,0 +1,71 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  // Light DOM: the stylesheet already targets `.theme-toggle button`, and there
+  // is nothing here worth hiding behind a shadow root.
+  //
+  // The choice is applied to <html> rather than kept in here, because the
+  // stylesheet keys off `[data-theme]` at the root. An inline script in the head
+  // reads the same key before first paint, so there is no flash.
+  const KEY = 'theme';
+
+  export const prototype = {
+    connected({ signal }) {
+      // Read here rather than at module scope: this block is a module, and the
+      // server imports it to render the element. A `document` at the top level
+      // is a build that fails with `document is not defined`.
+      const root = document.documentElement;
+
+      /** @param {string} value */
+      const apply = (value) => {
+        if (value === 'auto') delete root.dataset.theme;
+        else root.dataset.theme = value;
+
+        for (const button of this.querySelectorAll('button')) {
+          const on = button.dataset.themeValue === value;
+          // Both: the stylesheet highlights `.theme-toggle button.active`, and
+          // `aria-pressed` is what a screen reader reads. Setting only the second
+          // left the picker showing no choice at all.
+          button.classList.toggle('active', on);
+          button.setAttribute('aria-pressed', String(on));
+        }
+      };
+
+      this.addEventListener(
+        'click',
+        (event) => {
+          const button = closest(event, 'button[data-theme-value]');
+          if (!button) return;
+
+          const value = button.dataset.themeValue ?? 'auto';
+          if (value === 'auto') localStorage.removeItem(KEY);
+          else localStorage.setItem(KEY, value);
+          apply(value);
+        },
+        { signal },
+      );
+
+      apply(localStorage.getItem(KEY) ?? 'auto');
+    },
+  };
+</script>
+
+<div class="theme-toggle" role="group" aria-label="Theme">
+  <button type="button" data-theme-value="light" aria-label="Light" title="Light" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  </button>
+  <button type="button" data-theme-value="auto" aria-label="Auto" title="Auto" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
+    </svg>
+  </button>
+  <button type="button" data-theme-value="dark" aria-label="Dark" title="Dark" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+    </svg>
+  </button>
+</div>

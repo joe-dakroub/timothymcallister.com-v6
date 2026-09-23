@@ -1,0 +1,242 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../../lib/db.js';
+  import { forPage } from '../../lib/blocks.js';
+  import { prose } from '../../lib/site.js';
+  import { vcard } from '../../lib/contacts.js';
+
+  /** One file per offering. Nineteen pages through one template. */
+  export const paths = async () => {
+    const site = await loadSnapshot(await db());
+    return [...site.pages.values()]
+      .filter((page) => page.template === 'concerto-offering')
+      .map((page) => ({ slug: page.slug }));
+  };
+
+  export default async ({ params, response }) => {
+    const site = await loadSnapshot(await db());
+    const page = [...site.pages.values()]
+      .find((p) => p.slug === params.slug && p.template === 'concerto-offering');
+
+    if (!page) {
+      response.status = 404;
+      return { found: false, title: 'Not found', body: '', blocks: [], booking: null };
+    }
+
+    // Booking goes through the manager, whoever that currently is.
+    const manager = site.contacts.find((c) => /manager/i.test(c.title)) ?? site.contacts[0];
+
+    return {
+      found: true,
+      title: page.title,
+      body: prose(page.body ?? ''),
+      booking: manager ? vcard(manager) : null,
+      blocks: forPage(page, { context: 'concerto', assets: site.assets }),
+    };
+  };
+</script>
+
+
+<p if="!found">That page is not here.</p>
+
+<section else class="page-concerto">
+  <div class="container">
+    <h1>${title}</h1>
+    <div class="lede prose">${html(body)}</div>
+
+    <div class="booking">
+      <h2>Booking Information</h2>
+      <!-- The same h-card `/contact/` renders. `.vcard` is styled to sit in
+           either surface, and the classes are a published microformat. -->
+      <dl if="booking" class="vcard" id="${booking.slug}">
+        <dt if="booking.name" class="fn">${html(booking.name)}</dt>
+        <dd if="booking.position" class="role">${booking.position}</dd>
+        <dd if="booking.organization" class="org">
+          <div class="organization-name">${booking.organization}</div>
+          <div if="booking.unit" class="organization-unit">${booking.unit}</div>
+        </dd>
+        <dd if="booking.address_1" class="adr">
+          <div class="street-address">${booking.address_1}</div>
+          <div if="booking.address_2" class="street-address">${booking.address_2}</div>
+          <span if="booking.city" class="locality">${booking.city},</span>
+          <span if="booking.state" class="region">${booking.state}</span>
+          <span if="booking.zip" class="postal-code">${booking.zip}</span>
+        </dd>
+        <dd if="booking.email">
+          <a class="email" href="mailto:${booking.email}">${booking.email}</a>
+        </dd>
+      </dl>
+    </div>
+
+    <div class="optional-blocks">
+      <div class="repeat" each="block of blocks" key="block.type">
+        <!-- Video highlights. A lone clip renders inline; two or more pack into a
+             grid, which is what merging consecutive video blocks was for. -->
+        <div if="block.type === 'video'" class="video-block">
+          <h3 if="block.first">Video Highlights</h3>
+          <div class="${block.grid ? 'video-grid' : ''}">
+            <button
+              each="clip of block.videos"
+              key="clip.id"
+              class="video-facade"
+              type="button"
+              data-video-id="${clip.id}"
+              aria-label="Play video highlight"
+            >
+              <img src="${clip.thumbnail}" alt="" loading="lazy" width="1280" height="720" />
+              <span class="video-play-icon" aria-hidden="true">
+                <svg viewBox="0 0 68 48">
+                  <path
+                    d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z"
+                    fill="#f00"
+                  />
+                  <path d="M45 24L27 14v20" fill="#fff" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div else-if="block.type === 'quotes'" class="quotes-block">
+          <h3>${block.heading}</h3>
+          <div class="repeat" each="section of block.sections" key="section.grid.length">
+            <figure if="section.pull" class="pull-quote">
+              <span class="mark" aria-hidden="true">“</span>
+              <blockquote>${html(section.pull.body)}</blockquote>
+              <figcaption>
+                <span class="author">${section.pull.author}</span>
+                <cite if="section.pull.source">${html(section.pull.source)}</cite>
+              </figcaption>
+            </figure>
+            <ul if="section.grid.length" class="quotes-grid">
+              <li each="quote of section.grid" key="quote.slug" class="applause ${quote.classes}">
+                <figure class="quote">
+                  <blockquote>${html(quote.body)}</blockquote>
+                  <figcaption>
+                    <span class="author">${quote.author}</span>
+                    <cite>${html(quote.source)}</cite>
+                  </figcaption>
+                </figure>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div else-if="block.type === 'external_links'" class="external-links">
+          <h3>Interviews &amp; Features</h3>
+          <ul>
+            <li each="link of block.links" key="link.url">
+              <a class="ext-link" href="${link.url}" target="_blank">${link.title}</a>
+              <span if="link.citation" class="citation">${html(link.citation)}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div else-if="block.type === 'recordings'" class="recordings-block">
+          <h3>${block.heading}</h3>
+          <article each="recording of block.recordings" key="recording.slug" class="recording-card">
+            <div class="cover">
+              <img alt="" loading="lazy" src="${recording.artwork}" width="800" height="800" />
+              <div if="recording.sample" class="audio-overlay">
+                <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
+                <button
+                  class="audio-button"
+                  data-size="lg"
+                  data-url="${recording.sample}"
+                  aria-pressed="false"
+                  aria-label="Play sample of ${recording.title}"
+                >
+                  <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                  <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+                </button>
+              </div>
+            </div>
+            <div class="body">
+              <p if="recording.eyebrow" class="eyebrow">${recording.eyebrow}</p>
+              <h3>${recording.title}</h3>
+              <div class="prose">${html(recording.body)}</div>
+              <a
+                if="recording.more"
+                class="ghost-button"
+                href="${recording.more}"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="More about ${recording.title}"
+                >More</a
+              >
+            </div>
+          </article>
+        </div>
+
+        <ul else-if="block.type === 'file_downloads'" class="file-downloads">
+          <li each="file of block.files" key="file.href">
+            <a class="download-card" download href="${file.href}" aria-label="Download ${file.label}">
+              <svg-icon name="download"></svg-icon>
+              <span class="body"><span class="title">${file.label}</span></span>
+            </a>
+          </li>
+        </ul>
+
+        <ul else-if="block.type === 'news'" class="news-list">
+          <li each="item of block.items" key="item.slug">
+            <article class="news-article">
+              <h3>${item.title}</h3>
+              <div class="prose">${html(item.summary)}</div>
+            </article>
+          </li>
+        </ul>
+
+        <div class="repeat" else-if="block.type === 'live_excerpts'">
+        <section
+          class="live-excerpts ${block.image ? '' : 'no-image'}"
+          id="live-excerpts"
+        >
+          <img
+            if="block.image"
+            alt=""
+            class="live-image"
+            height="800"
+            width="800"
+            loading="lazy"
+            src="${block.image}"
+          />
+          <div class="live-column">
+            <div class="live-header">
+              <h2>Live Excerpts</h2>
+              <p class="count">${block.label}</p>
+            </div>
+            <ul class="live-list" id="live-excerpts-list">
+              <li
+                each="sample of block.samples"
+                key="sample.slug"
+                class="live-item"
+                id="${sample.slug}"
+                data-url="${sample.audio}"
+              >
+                <div class="meta">
+                  <h3 class="title">${sample.title}</h3>
+                  <p class="byline">
+                    <span if="sample.composer" class="composer">${sample.composer}</span>
+                    <span class="duration" data-duration></span>
+                  </p>
+                </div>
+                <button
+                  class="audio-button"
+                  data-url="${sample.audio}"
+                  aria-pressed="false"
+                  aria-label="Play sample of ${sample.title}"
+                >
+                  <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                  <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="/js/video-facade.js" type="module"></script>

@@ -1,0 +1,78 @@
+<script element>
+  export const properties = {
+    name: 'focal_point',
+    value: '',
+    src: '',
+    alt: '',
+  };
+
+  const parse = (text) => {
+    const match = /^(\d+)%\s+(\d+)%$/.exec(String(text ?? '').trim());
+    return match ? { x: Number(match[1]), y: Number(match[2]) } : { x: 50, y: 50 };
+  };
+
+  export const prototype = {
+    // The old file viewer's focal point: click the preview to set it, read it
+    // back as X and Y, and Reset to center. The value is a real named input, so
+    // with no script it is the field and takes "50% 50%" typed by hand; here it
+    // is hidden and the coordinates say what it holds.
+    connected({ signal }) {
+      const input = /** @type {HTMLInputElement} */ (this.querySelector('input[type="text"], input[type="hidden"]'));
+      const image = /** @type {HTMLImageElement} */ (this.querySelector('img'));
+      const marker = /** @type {HTMLElement} */ (this.querySelector('.focal-marker'));
+      const coords = /** @type {HTMLElement} */ (this.querySelector('.focal-coords'));
+      const x = /** @type {HTMLElement} */ (this.querySelector('[data-x]'));
+      const y = /** @type {HTMLElement} */ (this.querySelector('[data-y]'));
+
+      const place = () => {
+        const at = parse(input.value);
+        marker.style.left = `${at.x}%`;
+        marker.style.top = `${at.y}%`;
+        marker.hidden = !input.value;
+        x.textContent = `${at.x}%`;
+        y.textContent = `${at.y}%`;
+      };
+
+      const set = (/** @type {number} */ left, /** @type {number} */ top) => {
+        input.value = `${left}% ${top}%`;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        place();
+      };
+
+      image.addEventListener(
+        'click',
+        (event) => {
+          const box = image.getBoundingClientRect();
+          set(
+            Math.round(((event.clientX - box.left) / box.width) * 100),
+            Math.round(((event.clientY - box.top) / box.height) * 100),
+          );
+        },
+        { signal },
+      );
+
+      /** @type {HTMLElement} */ (this.querySelector('[data-reset]')).addEventListener('click', () => set(50, 50), { signal });
+
+      input.addEventListener('input', place, { signal });
+      input.type = 'hidden';
+      coords.hidden = false;
+      place();
+    },
+  };
+</script>
+
+<p class="field-hint">Click the preview to set where dynamic crops stay anchored.</p>
+
+<div class="focal-picker">
+  <img src="${src}" alt="${alt}" />
+  <span class="focal-marker" hidden></span>
+</div>
+
+<!-- The old viewer's read-out. Shown once the script runs: with no script the
+     input below is the field, and it says the same thing. -->
+<p class="focal-coords" hidden>
+  <span>X <strong data-x>50%</strong></span><span>Y <strong data-y>50%</strong></span>
+  <button type="button" class="btn-link" data-reset>Reset to center</button>
+</p>
+
+<input type="text" name="${name}" value="${value}" placeholder="50% 50%" aria-label="Focal point" />

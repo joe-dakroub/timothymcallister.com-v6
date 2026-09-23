@@ -1,0 +1,39 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { longDate, prose } from '../lib/site.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('news');
+
+    return {
+      title: page?.title ?? 'News',
+      articles: site.news.map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        date: item.date,
+        when: longDate(item.date),
+        body: prose(item.body ?? ''),
+      })),
+    };
+  };
+</script>
+
+
+<section class="page-news">
+  <div class="container">
+    <h1>${title}</h1>
+    <ul class="news-list">
+      <li each="article of articles" key="article.slug">
+        <article class="news-article" id="${article.slug}">
+          <header>
+            <h2>${article.title}</h2>
+            <time class="dt-start" datetime="${article.date}">${article.when}</time>
+          </header>
+          <div class="prose">${html(article.body)}</div>
+        </article>
+      </li>
+    </ul>
+  </div>
+</section>

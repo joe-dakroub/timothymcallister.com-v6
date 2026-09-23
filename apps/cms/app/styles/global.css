@@ -1,0 +1,3561 @@
+/* Minimal CMS chrome — readable, no framework. */
+
+/* Light theme by default; @media overrides for system dark; explicit
+   [data-theme] overrides for the user picker. The explicit
+   [data-theme="light"] block is declared AFTER the dark @media query
+   (below) on purpose: equal specificity means source order decides, so
+   picking Light while the OS is dark has to come later to win. Greys
+   mirror a zinc-50/200/500/900/950 scale; accent is the cyan used across
+   the public site. */
+:root {
+  --bg: #ffffff;
+  --text: #101010;
+  --bg-panel: #f6f6f7;
+  --bg-hover: rgba(16, 16, 16, 0.05);
+  --border: #e4e4e7;
+  --text-muted: #71717a;
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --on-accent: #ffffff; /* APCA |Lc| ~58 — passes for button/UI text */
+  --info: #0891b2;
+  --danger: #c0392b;
+  --success: #15803d;
+  --danger-bg: rgba(192, 57, 43, 0.1);
+  --success-bg: rgba(21, 128, 61, 0.1);
+  --info-bg: rgba(8, 145, 178, 0.1);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0b;
+    --text: #fafafa;
+    --bg-panel: #18181b;
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --border: #27272a;
+    --text-muted: #a1a1aa;
+    --accent: #0891b2;
+    --accent-hover: #06b6d4;
+    --on-accent: #ffffff;
+    --info: #06b6d4;
+    --danger: #f87171;
+    --success: #34d399;
+    --danger-bg: rgba(248, 113, 113, 0.12);
+    --success-bg: rgba(52, 211, 153, 0.12);
+    --info-bg: rgba(8, 145, 178, 0.12);
+  }
+}
+
+/* Explicit Light: re-asserts the :root values so it wins over the dark
+   @media query above when the OS is in dark mode. */
+[data-theme="light"] {
+  --bg: #ffffff;
+  --text: #101010;
+  --bg-panel: #f6f6f7;
+  --bg-hover: rgba(16, 16, 16, 0.05);
+  --border: #e4e4e7;
+  --text-muted: #71717a;
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --on-accent: #ffffff;
+  --info: #0891b2;
+  --danger: #c0392b;
+  --success: #15803d;
+  --danger-bg: rgba(192, 57, 43, 0.1);
+  --success-bg: rgba(21, 128, 61, 0.1);
+  --info-bg: rgba(8, 145, 178, 0.1);
+}
+
+[data-theme="dark"] {
+  --bg: #0a0a0b;
+  --text: #fafafa;
+  --bg-panel: #18181b;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --border: #27272a;
+  --text-muted: #a1a1aa;
+  --accent: #0891b2;
+  --accent-hover: #06b6d4;
+  --on-accent: #ffffff;
+  --info: #06b6d4;
+  --danger: #f87171;
+  --success: #34d399;
+  --danger-bg: rgba(248, 113, 113, 0.12);
+  --success-bg: rgba(52, 211, 153, 0.12);
+  --info-bg: rgba(8, 145, 178, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* iOS Safari auto-boosts text in narrow blocks (e.g. tables with few
+     columns), which causes the Producers/Premiere Categories tables to
+     render visibly larger than wider ones. Pin it. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Brand the system focus ring + form widget tints (checkboxes,
+     radios, calendar pickers, etc.) so they read in our teal palette
+     instead of the platform default blue/orange. */
+  accent-color: var(--accent);
+}
+
+/* Brand the highlight color for text the user selects — both in the
+   form inputs and in the prose readout — to match the accent. */
+::selection {
+  background-color: var(--accent);
+  color: #fff;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 0.9375rem/1.5 var(--font-sans);
+  display: grid;
+  grid-template-columns: 17.5rem 1fr;
+  min-height: 100dvh;
+}
+
+aside.sidebar {
+  border-right: 1px solid var(--border);
+  padding: 1.25rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: hidden; /* children scroll independently */
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.75rem 1rem; /* line up the brand text with nav-item text */
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+aside.sidebar .sidebar-head h1 {
+  margin: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+/* Global search — input lives between the brand header and the
+   collection nav; results render in a dropdown anchored under the
+   input. The dropdown is in-flow so it pushes nav links down rather
+   than overlaying them on small/tablet screens. */
+.sidebar-search {
+  padding: 0 0.75rem;
+  margin-bottom: 1rem;
+  position: relative;
+}
+.sidebar-search .list-search {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.sidebar-search .global-search-results {
+  margin-top: 0.5rem;
+  background: var(--card-bg, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.sidebar-search .global-search-empty {
+  padding: 0.625rem 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+/* Scoped under .sidebar-search to outrank the generic `aside.sidebar a`
+   rule (display: block, white-space: nowrap, etc.). Without the
+   override the row collapses inline and the title truncates. */
+.sidebar-search .global-search-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  margin-bottom: 0;
+  border-radius: 0;
+  border-block-end: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-decoration: none;
+  white-space: normal;
+  line-height: 1.35;
+}
+.sidebar-search .global-search-row:last-child { border-block-end: 0; }
+.sidebar-search .global-search-row:hover,
+.sidebar-search .global-search-row:focus-visible {
+  background: var(--bg-hover, rgb(127 127 127 / 0.08));
+}
+.sidebar-search .global-search-coll {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.sidebar-search .global-search-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--text);
+  /* Long titles wrap to a second line instead of being clipped. */
+  overflow-wrap: anywhere;
+}
+.sidebar-search .global-search-snippet {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+/* Hamburger trigger + close button — desktop hides both; mobile shows
+   the trigger fixed top-left, slides the sidebar in over content with
+   a dimming backdrop, mirroring the public site's drawer pattern. */
+.menu-trigger,
+.menu-close {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.menu-trigger svg,
+.menu-close svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  display: block;
+}
+.menu-close {
+  border: 0;
+  padding: 0.375rem;
+  color: var(--text-muted);
+}
+.menu-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 40;
+}
+
+@media (max-width: 50rem) {
+  body {
+    grid-template-columns: 1fr;
+  }
+
+  aside.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 17.5rem;
+    max-width: 85vw;
+    height: 100dvh;
+    background: var(--bg);
+    z-index: 50;
+    overflow-x: hidden;
+    transform: translateX(-100%);
+    transition: transform 200ms ease;
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+  }
+  body.menu-open aside.sidebar {
+    transform: translateX(0);
+    box-shadow: 1rem 0 2rem rgba(0, 0, 0, 0.25);
+  }
+  body.menu-open .menu-backdrop {
+    display: block;
+  }
+  body.menu-open {
+    overflow: hidden;
+  }
+
+  /* The standalone trigger (rendered by renderSidebar, used as a
+     fallback for views without a toolbar) is hidden in favour of the
+     clones we prepend into each toolbar via JS. */
+  #menu-open {
+    display: inline-flex;
+    position: fixed;
+    top: 0.875rem;
+    left: 0.5rem;
+    z-index: 30;
+    background: var(--bg);
+    padding: 0.375rem;
+  }
+  body:has(main .toolbar) #menu-open {
+    display: none;
+  }
+
+  .toolbar-menu-trigger {
+    display: inline-flex;
+    padding: 0.375rem;
+    flex-shrink: 0;
+  }
+  .menu-trigger svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .menu-close {
+    display: inline-flex;
+    padding: 0.5rem;
+  }
+
+  .toolbar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0;
+  }
+  /* On the edit view, sit the back link flush against the menu trigger
+     and let the Save button anchor the right edge. */
+  #view-edit .toolbar #back-btn { margin-right: auto; }
+  .toolbar h2 {
+    font-size: 1.25rem;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Edit form: collapse to a single column, lighten heavy fields. */
+  form.editor {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  form.editor .col-main,
+  form.editor .col-side {
+    gap: 1rem;
+  }
+  textarea {
+    min-height: 14rem;
+  }
+  .focal-picker,
+  .focal-picker img {
+    max-height: 18rem;
+  }
+  /* Stack save/publish/delete full-width on phones. */
+  form.editor .actions-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  /* Performance map preview shrinks proportionally with the form. */
+  .venue-map {
+    aspect-ratio: 3 / 2;
+    height: auto;
+  }
+
+  /* Tighter row internals so content has more breathing room on phones. */
+  .page-tree-row {
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem;
+  }
+  table.entries th,
+  table.entries td {
+    padding: 0.75rem 0.5rem;
+  }
+
+  /* Let long strings (urls, emails) stay on one line; table-wrap scrolls. */
+  table.entries td {
+    overflow-wrap: normal;
+  }
+}
+
+aside.sidebar h1 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  margin: 0 0 1.25rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+aside.sidebar nav {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0; /* let the flex child shrink below content size */
+  margin: 0 -0.25rem; /* tuck the scrollbar slightly toward the edge */
+  padding: 0 0.25rem;
+}
+
+aside.sidebar a {
+  display: block;
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.125rem;
+  border-radius: 0.375rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+aside.sidebar a:hover {
+  background: var(--bg-hover);
+}
+aside.sidebar a.current {
+  background: var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+aside.sidebar h1 a {
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+aside.sidebar h1 a:hover {
+  background: transparent;
+}
+.brand-version {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-left: 0.25rem;
+}
+
+.sidebar-footer {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+}
+.sidebar-email {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-signout {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+}
+
+.theme-toggle {
+  display: flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.125rem;
+  gap: 0.125rem;
+}
+.theme-toggle button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  padding: 0.3rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.theme-toggle button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.theme-toggle button.active {
+  background: var(--border);
+  color: var(--text);
+}
+.theme-toggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.page-tree,
+.page-tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.page-tree {
+  /* row borders alone delineate the tree */
+}
+.page-tree li[role="treeitem"] {
+  display: block;
+}
+.page-tree ul[role="group"] {
+  padding-left: 0;
+  margin-left: 0;
+}
+/* Only deeper nests (e.g. concerto-offerings → its children) get an
+   indent. Top-level pages line up with Home so the icon sits in the
+   gutter, not the heading. */
+.page-tree ul[role="group"] ul[role="group"] {
+  padding-left: 1.5rem;
+}
+.page-tree li[aria-expanded="false"] > ul[role="group"] {
+  display: none;
+}
+
+.page-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.page-tree ul[role="group"] > li:last-child > .page-tree-row {
+  border-bottom: 0;
+}
+.page-tree-row:hover {
+  background: var(--bg-hover);
+}
+.page-tree-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.page-tree-title {
+  flex: 1;
+  color: var(--text);
+  font-weight: 600;
+}
+.page-tree li[aria-level="3"] .page-tree-title {
+  font-weight: 400;
+}
+
+.page-tree-toggle,
+.page-tree-toggle-spacer {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.page-tree-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.page-tree-toggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform 150ms ease;
+  display: block;
+}
+
+/* Drag handle — purely visual today; click + drag wiring lands later. */
+.drag-handle {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  opacity: 0.5;
+  transition: opacity 120ms ease;
+}
+.drag-handle svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.page-tree-row:hover .drag-handle {
+  opacity: 1;
+}
+.drag-handle:active {
+  cursor: grabbing;
+}
+.drag-handle-placeholder {
+  visibility: hidden;
+  cursor: default;
+}
+
+/* Drag-and-drop visual states on the page tree. */
+.page-tree li[role="treeitem"][draggable="true"] > .page-tree-row {
+  user-select: none;
+}
+
+/* The dragged row leaves a dashed "slot" behind: same footprint, no
+   content, dashed outline so the eye reads it as an empty placeholder. */
+.page-tree li.dragging > .page-tree-row {
+  background: transparent;
+  outline: 1px dashed var(--text-muted);
+  outline-offset: -1px;
+  border-bottom-color: transparent;
+}
+.page-tree li.dragging > .page-tree-row > * {
+  visibility: hidden;
+}
+
+/* Insertion line sits on the side of the target row where the item will
+   actually land. Non-inset shadows so the line shows OUTSIDE the row
+   edge (above for drop-before, below for drop-after). */
+.page-tree li.drop-before > .page-tree-row {
+  box-shadow: 0 -2px 0 0 var(--accent);
+}
+.page-tree li.drop-after > .page-tree-row {
+  box-shadow: 0 2px 0 0 var(--accent);
+}
+
+/* Tree status indicator inline with the page-tree toolbar heading. */
+.tree-status {
+  font-size: 0.875rem;
+  flex: 1;
+}
+.tree-status[data-kind="ok"] {
+  color: var(--success);
+}
+.tree-status[data-kind="err"] {
+  color: var(--danger);
+}
+.page-tree li[aria-expanded="true"] > .page-tree-row > .page-tree-toggle svg {
+  transform: rotate(90deg);
+}
+
+.page-tree-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.page-tree-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.parent-select {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  font: inherit;
+  width: 100%;
+}
+
+.datetime-field {
+  display: flex;
+  gap: 0.5rem;
+}
+.datetime-field input[type="date"] {
+  flex: 1;
+  min-width: 0;
+}
+.datetime-field input[type="time"] {
+  flex: 0 0 10rem;
+}
+/* Recolour the native date/time picker indicators so they read on the
+   dark surface. Inverts the system glyphs in dark mode. */
+@media (prefers-color-scheme: dark) {
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(1) opacity(0.6);
+  }
+}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.6);
+}
+
+/* Replace Chrome's native (orange/yellow) focus ring on the calendar
+   and clock indicator buttons with our accent. The UA rule is high
+   priority so the override carries !important. */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  border-radius: 0.25rem;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:focus,
+input[type="date"]::-webkit-calendar-picker-indicator:focus-visible,
+input[type="time"]::-webkit-calendar-picker-indicator:focus,
+input[type="time"]::-webkit-calendar-picker-indicator:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 1px !important;
+}
+
+/* The focused MM / DD / YYYY (or HH / MM) segment inside a native
+   date/time input gets a UA-drawn highlight that doesn't react to
+   ::selection. Target the segment pseudo-elements explicitly to
+   recolour the highlight to our accent. */
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus,
+input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+input[type="time"]::-webkit-datetime-edit-minute-field:focus,
+input[type="time"]::-webkit-datetime-edit-second-field:focus,
+input[type="time"]::-webkit-datetime-edit-ampm-field:focus {
+  background-color: var(--accent);
+  color: #fff;
+  border-radius: 0.125rem;
+  outline: none;
+}
+
+/* InfoWindow content rendered over the venue map: the gmaps default
+   wrapper is white, so use a dark text colour regardless of theme. */
+.venue-info {
+  color: #111;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  max-width: 16rem;
+}
+/* Tighten Google's default InfoWindow chrome: the bubble ships with
+   ~12px container padding above the close-button row, which leaves
+   a big gap above the venue label. Trim the container only; the
+   header row (which holds the close button) stays at its natural
+   height so the X doesn't escape the bubble on short content. */
+.gm-style-iw-c { padding-top: 0 !important; }
+main {
+  padding: 2rem 2.5rem;
+  max-width: 68.75rem;
+  width: 100%;
+  margin: 0 auto;
+  min-width: 0; /* allow shrinking past intrinsic content width
+                            so overflow-x wrappers can scroll, not blow
+                            the page wide */
+}
+@media (max-width: 50rem) {
+  main {
+    padding: 1rem 1rem 2rem;
+  }
+}
+main section {
+  min-width: 0;
+}
+
+h2 {
+  margin: 0 0 1.5rem;
+  font-size: 1.5rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+  /* Allow the search input to drop to its own row at narrow widths
+     rather than squeezing the title and the New-entry button. */
+  flex-wrap: wrap;
+}
+
+.toolbar h2 {
+  margin: 0;
+}
+
+.list-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 24rem;
+  margin-left: auto;
+}
+/* Hide the leading "search" decoration so the cursor still sits flush
+   left, but keep the trailing cancel button — it's the X that lets the
+   user clear the field with one click. The platform default is a
+   muted grey glyph; theming the SVG ourselves keeps it visible on both
+   light and dark themes. */
+.list-search::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+.list-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.5em;
+  cursor: pointer;
+  opacity: 0.55;
+  background: currentColor;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='6' y1='6' x2='18' y2='18'/><line x1='6' y1='18' x2='18' y2='6'/></svg>");
+          mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='6' y1='6' x2='18' y2='18'/><line x1='6' y1='18' x2='18' y2='6'/></svg>");
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+          mask-position: center;
+  -webkit-mask-size: contain;
+          mask-size: contain;
+}
+.list-search::-webkit-search-cancel-button:hover {
+  opacity: 1;
+}
+
+/* Phone/landscape: the title + button alone need the full row, so drop
+   the search input onto its own line below them. order: 1 sends it to
+   the end of the flex flow (h2 + button stay on row 1). */
+@media (max-width: 40rem) {
+  .list-search {
+    flex-basis: 100%;
+    max-width: none;
+    margin-left: 0;
+    order: 1;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.entries {
+  width: 100%;
+  border-collapse: collapse;
+  background: transparent;
+}
+/* Keep row content on one line; the wrapping .table-wrap takes the
+   horizontal scroll. Trigger applies whenever the main content area is
+   tight (small viewport or landscape phones with the sidebar visible). */
+@media (max-width: 64rem) {
+  table.entries {
+    min-width: 45rem;
+  }
+}
+table.entries td {
+  /* overflow-wrap is set to `anywhere` further down for desktop and back
+     to `normal` in the ≤50rem block so long tokens scroll instead of
+     wrapping; only word-break is pinned here. */
+  word-break: normal;
+}
+table.entries th,
+table.entries td {
+  white-space: normal;
+}
+/* Variable-length text columns get a sensible cap + ellipsis so a
+   single long row can't blow up its column or force visible wrapping.
+   The full content is always one click away in the editor. */
+table.entries .col-title,
+table.entries .col-name,
+table.entries .col-source,
+table.entries .col-location,
+table.entries .col-email {
+  max-width: 22rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.entries th,
+table.entries td {
+  padding: 0.875rem 1rem;
+  text-align: left;
+  vertical-align: middle;
+  font-size: 0.9375rem;
+}
+
+table.entries thead th {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+table.entries tbody td {
+  border-bottom: 1px solid var(--border);
+}
+table.entries tbody tr:last-child td {
+  border-bottom: 0;
+}
+table.entries tbody tr:hover td {
+  background: var(--bg-hover);
+}
+table.entries td.muted {
+  color: var(--text-muted);
+}
+
+/* Compact metadata columns shrink to their content; the remaining columns
+   (title, name, source, email, location, …) share leftover space and wrap
+   long content naturally. Only put truly short, fixed-shape fields in the
+   selector below — variable prose stays flex. */
+table.entries .col-date,
+table.entries .col-month_year,
+table.entries .col-published,
+table.entries .col-icon,
+table.entries .col-category,
+table.entries .col-composer,
+table.entries .col-template,
+table.entries .col-parent,
+table.entries .col-order {
+  width: 1%;
+  white-space: nowrap;
+}
+table.entries .col-published {
+  text-align: right;
+}
+table.entries td.actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+/* Long single-token text (URLs, emails) breaks at any char so the cell
+   doesn't blow the column out. */
+table.entries td {
+  overflow-wrap: anywhere;
+}
+
+/* Whole-row navigation: rows act as links. Anchors/buttons inside a cell
+   still take precedence via stopPropagation in the click handler. */
+table.entries tbody tr {
+  cursor: pointer;
+}
+table.entries tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+table.entries td.actions a,
+table.entries td.actions a:link,
+table.entries td.actions a:visited {
+  margin-left: 0.75rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+table.entries td.actions a:hover {
+  text-decoration: underline;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0 0;
+  font-size: 0.875rem;
+}
+.pagination-info {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pagination-pages {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+.pagination-size select {
+  width: auto;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.375rem;
+}
+.page-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  min-width: 2rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+.page-btn:hover:not([disabled]) {
+  background: var(--bg-hover);
+}
+.page-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.page-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.page-gap {
+  color: var(--text-muted);
+  padding: 0 0.25rem;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.pill.published {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.pill.unpublished {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+form.editor {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+/* Side-by-side editor only when there is room for the main pane and the
+   publish-controls sidebar to both breathe. */
+@media (min-width: 70rem) {
+  form.editor {
+    grid-template-columns: 1fr 17.5rem;
+  }
+}
+
+form.editor .col-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  /* Grid items default to min-width: auto (intrinsic content size).
+     The venue map's internal layout is wide enough to blow the track
+     past the viewport on narrow screens — pin it. */
+  min-width: 0;
+}
+form.editor .col-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+/* Same idea for fieldsets that hold flex content. */
+form.editor fieldset { min-width: 0; }
+.venue-map { min-width: 0; }
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+/* `display: flex` above outranks the UA stylesheet's [hidden] rule, so
+   restate it for fieldsets that JS toggles with the hidden attribute. */
+fieldset[hidden] { display: none; }
+
+label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.req-mark {
+  color: var(--danger);
+  font-family: ui-monospace, monospace;
+  font-size: 1.1em;
+  font-weight: 700;
+  margin-left: 0.125rem;
+  line-height: 1;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="date"],
+input[type="time"],
+input[type="url"],
+input[type="email"],
+input[type="color"],
+textarea,
+.parent-select,
+select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  color: var(--text);
+  font: inherit;
+  width: 100%;
+  /* Native date/time inputs on iOS Safari have an intrinsic min-width
+     equal to their displayed text; clear it so they respect the
+     container instead of forcing horizontal overflow. */
+  min-width: 0;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+/* iOS Safari refuses to shrink date/time inputs past their native
+   content width unless the system appearance is stripped. Picker still
+   opens on tap; the calendar/clock indicator just isn't drawn. */
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-min-logical-width: 0;
+}
+
+/* Native color inputs render as a tiny swatch by default; stretch the
+   inner swatch to fill the input so it reads as a bordered, full-width
+   colour preview matching the rest of the form. */
+input[type="color"] {
+  height: 2.5rem;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch         { border: 0; border-radius: 0.375rem; }
+input[type="color"]::-moz-color-swatch            { border: 0; border-radius: 0.375rem; }
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+}
+
+textarea {
+  min-height: 22.5rem;
+  font-family: ui-monospace, monospace;
+  line-height: 1.5;
+}
+
+/* Markdown editor — toolbar (tabs + actions) + textarea + preview +
+   cheatsheet link */
+.md-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.md-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.md-tab {
+  background: transparent;
+  border: 0;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.md-tab.active {
+  color: var(--accent);
+}
+
+.md-preview {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  min-height: 8rem;
+  background: var(--bg);
+  line-height: 1.6;
+}
+.md-preview h1,
+.md-preview h2,
+.md-preview h3,
+.md-preview h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-weight: 700;
+}
+.md-preview h1 {
+  font-size: 1.5rem;
+}
+.md-preview h2 {
+  font-size: 1.25rem;
+}
+.md-preview h3 {
+  font-size: 1.125rem;
+}
+.md-preview p,
+.md-preview ul,
+.md-preview ol,
+.md-preview blockquote,
+.md-preview pre {
+  margin: 0 0 0.75rem;
+}
+.md-preview ul,
+.md-preview ol {
+  padding-left: 1.5rem;
+}
+.md-preview blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1rem;
+  color: var(--text-muted);
+}
+.md-preview code {
+  background: var(--bg-panel);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+.md-preview pre {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+}
+.md-preview pre code {
+  background: transparent;
+  padding: 0;
+}
+.md-preview a {
+  color: var(--accent);
+}
+.md-preview hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.25rem 0;
+}
+
+.md-actions {
+  display: flex;
+  gap: 0.125rem;
+}
+.md-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.md-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+  border-color: var(--border);
+}
+.md-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+.md-btn i {
+  font-family: ui-serif, Georgia, serif;
+  font-style: italic;
+  font-size: 1rem;
+}
+.md-cheatsheet,
+.md-cheatsheet:link,
+.md-cheatsheet:visited {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+.md-cheatsheet svg {
+  width: 1rem;
+  height: 1rem;
+}
+.md-cheatsheet:hover {
+  text-decoration: underline;
+}
+
+.md-editor.md-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--bg);
+  padding: 1.5rem;
+  gap: 0.75rem;
+}
+.md-editor.md-fullscreen textarea {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+body.md-fullscreen-open {
+  overflow: hidden;
+}
+
+.md-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.md-modal[hidden] {
+  display: none;
+} /* the [hidden] attr loses to display:flex above */
+.md-modal-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 2rem;
+  max-width: 36rem;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  position: relative;
+}
+.md-modal-card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+.md-modal-card h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+.md-modal-card p {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+.md-modal-card pre {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0;
+}
+.md-modal-card code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+.md-modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  padding: 0.375rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+}
+.md-modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.md-modal-close svg {
+  width: 1rem;
+  height: 1rem;
+}
+body.md-modal-open {
+  overflow: hidden;
+}
+
+/* Custom dropdown chevron — single SVG data URL whose mid-gray stroke
+   reads on both light and dark backgrounds. Drops native arrows and
+   keeps the same comfortable right gutter on every select. */
+select,
+.parent-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 0.75rem;
+  padding-right: 2.25rem;
+}
+select::-ms-expand {
+  display: none;
+}
+
+/* Unified focus indicator across every interactive control. Browser
+   default outlines are replaced with a 2px accent ring sitting just
+   outside the element's box. :focus-visible keeps mouse clicks quiet
+   while keyboard focus stays obvious. */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+.parent-select:focus-visible {
+  border-color: var(--accent);
+}
+
+/* Switch — replaces the native checkbox with a track + thumb sibling
+   span. The real <input> stays in the DOM for form state + keyboard
+   focus but is visually hidden. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.toggle-label {
+  flex: 1;
+}
+
+.toggle input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+}
+
+.toggle-track {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.5rem;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 50%;
+  left: 0.125rem;
+  transform: translateY(-50%);
+  transition: left 150ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.toggle input[type="checkbox"]:checked ~ .toggle-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.toggle input[type="checkbox"]:checked ~ .toggle-track::after {
+  left: calc(100% - 1.3125rem);
+}
+.toggle input[type="checkbox"]:focus-visible ~ .toggle-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button,
+.btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:hover,
+.btn:hover {
+  background: var(--bg-hover);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+/* Ghost button — transparent fill, accent border + text. Used for the
+   secondary "Save" action. Pair with .danger for destructive variants. */
+.ghost,
+button.ghost {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+.ghost:hover {
+  background: var(--info-bg);
+  color: var(--accent);
+}
+.ghost.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ghost.danger:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Plain text link styled as an inline link rather than a button. Used
+   for the back-to-list anchor in the editor toolbar. */
+.btn-link,
+.btn-link:link,
+.btn-link:visited {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn-link:hover {
+  text-decoration: underline;
+  color: var(--accent);
+  background: transparent;
+}
+
+button.danger {
+  color: var(--danger);
+}
+button.danger:hover {
+  background: var(--danger-bg);
+}
+
+.actions-row {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.flash {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+.flash.ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.flash.err {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.flash.info {
+  background: var(--info-bg);
+  color: var(--accent);
+}
+
+/* ---------- Media widget (Browse / Upload / drag-drop + selected cards) ---------- */
+.media-widget {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  background: var(--bg);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+.media-widget.is-dragover {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+.media-widget-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.media-widget-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+.media-widget-actions svg {
+  width: 1rem;
+  height: 1rem;
+}
+.media-widget-hint {
+  font-size: 0.8125rem;
+}
+.media-widget-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.media-widget-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+.media-widget-item:hover {
+  background: var(--bg-hover);
+}
+.media-widget-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  background: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.media-widget-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #fff;
+}
+.media-widget-thumb img[src$=".svg"] {
+  object-fit: contain;
+  padding: 0.25rem;
+}
+.media-widget-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60%;
+  height: 60%;
+}
+.media-widget-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+.media-widget-name {
+  flex: 1;
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+.media-widget.is-empty .media-widget-items {
+  display: none;
+}
+
+/* ---------- Media gallery modal ---------- */
+.media-gallery-modal[hidden] {
+  display: none;
+}
+.media-gallery-modal .media-gallery-card {
+  background: var(--bg);
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  width: min(90vw, 72rem);
+  height: 85vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+.media-gallery-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.media-gallery-toolbar > * {
+  height: 2.5rem;
+  box-sizing: border-box;
+}
+.media-gallery-toolbar input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+.media-gallery-toolbar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  cursor: pointer;
+  padding: 0 0.875rem;
+}
+.media-gallery-toolbar .btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+.media-gallery-toolbar .view-toggle {
+  padding: 0.125rem;
+}
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.125rem;
+  gap: 0.125rem;
+}
+.view-toggle button {
+  background: transparent;
+  border: 0;
+  padding: 0 0.5rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.view-toggle button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.view-toggle button.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.view-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.media-gallery-body {
+  overflow-y: auto;
+  padding: 1rem;
+}
+.media-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+.media-gallery-tile {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+}
+
+/* Selection checkbox — pure visual span; clicks fall through to the
+   tile / row click handler. */
+.media-tile-check {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.media-tile-check[data-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.media-tile-check svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+.media-gallery-tile > .media-tile-check {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+}
+.media-gallery-check-cell {
+  width: 1.75rem;
+  padding-right: 0;
+}
+.media-gallery-check-cell .media-tile-check {
+  background: var(--bg);
+}
+.media-gallery-tile:hover {
+  border-color: var(--accent);
+}
+.media-gallery-tile[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.media-gallery-thumb {
+  aspect-ratio: 1 / 1;
+  background: var(--bg-panel);
+  border-radius: 0.375rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.media-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #fff;
+}
+.media-gallery-thumb img[src$=".svg"] {
+  object-fit: contain;
+  padding: 0.75rem;
+}
+.media-gallery-thumb .media-widget-glyph {
+  width: 50%;
+  height: 50%;
+}
+.media-gallery-name {
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-gallery-table {
+  width: 100%;
+}
+.media-gallery-table tbody tr {
+  cursor: pointer;
+}
+.media-gallery-table tbody tr[aria-pressed="true"] td {
+  background: var(--info-bg);
+}
+.media-gallery-thumb-cell {
+  width: 3rem;
+}
+.media-gallery-thumb-cell img,
+.media-gallery-thumb-cell .media-widget-glyph {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+.media-gallery-thumb-cell img {
+  background: #fff;
+}
+.media-gallery-thumb-cell img[src$=".svg"] {
+  object-fit: contain;
+  padding: 0.125rem;
+}
+.media-gallery-table .col-size,
+.media-gallery-table .col-uploaded {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.media-gallery-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  gap: 1rem;
+}
+.media-gallery-footer > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ---------- Per-tile action menu (Edit / Copy URL / Download / Delete) ---------- */
+.media-tile-menu-wrap {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  z-index: 2;
+}
+.media-tile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.85;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease;
+}
+.media-tile-menu-btn:hover,
+.media-tile-menu-btn[aria-expanded="true"] {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.75);
+}
+.media-tile-menu-btn svg {
+  width: 1rem;
+  height: 1rem;
+  display: block;
+}
+
+/* Table-view: menu lives in its own cell, always visible. */
+.media-gallery-actions-cell {
+  width: 2rem;
+  text-align: right;
+  position: relative;
+}
+.media-gallery-actions-cell .media-tile-menu-wrap {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+.media-gallery-actions-cell .media-tile-menu-btn {
+  opacity: 1;
+  background: transparent;
+  color: var(--text-muted);
+}
+.media-gallery-actions-cell .media-tile-menu-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.media-tile-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.25rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.25);
+  padding: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 8.5rem;
+  z-index: 30;
+}
+/* Float the tile (or table row) above its neighbours while its menu is
+   open so the popover doesn't get clipped by an adjacent menu button. */
+.media-gallery-tile:has(.media-tile-menu:not([hidden])),
+tr:has(.media-tile-menu:not([hidden])) {
+  z-index: 20;
+  position: relative;
+}
+.media-tile-menu[hidden] {
+  display: none;
+}
+.media-tile-menu button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+.media-tile-menu button:hover {
+  background: var(--bg-hover);
+}
+.media-tile-menu button.danger {
+  color: var(--danger);
+}
+.media-tile-menu button.danger:hover {
+  background: var(--danger-bg);
+}
+
+/* Touch devices have no hover — show the dots always. */
+@media (hover: none) {
+  .media-tile-menu-btn {
+    opacity: 1;
+  }
+}
+
+/* ---------- File viewer modal ---------- */
+.file-viewer-modal[hidden] {
+  display: none;
+}
+.file-viewer-card {
+  background: var(--bg);
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  width: min(90vw, 64rem);
+  max-height: 85vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+.file-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--border);
+  gap: 0.5rem;
+}
+.file-viewer-head h2 {
+  font-size: 1rem;
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+}
+.file-viewer-body {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+.file-viewer-preview {
+  background: var(--bg-panel);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 16rem;
+}
+.file-viewer-preview audio {
+  width: 100%;
+}
+.file-viewer-preview .focal-picker {
+  position: relative;
+  width: 100%;
+  max-height: 32rem;
+  background: transparent;
+  cursor: crosshair;
+}
+.file-viewer-preview .focal-picker img {
+  width: 100%;
+  height: auto;
+  max-height: 32rem;
+  object-fit: contain;
+  display: block;
+}
+.file-viewer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.file-viewer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 50rem) {
+  .file-viewer-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.focal-picker {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 0.375rem;
+  overflow: hidden;
+  background: var(--bg);
+}
+.focal-picker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: crosshair;
+}
+.focal-coords {
+  margin: 0.25rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.focal-coords strong {
+  color: var(--text);
+  font-weight: 600;
+  margin-left: 0.25rem;
+}
+.focal-coords .btn-link {
+  font-size: 0.8125rem;
+  margin-left: auto;
+}
+
+.slug-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.slug-multi select.slug-multi-add {
+  width: 100%;
+}
+.slug-multi-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.slug-multi-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+.slug-multi-label {
+  flex: 1;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.slug-multi-grip {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  opacity: 0.5;
+  transition: opacity 120ms ease;
+}
+.slug-multi-grip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.slug-multi-list li:hover .slug-multi-grip {
+  opacity: 1;
+}
+.slug-multi-grip:active {
+  cursor: grabbing;
+}
+
+.slug-multi-edit,
+.slug-multi-edit:link,
+.slug-multi-edit:visited {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.slug-multi-edit svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+.slug-multi-edit:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+}
+
+/* Compact per-row toggle (opt-in via a field's rowToggle, e.g. quotes
+   blocks marking pull quotes). Same switch design as the .toggle field,
+   scaled down to sit inline in a chip row. */
+.slug-multi-pull {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.slug-multi-pull-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+}
+.slug-multi-pull-track {
+  position: relative;
+  display: inline-block;
+  width: 2rem;
+  height: 1.125rem;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.slug-multi-pull-track::after {
+  content: "";
+  position: absolute;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 50%;
+  left: 0.125rem;
+  transform: translateY(-50%);
+  transition: left 150ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.slug-multi-pull-input:checked ~ .slug-multi-pull-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.slug-multi-pull-input:checked ~ .slug-multi-pull-track::after {
+  left: calc(100% - 0.9375rem);
+}
+.slug-multi-pull-input:focus-visible ~ .slug-multi-pull-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.slug-multi-remove {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 1.125rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.slug-multi-remove svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+.slug-multi-remove:hover {
+  color: var(--danger);
+  background: var(--bg-hover);
+}
+
+/* Drag-reorder visual feedback (same direction-based model as the page tree). */
+.slug-multi-list li[draggable="true"] {
+  user-select: none;
+}
+.slug-multi-list li.dragging {
+  background: transparent;
+  outline: 1px dashed var(--text-muted);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.slug-multi-list li.dragging > * {
+  visibility: hidden;
+}
+.slug-multi-list li.drop-before {
+  box-shadow: 0 -2px 0 0 var(--accent);
+}
+.slug-multi-list li.drop-after {
+  box-shadow: 0 2px 0 0 var(--accent);
+}
+
+/* ---------- optional_content block editor ---------- */
+
+.block-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.block-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.block-item {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  transition: opacity 120ms ease;
+  user-select: none;
+}
+.block-item.is-disabled {
+  opacity: 0.55;
+}
+.block-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+}
+.block-grip {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  opacity: 0.5;
+  transition: opacity 120ms ease;
+}
+.block-grip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.block-item:hover .block-grip {
+  opacity: 1;
+}
+.block-grip:active { cursor: grabbing; }
+
+.block-expand {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0.25rem;
+  flex-shrink: 0;
+}
+.block-expand:hover { color: var(--accent); background: var(--bg-hover); }
+.block-expand svg.chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform 150ms ease;
+}
+.block-item.is-open > .block-row > .block-expand svg.chevron {
+  transform: rotate(90deg);
+}
+
+.block-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+  flex-shrink: 0;
+}
+.block-summary {
+  flex: 1;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.block-toggle {
+  flex-shrink: 0;
+  margin: 0;
+}
+.block-toggle .toggle-label { display: none; }
+
+.block-menu-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+.block-menu-btn:hover { color: var(--text); background: var(--bg-hover); }
+.block-menu-btn svg { width: 1rem; height: 1rem; display: block; }
+
+.block-menu {
+  position: absolute;
+  top: calc(100% - 0.25rem);
+  right: 0.5rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 10rem;
+  padding: 0.25rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.block-menu button {
+  text-align: left;
+  padding: 0.4375rem 0.625rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.block-menu button:hover { background: var(--bg-hover); }
+.block-menu button.danger { color: var(--danger); }
+.block-menu button.danger:hover { background: var(--bg-hover); color: var(--danger); }
+
+.block-body {
+  padding: 0.75rem 0.75rem 1rem;
+  border-block-start: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+/* Element-level display rule (flex above) beats the user-agent
+   `[hidden] { display: none }`, so set it back explicitly. */
+.block-body[hidden] {
+  display: none;
+}
+.block-body fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+/* Drag-reorder feedback (same direction model as slug-multi). */
+.block-item.dragging {
+  background: transparent;
+  outline: 1px dashed var(--text-muted);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.block-item.dragging > .block-row > *,
+.block-item.dragging > .block-body { visibility: hidden; }
+.block-item.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.block-item.drop-after  { box-shadow: 0 2px 0 0 var(--accent); }
+
+.block-add {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.block-add svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Block-picker modal — grid of type tiles. */
+.block-picker-card {
+  max-width: 30rem;
+}
+.block-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+.block-picker-grid button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  min-width: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.block-picker-grid button:hover,
+.block-picker-grid button:focus-visible {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--text);
+  outline: none;
+}
+.block-picker-grid .bp-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.block-picker-grid .bp-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.block-picker-grid button:hover .bp-icon,
+.block-picker-grid button:focus-visible .bp-icon {
+  color: var(--accent);
+}
+.block-picker-grid .bp-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---------- file-list (file_downloads block field) ---------- */
+
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.file-list > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.file-list > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  user-select: none;
+}
+.file-list-grip {
+  flex-shrink: 0;
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  opacity: 0.5;
+  transition: opacity 120ms ease;
+}
+.file-list-grip svg { width: 100%; height: 100%; display: block; }
+.file-list > ul > li:hover .file-list-grip { opacity: 1; }
+.file-list-grip:active { cursor: grabbing; }
+.file-list-path {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.file-list-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.file-list-remove {
+  flex-shrink: 0;
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.file-list-remove svg { width: 0.875rem; height: 0.875rem; display: block; }
+.file-list-remove:hover { color: var(--danger); background: var(--bg-hover); }
+
+.file-list > ul > li.dragging {
+  background: transparent;
+  outline: 1px dashed var(--text-muted);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.file-list > ul > li.dragging > * { visibility: hidden; }
+.file-list > ul > li.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.file-list > ul > li.drop-after  { box-shadow: 0 2px 0 0 var(--accent); }
+
+.focal-picker .focal-marker {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0.125rem solid var(--accent);
+  background: rgba(6, 182, 212, 0.25);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+/* Small helper line beneath a field control (e.g. "One per line"). */
+.field-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.empty-state,
+.center-spin {
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Mobile overrides for rules defined later in the file. These need to
+   live at the end so cascade order beats the unscoped form/textarea/etc
+   declarations above. */
+/* Single-column editor: hr-style divider above the publish controls
+   and stacked action buttons, applied at every breakpoint below the
+   `min-width: 70rem` two-column rule above. */
+@media (max-width: 69.99rem) {
+  form.editor .col-side {
+    border-top: 1px solid var(--border);
+    padding-top: 1.25rem;
+    margin-top: 0.5rem;
+  }
+  form.editor .actions-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+}
+
+/* Single outline around the main editing area. The publish sidebar
+   stays unframed so the toggle + action buttons read as floating
+   controls rather than a second bordered block. */
+form.editor .col-main {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+}
+form.editor .col-side .actions-row {
+  /* Stack action buttons full-width at the bottom of the sidebar column. */
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.cell-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 0.25rem;
+  padding: 0.125rem;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.slug-single {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.slug-single select {
+  flex: 1;
+  min-width: 0;
+}
+.slug-single-edit,
+.slug-single-edit:link,
+.slug-single-edit:visited {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.slug-single-edit:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+}
+.slug-single-edit svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+
+
+/* ------------------------------------------------------------------------
+   v6
+
+   The stylesheet above is the one the old admin shipped, unchanged. Everything
+   below is for markup this version emits and that one did not — mostly because
+   pages are server-rendered now and several things that were JavaScript are
+   links and forms instead.
+   ------------------------------------------------------------------------ */
+
+/* A link in prose — inside a flash message, an asset page — takes the accent.
+   The old admin had almost no prose, so it never needed to say this.
+
+   This comes first on purpose. `main a:not([class])` and `table.entries a` have
+   the same specificity, so whichever is written last wins, and with this one last
+   every row title in the CMS came out link-blue. */
+main a:not([class]) {
+  color: var(--accent);
+}
+
+/* A list row's title is a real link now, rather than a row the browser was told
+   to behave like one. It should read as the row it is. */
+table.entries a,
+.page-tree-title,
+.ref-list a,
+main .global-search-row,
+/* The tile *is* the anchor now — the old one was a div with a click handler, so
+   `.media-gallery-tile a` matched nothing and every filename came out underlined. */
+.media-gallery-tile,
+.media-gallery-table a {
+  color: inherit;
+  text-decoration: none;
+}
+
+table.entries a:hover,
+.ref-list a:hover,
+.media-gallery-tile:hover .media-gallery-name {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* The page tree is one flat list with its depth on each row, because dragging a
+   subtree means moving a run of adjacent rows. The old tree nested <ul>s and
+   indented those instead. */
+.page-tree-row {
+  padding-left: calc(1rem + var(--depth, 0) * 1.5rem);
+}
+/* The old tree nested every page under Home. In the data they are top-level
+   pages, so the drawing adds the level: one step in for every row but the root. */
+.page-tree-row:not([data-home]) {
+  padding-left: calc(1rem + (var(--depth, 0) + 1) * 1.5rem);
+}
+
+
+.page-tree-row.dragging { opacity: 0.4; }
+.page-tree-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.page-tree-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.page-tree-row.drop-into { background: var(--info-bg); }
+
+/* A field is one branch: a boolean renders the switch, everything else renders a
+   label and a control. This wrapper groups the second case without becoming a box
+   of its own inside the fieldset's flex column. */
+.field-body {
+  display: contents;
+}
+
+/* Delete lives at the bottom of the editor, in its own form. */
+.danger-zone {
+  border-top: 1px solid var(--border);
+  margin-top: 2rem;
+  padding-top: 1rem;
+}
+
+
+/* What points at this entry — the database derives it, so it is worth showing. */
+.ref-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ref-list li {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+}
+
+/* Adding a block is a form submission rather than a modal, so the picker sits
+   under the list instead of over the page. The grid itself is the old one. */
+.block-editor .block-picker-grid {
+  margin-top: 1rem;
+}
+
+/* The path is a real input here rather than the old widget's read-only span, so
+   it can be typed into with JavaScript off. It keeps that span's look. */
+input.file-list-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-muted);
+}
+
+/* Wraps the list rather than sitting inside `.file-list`, so `.file-list > ul`
+   still matches what the ported rules were written against. */
+file-rows {
+  display: block;
+}
+
+/* The row's Browse is `media-browse`, which is a button and the gallery dialog
+   behind it. Sized to the row: without this the folder icon takes its intrinsic
+   SVG box and pushes the remove button onto a second line. */
+.file-list media-browse {
+  flex-shrink: 0;
+}
+
+.file-list media-browse .btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.file-list media-browse .btn-link svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* The ported rule gives the remove button a 1.5rem box but no padding, and the
+   base `button` rule gives every button `0.5rem 1rem` — which fills the box and
+   leaves the ✕ zero pixels wide. The old admin had the same latent bug; it only
+   showed up here because these rows are now real markup rather than a widget
+   that was rarely opened. */
+.file-list-remove {
+  padding: 0;
+}
+
+/* The search page. The dropdown is the same fragment, and the rules for it are
+   the ported `.sidebar-search .global-search-*` ones — these are scoped to `main`
+   so the two do not reach each other. */
+.sidebar-search search-box {
+  display: block;
+}
+
+/* Results are grouped by collection, so the collection is a heading over its run
+   rather than a label repeated on every row. `.global-search-coll` is the ported
+   sheet's small uppercase label, which is the right look for one — what it never
+   needed before is a margin, because it used to sit inside a padded row. */
+.global-search-coll {
+  margin: 0;
+}
+
+.sidebar-search .global-search-coll {
+  padding: 0.5rem 0.75rem 0.25rem;
+}
+
+/* The ported `.global-search-row:last-child` already drops the divider at the
+   foot of each group; this is the line between two groups. */
+.sidebar-search .global-search-group + .global-search-group {
+  border-block-start: 1px solid var(--border);
+}
+
+main .global-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+main .global-search-coll {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 1.5rem 0.5rem 0.375rem;
+  text-transform: uppercase;
+}
+
+main .global-search-group:first-of-type .global-search-coll {
+  padding-top: 0;
+}
+
+main .global-search-row {
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.625rem 0.5rem;
+}
+
+main .global-search-row:hover { background: var(--bg-hover); }
+main .global-search-title { font-weight: 500; }
+main .global-search-snippet { color: var(--text-muted); font-size: 0.8125rem; }
+main .global-search-snippet mark { background: var(--info-bg); color: inherit; }
+main .global-search-empty { color: var(--text-muted); padding: 0.625rem 0.5rem; }
+
+/* The media library is a page now, not only a modal, so its toolbar controls are
+   forms and its view toggle is a pair of links. */
+.media-upload,
+.media-folder {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* The view toggle is two links rather than two buttons, because each is a URL
+   the page can be loaded at. The ported sheet styles `.view-toggle button`, so
+   the same look is said once here for the anchors. */
+.view-toggle a {
+  align-items: center;
+  background: transparent;
+  border-radius: 0.25rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  padding: 0 0.5rem;
+}
+
+.view-toggle a.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.media-gallery-toolbar form {
+  margin: 0;
+}
+
+.asset {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.asset-preview {
+  background: var(--bg-panel);
+  border-radius: 0.375rem;
+  max-width: 100%;
+}
+
+/* The collection overview on /. */
+.collections {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  list-style: none;
+  padding: 0;
+}
+
+.collections li {
+  align-items: baseline;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.collections .count { font-variant-numeric: tabular-nums; margin-left: auto; }
+.collections .hidden-count { color: var(--text-muted); font-size: 0.8125rem; }
+
+/* The old dashboard's second half: force a build without changing content. */
+.rebuild {
+  margin-top: 2.5rem;
+}
+
+.rebuild h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.rebuild p {
+  margin: 0 0 0.75rem;
+  max-width: 42rem;
+}
+
+/* `menu-drawer` holds the drawer's trigger and backdrop so their behaviour has
+   somewhere to live. `<body>` is a two-column grid whose children are the
+   sidebar and the main — both of those are `display: none` until the drawer
+   breakpoint, so they take no cell, and the element that wraps them must take
+   none either. */
+menu-drawer {
+  display: contents;
+}
+
+/* `block-list` exists for one click handler and should not be a box: the editor
+   inside it is what `fieldset#blocks` lays out. */
+block-list {
+  display: contents;
+}
+
+/* The old tree nested a `<ul role="group">` per branch and rotated the chevron
+   from `li[aria-expanded="true"] > .page-tree-row > .page-tree-toggle`. This one
+   is flat and the row *is* the `<li>`, so the same rule needs one fewer step. */
+.page-tree > .page-tree-row[aria-expanded='true'] > .page-tree-toggle svg {
+  transform: rotate(90deg);
+}
+
+/* Every field in the CMS, inside the editor's form and outside it. The ported
+   sheet gave this shape to `fieldset`, which the editor no longer uses for a
+   single field — a set of one is not a set, and the element brought the UA's
+   `min-inline-size: min-content` with it for `form.editor fieldset` to undo.
+   The label is a `<label>` where the control can take one and a
+   `<span class="field-label">` where it cannot: a media picker's value is
+   `<input type="hidden">`, which is not a labelable element, and a `<label>`
+   may not wrap two controls. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  /* The editor's column is a grid track and a chip's hint truncates inside
+     this, so it may not size itself to its widest child. */
+  min-width: 0;
+}
+/* `display` outranks the UA's `[hidden]`, the same way `.block-body` and the
+   ported `fieldset` rule have to say it. A registry field the editor keeps and
+   does not ask about is hidden this way. */
+.field[hidden] {
+  display: none;
+}
+
+.field-label {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The asset form is a column of fields, the way a fieldset is. */
+.asset-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* A list's search box is a real form now, so it submits without JavaScript. The
+   toolbar lays out the input, so the form around it must not be a box. */
+.list-search-form {
+  display: contents;
+}
+
+/* Compact metadata columns, the way the ported rule names `col-order` and
+   `col-template`. These keys come from the registry, which the old CMS's column
+   list predates: a date or an icon is as narrow as its content. */
+table.entries .col-icon,
+table.entries .col-date,
+table.entries .col-month_year {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* The media library is a page, and the gallery it inherits its rules from was a
+   modal: `.media-gallery-card` is what carried the background, the border and the
+   `auto 1fr auto` rows, and the ported rule for it is scoped to the modal that
+   is gone. Same panel, sized by its content instead of by the viewport. */
+.media-gallery-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+/* Every control in that toolbar is a form now, so it submits with no JavaScript
+   — and the ported rules size `.media-gallery-toolbar > *`, which is the form
+   rather than the input inside it. The form becomes a row of its own and passes
+   the height down. */
+.media-gallery-toolbar form {
+  align-items: stretch;
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.media-gallery-toolbar form[role='search'] {
+  flex: 1;
+}
+
+.media-gallery-toolbar form > * {
+  box-sizing: border-box;
+  height: 2.5rem;
+}
+
+/* The ported rule names `input[type="text"]`. A search box is the right control
+   for a search box, and it is the one that has to grow. */
+.media-gallery-toolbar input[type='search'] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* `.media-gallery-toolbar > *` pins every control in this row to 2.5rem, and
+   the ported sheet already zeroes the block padding on `.btn` there so it fits.
+   A select or a search box still carried the input rule's `0.625rem`, which
+   leaves 1.125rem of content box for a 1.40625rem line — the text was clipped,
+   and a descender made it obvious. The row's own height is what centres them. */
+.media-gallery-toolbar input,
+.media-gallery-toolbar select {
+  padding-block: 0;
+}
+
+.media-gallery-toolbar select {
+  min-width: 0;
+}
+
+/* A hidden input is still a child, and a row of them would otherwise pad the
+   toolbar out with 2.5rem of nothing. */
+.media-gallery-toolbar input[type='hidden'] {
+  display: none;
+}
+
+/* `row-links` is a click handler, not a box: the table inside it is what
+   `.table-wrap` scrolls. */
+row-links {
+  display: contents;
+}
+
+/* An audio, video or PDF preview fills its column the way the image does. */
+.asset-preview-pane audio,
+.asset-preview-pane video,
+.asset-preview-pane embed {
+  display: block;
+  width: 100%;
+}
+
+/* Tall enough to read the first page, which is the whole point of showing it. */
+.asset-pdf {
+  border: 1px solid var(--border);
+  height: 32rem;
+}
+
+/* Paging is links now — each page is a URL, which is the point — and the old
+   admin's `.page-btn` was a `<button>`, so it never had to say this. */
+.page-btn {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.page-btn:hover {
+  text-decoration: none;
+}
+
+/* The gallery a media field opens is a `<dialog>`, so the browser centres it and
+   paints the backdrop. `.md-modal` did both by hand for a `<div>` and reaches
+   nothing here — what does reach, now there is a card inside,
+   is `.media-gallery-modal .media-gallery-card`. This is the box the dialog
+   brings with it, taken back off. */
+dialog.media-gallery-modal {
+  background: transparent;
+  border: 0;
+  /* A dialog's UA style is `color: CanvasText`, which is black in a light
+     colour scheme and stays black in a dark one — the theme here is a
+     `data-theme` attribute and a set of custom properties, and neither reaches
+     a UA default. */
+  color: var(--text);
+  max-height: none;
+  max-width: none;
+  overflow: visible;
+  padding: 0;
+}
+
+dialog.media-gallery-modal::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+/* The slot is where the `/media` grid fragment lands, and that fragment is the
+   `.media-gallery-body` the card's middle row is sized for. `contents` makes it
+   that row rather than a box around it. */
+.media-gallery-slot {
+  display: contents;
+}
+
+/* `confirm-form` wraps a button to ask before it submits — it is behaviour, not
+   a box. Left as the inline element a custom element is by default, it became
+   the flex item of `.actions-row` and of `.danger-zone`, and the button inside
+   it stopped stretching: `align-items: stretch` reached the wrapper and no
+   further, so Delete sat at its own width with the wrapper's line box padding
+   the gap above it. */
+confirm-form {
+  display: contents;
+}
+
+/* The gallery dialog's own header. The page's toolbar is controls; this one is a
+   title and a way out, so the title takes the row and Close sits at the end.
+   `.media-gallery-toolbar > *` gives every child a 2.5rem height, and a heading
+   is a block — so its line sat at the top of that box while Close, an
+   inline-flex button, centred its own label, and the two read as different
+   heights. The line height is the box height, which keeps the text on the
+   button's baseline and leaves the heading a block, so it still truncates. */
+dialog.media-gallery-modal .media-gallery-toolbar h2 {
+  flex: 1;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 2.5rem;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fullscreen sizes the textarea — `flex: 1; min-height: 0` — and says nothing
+   about the preview, which is the other half of the same tab strip. Without
+   this, a long document in Preview grows past the bottom of a `position: fixed`
+   panel with nothing to scroll. */
+.md-editor.md-fullscreen .md-preview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Preview is the other half of the tab strip, so it is the box the textarea is:
+   the same border, radius, background and padding every input above has, and
+   the same height — `textarea` is `min-height: 22.5rem`. Fixed rather than
+   growing, so a long document scrolls inside it instead of pushing the
+   cheatsheet down the page. */
+.md-preview {
+  box-sizing: border-box;
+  height: 22.5rem;
+  overflow-y: auto;
+  padding: 0.625rem 0.875rem;
+}
+
+/* Delete is destructive and belongs below the fields, not among them. A rule
+   says that at any width — the same separator the ported sheet already draws
+   above `.col-side` when the two columns stack.
+   The layout is restated rather than inherited: `.actions-row`'s base rule is a
+   right-aligned row, and which of the three rules for it wins depends on the
+   breakpoint. Below 70rem the editor is one column and the sidebar is a
+   full-width strip, which is where that showed — Delete sat at the right edge,
+   at its own width, hard against the slug field above it. */
+form.editor .col-side .actions-row {
+  align-items: stretch;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  justify-content: flex-start;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+/* `confirm-form` is `display: contents`, so this is the button. Stated anyway:
+   an action in this column is the width of the column. */
+form.editor .col-side .actions-row > * {
+  width: 100%;
+}
+
+/* A grid cell is the tile plus, for a sample, the player under it. */
+.media-gallery-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.media-gallery-audio {
+  display: block;
+  width: 100%;
+}
+
+/* `.btn-link` is a text link's look, and the ported sheet underlines it on hover
+   to say so. A `<button>` wearing it is not a link. */
+button.btn-link:hover {
+  text-decoration: none;
+}
+
+/* The players are a column of their own, as narrow as one can usefully be. */
+table.entries .col-audio {
+  width: 1%;
+}
+
+.media-gallery-table .media-gallery-audio {
+  max-width: 18rem;
+  min-width: 13rem;
+}
+
+/* `auto-submit` is a change handler, not a box — the form inside it is what the
+   toolbar lays out. */
+auto-submit {
+  display: contents;
+}
+
+/* With the element between them, `.media-gallery-toolbar > *` no longer reaches
+   the form, so the height it was giving is said here instead. */
+.media-gallery-toolbar form {
+  box-sizing: border-box;
+  height: 2.5rem;
+}
+
+/* The gallery's footer holds the same `.pagination` every list has. The ported
+   sheet gives that a top padding for sitting under a table; here it sits in a
+   bordered row of its own. */
+.media-gallery-footer .pagination {
+  padding: 0;
+  width: 100%;
+}
+
+/* `auto-submit` is `display: contents`, so this is the form. */
+.pagination-size form {
+  align-items: center;
+  display: flex;
+  gap: 0.375rem;
+}
+
+/* The players are the browser's own controls, and a UA widget reads
+   `color-scheme` rather than any of the custom properties this sheet sets — so
+   on the dark theme they came out as a pale bar sitting on a dark panel.
+   Declared on the players and not on `:root`, because the root would also
+   re-render the date and time pickers, and the sheet above already darkens
+   those by inverting their glyphs: the two would cancel and leave them light.
+
+   Light last, the way the theme blocks at the top of this file are ordered — an
+   explicit choice has to beat the system preference. */
+@media (prefers-color-scheme: dark) {
+  audio,
+  video {
+    color-scheme: dark;
+  }
+}
+
+[data-theme='dark'] audio,
+[data-theme='dark'] video {
+  color-scheme: dark;
+}
+
+[data-theme='light'] audio,
+[data-theme='light'] video {
+  color-scheme: light;
+}
+
+/* Back, title, Save. `.toolbar` is `justify-content: space-between`, which with
+   three items put the entry's title in the middle of the row — it belongs at the
+   start, next to the link it follows. An auto margin after it swallows the free
+   space, so Save still sits at the end. Every other toolbar in the CMS opens
+   with its heading and needs none of this. */
+.entry-toolbar h2 {
+  margin-inline-end: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Any `display` an author writes outranks the UA's `[hidden] { display: none }`,
+   which is why the ported sheet restates it for fieldsets, modals and block
+   bodies. Buttons need the same: `.btn` is `inline-block` and
+   `.media-gallery-toolbar .btn` is `inline-flex`, so the Show button that
+   `auto-submit` hides once JavaScript has taken over stayed on screen. */
+button[hidden],
+.btn[hidden],
+.btn-link[hidden] {
+  display: none;
+}
+
+/* `media-grid` is a listener, not a box. */
+media-grid {
+  display: contents;
+}
+
+/* A quote picker's row is the name and the start of the quote, one line each.
+   The hint is what tells two `The Washington Post` rows apart, so it truncates
+   rather than wraps and takes the row's height with it. */
+/* Without this the hint's own width wins — a flex item's `min-width` is `auto`,
+   so `text-overflow` never has a box to overflow and the row grows instead. */
+.slug-multi-label {
+  min-width: 0;
+}
+.slug-multi-hint {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* `#blocks` is the one real group left in the editor: many controls under one
+   name. A legend is that name — and it is laid out outside the fieldset's flex
+   box, so the column `gap` never reaches it and the space below it is its own.
+   The rest is the `label` rule, which a `<legend>` does not match. */
+#blocks > legend {
+  padding: 0;
+  margin-block-end: 0.375rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The one link to the dashboard, now that `/` goes to the tree instead. It sits
+   with the account row rather than in the nav: the nav is the thirteen
+   collections and the media library in one A-to-Z list, and a fourteenth entry
+   that is neither would have to break the sort to say so. Quieter than a nav
+   link for the same reason. */
+.sidebar-dashboard {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.sidebar-dashboard:hover {
+  color: var(--text);
+}
+
+/* The venue search sits in the editor's field loop so it can be where the old
+   editor put it, after the date. `place-autocomplete` draws its own
+   `.field venue-search` box, so the loop's wrapper steps out of the way. */
+.field-slot {
+  display: contents;
+}
+
+/* The old block menu, behind a `<details>` so it opens with no script. The
+   ported `.block-menu-btn` and `.block-menu` rules draw it; these take off what
+   a `<summary>` brings — its marker — and keep the kebab from shrinking. */
+.block-menu-wrap {
+  flex-shrink: 0;
+}
+.block-menu-wrap > summary {
+  list-style: none;
+}
+.block-menu-wrap > summary::-webkit-details-marker {
+  display: none;
+}
+/* The old menu never disabled an action; Move to top on the first block did
+   nothing. This one says so. */
+.block-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
+
+/* A block is dragged by its grip with pointer events. Without this a touch drag
+   scrolls the page instead — the lesson the page tree already taught. */
+.block-grip {
+  touch-action: none;
+}
+
+/* The field's gallery is the old modal under a title bar: title, then the old
+   toolbar of search, upload and view, then the files, then the footer with the
+   count, Cancel and Select. The ported card has three rows; this one has four. */
+dialog.media-gallery-modal .media-gallery-card {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+/* Search hides what does not match, and `display` on a tile's cell or a list
+   row outranks the UA's `[hidden]`. */
+.media-gallery-cell[hidden],
+.media-gallery-table tr[hidden] {
+  display: none;
+}
+
+/* The old tile menu, behind a `<details>`. It sits in the tile's cell, beside
+   the link rather than inside it — a menu inside an `<a>` is a link inside a
+   link — so the cell is what it is positioned against. */
+.media-gallery-cell {
+  position: relative;
+}
+.media-tile-menu-wrap > summary {
+  list-style: none;
+}
+.media-tile-menu-wrap > summary::-webkit-details-marker {
+  display: none;
+}
+.media-tile-menu-wrap[open] > .media-tile-menu-btn {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.75);
+}
+.media-gallery-actions-cell .media-tile-menu-wrap[open] > .media-tile-menu-btn {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+/* Above its neighbours while open, so the next tile's kebab does not sit on
+   the menu. The ported rule does this for a menu that is `[hidden]` when shut. */
+.media-gallery-cell:has(.media-tile-menu-wrap[open]),
+tr:has(.media-tile-menu-wrap[open]) {
+  position: relative;
+  z-index: 20;
+}
+/* Edit and Download are links, which work with no script. The ported rules are
+   written for the buttons the old menu had. They carry a class so that
+   `main a:not([class])`, which outweighs a class and an element, leaves them the
+   menu's colour. */
+.media-tile-menu a.media-tile-link {
+  border-radius: 0.25rem;
+  color: var(--text);
+  display: block;
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+  text-decoration: none;
+}
+.media-tile-menu a.media-tile-link:hover {
+  background: var(--bg-hover);
+}
+
+/* The list's selection box follows the row's `aria-pressed`. The old one was
+   redrawn with `data-checked`; this one never is. */
+.media-gallery-check-cell .media-tile-check svg {
+  visibility: hidden;
+}
+tr[aria-pressed='true'] .media-gallery-check-cell .media-tile-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+tr[aria-pressed='true'] .media-gallery-check-cell .media-tile-check svg {
+  visibility: visible;
+}
+
+/* The focal point's read-out is shown once the script runs, and the ported
+   `.focal-coords` is `display: flex`, which outranks the UA's `[hidden]`. */
+.focal-coords[hidden] {
+  display: none;
+}
+
+/* Blocks start collapsed, as the old editor's did — but only where a script can
+   open one. `data-js` is set in the head before the first paint, so a browser
+   running no script shows every body, and one that does never shows them open
+   and then snaps them shut. A `<noscript><style>` would have said this the other
+   way round, and the compiler escapes a style inside a noscript into text. */
+[data-js] .block-item:not(.is-open) > .block-body {
+  display: none;
+}

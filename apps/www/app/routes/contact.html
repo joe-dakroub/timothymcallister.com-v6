@@ -1,0 +1,68 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { vcard } from '../lib/contacts.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('contact');
+
+    return {
+      title: page?.title ?? 'Contact',
+      // The h-card classes are kept as they were: they are a published
+      // microformat, and something out there parses them.
+      contacts: site.contacts.map(vcard),
+    };
+  };
+</script>
+
+
+<section class="page-contact">
+  <div class="container">
+    <h1>${title}</h1>
+
+    <!-- A list, because it is one: the stylesheet spaces the cards through
+         `.contact-cards` and draws the hairline between them with
+         `li + li > .contact-card`. -->
+    <ul class="contact-cards">
+      <li each="contact of contacts" key="contact.slug">
+        <article class="contact-card">
+          <div class="contact-card-body">
+            <h2>${contact.title}</h2>
+            <dl class="vcard" id="${contact.slug}">
+              <dt if="contact.name" class="fn">${html(contact.name)}</dt>
+              <dd if="contact.position" class="role">${contact.position}</dd>
+              <dd if="contact.organization" class="org">
+                <div class="organization-name">${contact.organization}</div>
+                <div if="contact.unit" class="organization-unit">${contact.unit}</div>
+              </dd>
+              <dd if="contact.address_1" class="adr">
+                <div class="street-address">${contact.address_1}</div>
+                <div if="contact.address_2" class="street-address">${contact.address_2}</div>
+                <span if="contact.city" class="locality">${contact.city},</span>
+                <span if="contact.state" class="region">${contact.state}</span>
+                <span if="contact.zip" class="postal-code">${contact.zip}</span>
+              </dd>
+              <dd if="contact.email">
+                <a class="email" href="mailto:${contact.email}">${contact.email}</a>
+              </dd>
+            </dl>
+          </div>
+          <!-- The `<svg>` is written here rather than through `<svg-icon>`,
+               because the slot rule is `.contact-card-logo > svg` and the
+               element would put its own `.icon` span in between. The sprite is
+               the same one every other icon comes from. -->
+          <span
+            if="contact.logo"
+            class="contact-card-logo"
+            role="img"
+            aria-label="${contact.logoLabel}"
+            data-logo="${contact.logo}"
+          >
+            <svg aria-hidden="true"><use href="/icons.svg#${contact.logo}"></use></svg>
+          </span>
+        </article>
+      </li>
+    </ul>
+  </div>
+</section>

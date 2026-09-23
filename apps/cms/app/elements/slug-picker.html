@@ -1,0 +1,282 @@
+<script element>
+  import { closest, target } from '../lib/dom.js';
+
+  export const properties = {
+    label: 'item',
+    /** Where a row's edit link points, e.g. `/collections/quotes/`. Absent: no link. */
+    editbase: '',
+    /** The name of the per-row flag's input. Absent: no switch. */
+    pullname: '',
+    pulllabel: 'Pull quote',
+  };
+
+  const GRIP = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <circle cx="6" cy="4" r="1"/><circle cx="10" cy="4" r="1"/>
+    <circle cx="6" cy="8" r="1"/><circle cx="10" cy="8" r="1"/>
+    <circle cx="6" cy="12" r="1"/><circle cx="10" cy="12" r="1"/>
+  </svg>`;
+
+  const PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+    <polyline points="15 3 21 3 21 9"/>
+    <line x1="10" y1="14" x2="21" y2="3"/>
+  </svg>`;
+
+  const CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
+  </svg>`;
+
+  export const prototype = {
+    // The reference picker, in the shape the stylesheet already knows: a
+    // `.slug-multi` holding an add-select and a `.slug-multi-list` of chips,
+    // each chip a grip, a label, an optional switch, an edit link and a remove
+    // button.
+    //
+    // The difference from the old admin is underneath. That one kept the value
+    // in a hidden input full of JSON and rebuilt it on every change; this wraps
+    // a real `<select multiple>`, which is what submits. The `<option>` elements
+    // *are* the value — `selected` is the state and their document order is the
+    // order the browser sends — so there is nothing here to fall out of step
+    // with the form.
+    //
+    // With no JavaScript the select is the control, and the pull flags the
+    // server rendered are still in the form: worse to use, but nothing is lost.
+    connected({ signal }) {
+      const select = /** @type {HTMLSelectElement} */ (this.querySelector('select'));
+
+      // The server's pull inputs are the JavaScript-off form. Read once, then
+      // removed: from here the switches are the state, and two sources would
+      // drift.
+      const pulled = new Set(
+        [.../** @type {NodeListOf<HTMLInputElement>} */ (this.querySelectorAll('input[type="hidden"]'))].map((input) => {
+          input.remove();
+          return input.value;
+        }),
+      );
+      // A true boolean attribute is written bare, so its dataset value is the
+      // empty string. Presence is the flag.
+      for (const option of select.options) if ('pull' in option.dataset) pulled.add(option.value);
+
+      const widget = document.createElement('div');
+      widget.className = 'slug-multi';
+
+      const add = document.createElement('select');
+      add.className = 'slug-multi-add';
+      add.setAttribute('aria-label', `Add ${this.label}`);
+
+      const list = document.createElement('ul');
+      list.className = 'slug-multi-list';
+
+      widget.append(add, list);
+      select.after(widget);
+      select.hidden = true;
+
+      const options = [...select.options];
+      /** @param {string|undefined} value */
+      const optionFor = (value) => options.find((o) => o.value === value);
+
+      const draw = () => {
+        // Read live rather than from the snapshot: reordering moves an option in
+        // the select, and the submitted order is its document order.
+        const chosen = [...select.options].filter((o) => o.selected);
+        // A one-item list has nothing to reorder, so it gets no handle and is
+        // not draggable — the same rule the old widget used.
+        const reorderable = chosen.length > 1;
+
+        add.replaceChildren(
+          new Option('+ Add…', ''),
+          ...options.filter((o) => !o.selected).map((o) => new Option(o.textContent, o.value)),
+        );
+        add.disabled = chosen.length === options.length;
+
+        list.replaceChildren(...chosen.map((option) => {
+          const li = document.createElement('li');
+          li.dataset.value = option.value;
+          if (reorderable) li.draggable = true;
+
+          const on = pulled.has(option.value);
+          li.innerHTML =
+            `${reorderable ? `<span class="slug-multi-grip" aria-hidden="true">${GRIP}</span>` : ''}
+             <span class="slug-multi-label"></span>
+             ${this.pullname ? `<label class="slug-multi-pull" title="${this.pulllabel}">
+               <input type="checkbox" class="slug-multi-pull-input"${on ? ' checked' : ''} aria-label="${this.pulllabel}">
+               <span class="slug-multi-pull-track" aria-hidden="true"></span>
+             </label>` : ''}
+             ${this.editbase ? `<a class="slug-multi-edit" href="${this.editbase}${encodeURIComponent(option.value)}"
+               target="_blank" rel="noopener" aria-label="Edit">${PENCIL}</a>` : ''}
+             <button type="button" class="slug-multi-remove" aria-label="Remove">${CROSS}</button>`;
+
+          // The option's own text is the label a dropdown needs — `Anne Midgette
+          // — “…”`. A chosen row has the width for two lines, so it draws the
+          // parts the option carries and falls back to the text for the pickers
+          // whose options have no hint.
+          const label = /** @type {HTMLElement} */ (li.querySelector('.slug-multi-label'));
+          label.textContent = option.dataset.title || option.textContent;
+          if (option.dataset.hint) {
+            const hint = document.createElement('span');
+            hint.className = 'slug-multi-hint';
+            hint.textContent = option.dataset.hint;
+            label.append(hint);
+          }
+
+          // The flag rides in the row it belongs to, so removing the row removes
+          // it.
+          if (this.pullname && on) {
+            const flag = document.createElement('input');
+            flag.type = 'hidden';
+            flag.name = this.pullname;
+            flag.value = option.value;
+            li.append(flag);
+          }
+
+          return li;
+        }));
+      };
+
+      add.addEventListener(
+        'change',
+        () => {
+          const option = optionFor(add.value);
+          if (!option) return;
+
+          option.selected = true;
+          // Moved to the end so what is submitted matches what is on screen: the
+          // browser sends selected options in document order, not in click
+          // order.
+          select.append(option);
+          add.value = '';
+          draw();
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'click',
+        (event) => {
+          const button = closest(event, '.slug-multi-remove');
+          const li = button?.closest('li');
+          if (!li) return;
+
+          const option = optionFor(li.dataset.value);
+          if (option) option.selected = false;
+          draw();
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'change',
+        (event) => {
+          const input = /** @type {HTMLInputElement} */ (target(event));
+          if (!input.matches('.slug-multi-pull-input')) return;
+          const value = input.closest('li')?.dataset.value;
+          if (!value) return;
+
+          if (input.checked) pulled.add(value);
+          else pulled.delete(value);
+          draw();
+        },
+        { signal },
+      );
+
+      // Drag to reorder, which moves the `<option>` rather than the row: the
+      // option order is the submitted order, and redrawing from it keeps the two
+      // the same.
+      /** @type {HTMLElement|null} */
+      let dragged = null;
+      let onGrip = false;
+
+      widget.addEventListener(
+        'pointerdown',
+        (event) => {
+          onGrip = Boolean(closest(event, '.slug-multi-grip'));
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragstart',
+        (event) => {
+          const li = closest(event, 'li[draggable="true"]');
+          if (!onGrip || !li) {
+            event.preventDefault();
+            return;
+          }
+          // The block list listens for dragstart too, and would cancel this one.
+          event.stopPropagation();
+          dragged = li;
+          li.classList.add('dragging');
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragover',
+        (event) => {
+          const li = closest(event, 'li');
+          if (!dragged || !li || li === dragged) return;
+
+          event.preventDefault();
+          const box = li.getBoundingClientRect();
+          const after = event.clientY > box.top + box.height / 2;
+          li.classList.toggle('drop-before', !after);
+          li.classList.toggle('drop-after', after);
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragleave',
+        (event) => {
+          closest(event, 'li')?.classList.remove('drop-before', 'drop-after');
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'drop',
+        (event) => {
+          const li = closest(event, 'li');
+          if (!dragged || !li || li === dragged) return;
+
+          event.preventDefault();
+          const moved = optionFor(dragged.dataset.value);
+          const target = optionFor(li.dataset.value);
+          if (!moved || !target) return;
+
+          if (li.classList.contains('drop-after')) target.after(moved);
+          else target.before(moved);
+
+          dragged = null;
+          draw();
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragend',
+        (event) => {
+          event.stopPropagation();
+          for (const el of widget.querySelectorAll('.dragging, .drop-before, .drop-after')) {
+            el.classList.remove('dragging', 'drop-before', 'drop-after');
+          }
+          dragged = null;
+        },
+        { signal },
+      );
+
+      draw();
+
+      // The widget was built by this connection, so this connection takes it
+      // away again — `connected` runs on every connect, and a moved element
+      // would otherwise grow a second one.
+      return () => {
+        widget.remove();
+        select.hidden = false;
+      };
+    },
+  };
+</script>
+
+<slot></slot>

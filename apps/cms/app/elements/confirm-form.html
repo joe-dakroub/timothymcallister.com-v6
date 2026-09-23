@@ -1,0 +1,29 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  export const properties = {
+    message: 'Are you sure?',
+  };
+
+  export const prototype = {
+    // Wraps the submit button rather than the form, so the confirmation is
+    // attached to the destructive action and not to the page.
+    //
+    // `confirm()` blocks the page, which is exactly what is wanted here and
+    // exactly what must not happen anywhere else in this app: a modal dialog
+    // stops every event, and an automated session that trips one stops with it.
+    connected({ signal }) {
+      this.addEventListener(
+        'click',
+        (event) => {
+          const button = closest(event, 'button[type="submit"]');
+          if (!button) return;
+          if (!confirm(this.message)) event.preventDefault();
+        },
+        { signal },
+      );
+    },
+  };
+</script>
+
+<slot></slot>

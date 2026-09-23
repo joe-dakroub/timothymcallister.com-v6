@@ -1,0 +1,38 @@
+{
+  "name": "timothymcallister",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @tmc/cms",
+    "dev:www": "npm run dev --workspace @tmc/www",
+    "build:cms": "npm run build --workspace @tmc/cms",
+    "build:www": "npm run build --workspace @tmc/www",
+    "check": "npm run check --workspace @tmc/cms && npm run check --workspace @tmc/www",
+    "test": "node --test --test-concurrency=1 packages/*/test/*.test.js",
+    "db:create": "wrangler d1 create tmc-content",
+    "db:migrate": "wrangler --config apps/cms/wrangler.json d1 migrations apply tmc-content --local --persist-to .wrangler/state",
+    "db:migrate:remote": "wrangler --config apps/cms/wrangler.json d1 migrations apply tmc-content --remote",
+    "db:sql": "wrangler --config apps/cms/wrangler.json d1 execute tmc-content --local --persist-to .wrangler/state --command",
+    "db:sql:remote": "wrangler --config apps/cms/wrangler.json d1 execute tmc-content --remote --command",
+    "db:reset": "wrangler --config apps/cms/wrangler.json d1 execute tmc-content --local --persist-to .wrangler/state --file scripts/reset.sql && npm run db:migrate",
+    "db:reset:remote": "wrangler --config apps/cms/wrangler.json d1 execute tmc-content --remote --file scripts/reset.sql && npm run db:migrate:remote",
+    "import": "node packages/importer/bin.js import",
+    "export": "node packages/importer/bin.js export",
+    "verify": "node packages/importer/bin.js verify",
+    "deploy:cms": "npm run deploy --workspace @tmc/cms",
+    "deploy:www": "npm run deploy --workspace @tmc/www",
+    "verify:html": "node packages/importer/bin.js html"
+  },
+  "devDependencies": {
+    "miniflare": "^4",
+    "wrangler": "^4"
+  }
+}

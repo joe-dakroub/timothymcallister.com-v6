@@ -1,0 +1,286 @@
+<script element>
+  // Lowercase, because an attribute is: HTML lowercases the name, so a prop
+  // called `apiKey` can never be set from markup and the checker says so.
+  export const properties = {
+    apikey: '',
+    mapid: '',
+  };
+
+  /**
+   * Google's Maps namespace, which arrives on `window` when its loader runs.
+   * There is no package and no import, so this is where the types stop — once,
+   * with a name on it, rather than at each call below.
+   *
+   * @returns {any}
+   */
+  const sdk = () => /** @type {any} */ (globalThis).google.maps;
+
+  export const prototype = {
+    // Venue search for a performance.
+    //
+    // It wraps the three fields rather than replacing them: `location`,
+    // `latitude` and `longitude` are ordinary inputs that submit on their own,
+    // and this adds a search box above them that fills all three, plus a map to
+    // check the answer against. With no key configured, or no network, the
+    // fields are still the fields — which is why the old admin's
+    // hidden-input-and-shadow-id dance is not reproduced here.
+    connected({ signal }) {
+      const location = /** @type {HTMLInputElement} */ (this.querySelector('input[name="location"]'));
+      const latitude = /** @type {HTMLInputElement} */ (this.querySelector('input[name="latitude"]'));
+      const longitude = /** @type {HTMLInputElement} */ (this.querySelector('input[name="longitude"]'));
+      const shell = /** @type {HTMLElement} */ (this.querySelector('.venue-shell'));
+      const canvas = /** @type {HTMLElement} */ (this.querySelector('.venue-map'));
+
+      const label = /** @type {HTMLElement} */ (this.querySelector('.venue-search'));
+
+      /** @type {Promise<void>|null} */
+      let loading = null;
+
+      /**
+       * Google's bootstrap loader, as a promise. Loaded on first focus rather
+       * than with the page: an editor who is fixing a typo in the date should
+       * not fetch the Maps SDK to do it.
+       */
+      const load = () => {
+        loading ??= new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://maps.googleapis.com/maps/api/js'
+            + `?key=${encodeURIComponent(this.apikey)}&libraries=places,marker&loading=async&callback=__venueReady`;
+          /** @type {any} */ (globalThis).__venueReady = resolve;
+          script.addEventListener('error', reject);
+          document.head.append(script);
+        });
+        return loading;
+      };
+
+      /** @type {any} */
+      let map = null;
+      /** @type {any} */
+      let marker = null;
+      /** @type {any} */
+      let info = null;
+
+      /**
+       * @param {number} lat
+       * @param {number} lng
+       * @param {string} title
+       */
+      const showAt = async (lat, lng, title) => {
+        if (!this.mapid) return;
+        await load();
+
+        const position = { lat, lng };
+        canvas.hidden = false;
+
+        if (!map) {
+          // 15: the street and the blocks around the venue, which is the context
+          // an editor checks the pin against. 13 showed too little of either.
+          // The rest is the old preview's: no controls, no zoom or pan — it shows
+          // the venue and is not a map to use.
+          map = new (sdk().Map)(canvas, {
+            center: position,
+            zoom: 15,
+            mapId: this.mapid,
+            disableDefaultUI: true,
+            gestureHandling: 'none',
+            disableDoubleClickZoom: true,
+            keyboardShortcuts: false,
+          });
+          const { AdvancedMarkerElement } = await sdk().importLibrary('marker');
+          // The old editor's own pin, at the size it drew it.
+          const pin = document.createElement('img');
+          pin.src = '/images/marker.png';
+          pin.width = 25;
+          pin.height = 45;
+          pin.alt = '';
+          marker = new AdvancedMarkerElement({ map, position, title, content: pin });
+          info = new (sdk().InfoWindow)({ disableAutoPan: true });
+        } else {
+          map.setCenter(position);
+          marker.position = position;
+          marker.title = title;
+        }
+
+        // The venue's name beside the pin, as the old preview showed it, so what
+        // was typed and where the pin landed can be checked against each other.
+        const label = document.createElement('div');
+        label.className = 'venue-info';
+        label.textContent = title;
+        if (title) {
+          info.setContent(label);
+          info.open({ map, anchor: marker });
+        } else {
+          info.close();
+        }
+      };
+
+      let wired = false;
+
+      const wire = async () => {
+        if (wired || !this.apikey) return;
+        wired = true;
+
+        try {
+          await load();
+        } catch {
+          // A bad key, or no network. The input is still the field, and typing a
+          // venue name into it is still the thing to do — so this says nothing
+          // and gets out of the way.
+          return;
+        }
+
+        const { PlaceAutocompleteElement } = sdk().places;
+
+        const box = new PlaceAutocompleteElement({ includedPrimaryTypes: ['establishment', 'geocode'] });
+        box.className = 'venue-input';
+        box.value = location.value;
+        // Appended, not swapped in: the input is what the form submits, and
+        // `replaceChildren` would take it out of the document.
+        location.hidden = true;
+        shell.append(box);
+        box.focus();
+
+        box.addEventListener(
+          'gmp-select',
+          /** @param {any} event */
+          async ({ placePrediction }) => {
+            const place = placePrediction.toPlace();
+            await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+
+            const lat = place.location.lat();
+            const lng = place.location.lng();
+
+            location.value = place.displayName || place.formattedAddress || '';
+            // Seven places is what the content already carries, and matching it
+            // means a venue re-picked from the same search does not show up as
+            // an edit.
+            latitude.value = lat.toFixed(7);
+            longitude.value = lng.toFixed(7);
+
+            await showAt(lat, lng, location.value);
+          },
+          { signal },
+        );
+      };
+
+      // First interaction anywhere in the venue group, so tabbing into it is
+      // enough.
+      this.addEventListener('focusin', wire, { once: true, signal });
+      this.addEventListener('pointerdown', wire, { once: true, signal });
+
+      if (latitude.value && longitude.value) {
+        // Deferred: the map is worth loading for a venue that is already set,
+        // but not before the rest of the editor is on screen.
+        const show = () => showAt(Number(latitude.value), Number(longitude.value), location.value);
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(show);
+        else setTimeout(show, 500);
+      }
+    },
+  };
+</script>
+
+<div class="venue">
+  <label class="field venue-search">
+    <span class="field-label">Venue / Location</span>
+    <!-- The venue's own input lands in here, and stays the control when there is
+         no key or the SDK will not load. On first focus Google's element joins
+         it and the input goes quiet — still in the form, still what submits. -->
+    <div class="venue-shell"><slot></slot></div>
+  </label>
+
+  <div class="venue-map" hidden></div>
+</div>
+
+<style>
+  :scope {
+    display: block;
+  }
+
+  /* The field and the map butt together: one box, the search on top and the
+     map under it, so the pin reads as the answer to what was typed. */
+  .venue {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The venue's own input is the control inside the shell, and the shell is the
+     box — so the input brings no second border, background or padding. */
+  .venue-shell input {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: inherit;
+    font: inherit;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .venue-shell input:focus {
+    outline: none;
+  }
+
+  /* The same box a text input is, so the venue search lines up with the
+     latitude and longitude fields under it — and so it does not change height
+     when Google's element replaces the placeholder inside it. The height is
+     written the way the input's is, one line plus its padding plus its border,
+     rather than as a number that would drift if either changed. */
+  .venue-shell {
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    box-sizing: border-box;
+    display: flex;
+    min-height: calc(1.5em + 1.25rem + 2px);
+    padding: 0 0.875rem;
+  }
+
+  /* Google's element paints its own focus ring inside a control that already has
+     a border, so the two double up. Everything below is that, suppressed. */
+  /* Google's element brings its own padding and its own height. Both are
+     removed so the shell above is the only thing deciding either. */
+  .venue-shell gmp-place-autocomplete {
+    display: block;
+    margin-inline: -0.875rem;
+    width: calc(100% + 1.75rem);
+    background: transparent;
+    --gmp-place-autocomplete-background: transparent;
+    --gmp-mat-color-surface: transparent;
+    --gmp-mat-color-on-surface: var(--text);
+  }
+
+  .venue-shell gmp-place-autocomplete::part(input),
+  .venue-shell gmp-place-autocomplete::part(clear-button),
+  .venue-shell gmp-place-autocomplete::part(button) {
+    outline: none;
+  }
+
+  .venue-shell gmp-place-autocomplete::part(focus-ring) {
+    display: none;
+  }
+
+  .venue-shell gmp-place-autocomplete:focus,
+  .venue-shell gmp-place-autocomplete:focus-visible,
+  .venue-shell gmp-place-autocomplete:focus-within {
+    box-shadow: none;
+    outline: none;
+  }
+
+  /* The shared edge is one line, not two: the map tucks its top border under
+     the field's bottom one, and the corners where they meet go square. With no
+     map — no key, or no pin yet — the field keeps all four corners. */
+  .venue-map {
+    aspect-ratio: 16 / 7;
+    border: 1px solid var(--border);
+    border-radius: 0 0 0.5rem 0.5rem;
+    margin-top: -1px;
+  }
+
+  .venue:has(.venue-map:not([hidden])) .venue-shell {
+    border-end-end-radius: 0;
+    border-end-start-radius: 0;
+  }
+</style>

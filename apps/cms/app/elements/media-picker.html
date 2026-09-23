@@ -1,0 +1,245 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+  import { wireGallery } from '../lib/gallery.js';
+  import { fallbackThumbnails, glyphFor } from '../lib/thumbs.js';
+
+  export const properties = {
+    name: '',
+    value: '',
+    folder: 'uploads',
+    label: 'Image',
+    /** What the file chooser offers: `image/*`, `audio/*`, or SVG for an icon. */
+    accept: '',
+  };
+
+  const CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
+  </svg>`;
+
+  /** Which keys have a thumbnail. Everything else gets a glyph. */
+  const IMAGE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+  export const prototype = {
+    // A media field that holds one file, in the shape the stylesheet already
+    // knows: a `.media-widget` with Browse, the upload hint and a
+    // `.media-widget-items` list.
+    //
+    // The input holding the key is real and named, so the field submits with or
+    // without any of this running. The old admin kept it hidden and rebuilt it
+    // from a JavaScript model; here the input is the model.
+    //
+    // The dialog opens through `command`/`commandfor` — the platform's own
+    // invoker — and behaves as the old modal did; that part is `wireGallery`,
+    // shared with `media-multi` and `media-browse`.
+    connected({ signal }) {
+      fallbackThumbnails(this, signal);
+
+      const input = /** @type {HTMLInputElement} */ (this.querySelector('input[type="text"]'));
+      const widget = /** @type {HTMLElement} */ (this.querySelector('.media-widget'));
+      const items = /** @type {HTMLElement} */ (this.querySelector('.media-widget-items'));
+      const dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
+
+      const draw = () => {
+        const key = input.value.trim();
+        widget.classList.toggle('is-empty', !key);
+
+        if (!key) return items.replaceChildren();
+
+        // An audio sample or a PDF has no thumbnail, and `/thumb/` has nothing to
+        // return for one. The glyph is what the widget this replaces drew, and
+        // `.media-widget-glyph` is the slot the stylesheet keeps for it.
+        const thumb = IMAGE.test(key)
+          ? `<img alt="" loading="lazy" src="/thumb/${key}">`
+          : `<span class="media-widget-glyph">${glyphFor(key)}</span>`;
+
+        const li = document.createElement('li');
+        li.className = 'media-widget-item';
+        li.innerHTML =
+          `<span class="media-widget-thumb">${thumb}</span>
+           <span class="media-widget-name"></span>
+           <button type="button" class="slug-multi-remove" data-remove aria-label="Remove">${CROSS}</button>`;
+
+        const name = /** @type {HTMLElement} */ (li.querySelector('.media-widget-name'));
+        name.textContent = key.split('/').pop() ?? key;
+        name.title = key;
+
+        items.replaceChildren(li);
+      };
+
+      const set = (/** @type {string} */ key) => {
+        input.value = key;
+        draw();
+      };
+
+      input.addEventListener('input', draw, { signal });
+      draw();
+
+      // Hidden only once this is running. Without JavaScript it is the field —
+      // the old admin hid it unconditionally and left no way to set one.
+      input.type = 'hidden';
+
+      const gallery = wireGallery({
+        dialog,
+        folder: () => this.folder,
+        multiple: false,
+        current: () => (input.value.trim() ? [input.value.trim()] : []),
+        choose: (keys) => set(keys[0] ?? ''),
+        signal,
+      });
+
+      items.addEventListener(
+        'click',
+        (event) => {
+          if (closest(event, '[data-remove]')) return set('');
+          // Clicking the file that is chosen is how you choose a different one.
+          dialog.showModal();
+        },
+        { signal },
+      );
+
+      // Upload from the field itself — the old widget's "Upload file" link and a
+      // file dropped on it. Without this running the link goes to the media
+      // library, which is where an upload happens with no script.
+      const picker = /** @type {HTMLInputElement} */ (this.querySelector('[data-upload-input]'));
+      const hint = /** @type {HTMLElement} */ (this.querySelector('.media-widget-hint'));
+      const hintHtml = hint.innerHTML;
+      /** @type {ReturnType<typeof setTimeout>|undefined} */
+      let restore;
+
+      const say = (/** @type {string} */ text, /** @type {boolean} */ transient) => {
+        clearTimeout(restore);
+        hint.textContent = text;
+        if (transient) restore = setTimeout(() => { hint.innerHTML = hintHtml; }, 6000);
+      };
+
+      // One file: the field holds one key, and uploading the rest of a
+      // multi-file drop would only leave files nothing points at.
+      const send = async (/** @type {File|undefined} */ file) => {
+        if (!file) return;
+        say(`Uploading ${file.name}…`, false);
+
+        const body = new FormData();
+        body.append('file', file);
+        body.append('folder', this.folder);
+
+        try {
+          const res = await fetch('/api/upload', { method: 'POST', body });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `The upload failed (${res.status}).`);
+
+          set(data.key);
+          gallery.invalidate();
+          clearTimeout(restore);
+          hint.innerHTML = hintHtml;
+        } catch (err) {
+          say(/** @type {Error} */ (err).message, true);
+        }
+      };
+
+      widget.addEventListener(
+        'click',
+        (event) => {
+          if (!closest(event, '[data-upload]')) return;
+          event.preventDefault();
+          picker.click();
+        },
+        { signal },
+      );
+      picker.addEventListener(
+        'change',
+        () => {
+          send(picker.files?.[0]);
+          picker.value = '';
+        },
+        { signal },
+      );
+
+      widget.addEventListener(
+        'dragover',
+        (event) => {
+          event.preventDefault();
+          widget.classList.add('is-dragover');
+        },
+        { signal },
+      );
+      widget.addEventListener('dragleave', () => widget.classList.remove('is-dragover'), { signal });
+      widget.addEventListener(
+        'drop',
+        (event) => {
+          event.preventDefault();
+          widget.classList.remove('is-dragover');
+          send(event.dataTransfer?.files?.[0]);
+        },
+        { signal },
+      );
+    },
+  };
+</script>
+
+<div class="media-widget is-empty" data-folder="${folder}">
+  <div class="media-widget-actions">
+    <button type="button" class="btn" command="show-modal" commandfor="pick-${name}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </svg>
+      Browse
+    </button>
+    <!-- The old widget's words. With no script the link is the media library,
+         which is where an upload happens then. -->
+    <span class="media-widget-hint">
+      <a href="/media" class="btn-link" data-upload>Upload file</a> or drag &amp; drop here to replace.
+    </span>
+  </div>
+
+  <ul class="media-widget-items"></ul>
+
+  <!-- Real, named and visible: it is what submits, and it is how you paste a key
+       you already know. The old admin hid this and drove it from JavaScript. -->
+  <input type="text" id="f-${name}" name="${name}" value="${value}" aria-label="${label}" />
+  <!-- No name, so it never submits: the upload happens on its own, and the key it
+       comes back with is what goes in the field above. -->
+  <input type="file" hidden data-upload-input accept="${accept}" aria-label="Upload ${label}" />
+</div>
+
+<!-- The old modal: a toolbar of search, upload and view, the files, and a footer
+     with the count, Cancel and Select. The title bar above them is newer. The
+     slot holds the `/media` grid fragment, which arrives carrying
+     `.media-gallery-body` itself. -->
+<dialog id="pick-${name}" class="media-gallery-modal">
+  <div class="media-gallery-card">
+    <div class="media-gallery-toolbar media-gallery-titlebar">
+      <h2>Choose from ${folder}</h2>
+      <button type="button" class="btn ghost" command="close" commandfor="pick-${name}">Close</button>
+    </div>
+    <div class="media-gallery-toolbar">
+      <input type="text" data-search placeholder="Search…" aria-label="Search media" autocomplete="off" />
+      <label class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        Upload
+        <input type="file" data-gallery-upload hidden multiple accept="${accept}" />
+      </label>
+      <div class="view-toggle" role="group" aria-label="View">
+        <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+          </svg>
+        </button>
+        <button type="button" data-view="table" aria-label="Table view" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="media-gallery-slot"></div>
+    <div class="media-gallery-footer">
+      <span class="muted" data-count></span>
+      <div>
+        <button type="button" class="ghost" command="close" commandfor="pick-${name}">Cancel</button>
+        <button type="button" class="primary" data-select>Select</button>
+      </div>
+    </div>
+  </div>
+</dialog>

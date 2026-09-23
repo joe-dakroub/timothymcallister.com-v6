@@ -1,0 +1,127 @@
+// Tier 2: does the new site say what the old site said?
+//
+// Not a byte comparison. The old build emitted markup from 2,320 lines of string
+// concatenation and the new one emits it from templates; the whitespace, the
+// attribute order and the icon markup all differ by construction, and none of
+// that is worth knowing about. What is worth knowing is whether a page lost its
+// quotes, or a link, or an image.
+//
+// So this compares three things per URL, each a set:
+//
+//   words   the visible text, as a bag of words
+//   links   every href, as it would be followed
+//   images  every R2 key referenced, whatever size it was asked for
+//
+// A missing word is content that did not survive. A missing link is a route out
+// of the site that disappeared. Those are the failures a migration has.
+
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+/** Every `<dir>/**\/index.html`, keyed by the URL it serves. */
+function pages(root) {
+  const out = new Map();
+
+  const walk = (dir, url) => {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) walk(full, `${url}${name}/`);
+      else if (name === 'index.html') out.set(url, readFileSync(full, 'utf8'));
+    }
+  };
+
+  walk(root, '/');
+  return out;
+}
+
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ',
+  hellip: '…', mdash: '—', ndash: '–', rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"',
+};
+
+function text(html) {
+  return html
+    // Chrome, not content: the menu and the footer repeat on every page, and the
+    // two builds order them differently enough to drown everything else.
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, ' ')
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, ' ')
+    .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&([a-z#0-9]+);/gi, (match, name) => ENTITIES[name.toLowerCase()] ?? ' ')
+    // The new site curls apostrophes and the old one does not — deliberately, and
+    // on every possessive on the site. Folding them here keeps the measurement
+    // about content: otherwise `mcallister's` reads as a word that went missing.
+    .replace(/[’‘]/g, "'")
+    .toLowerCase();
+}
+
+/** Words worth comparing: four letters or more, so punctuation and articles stay out. */
+const words = (html) => new Set(text(html).split(/[^a-z0-9’']+/).filter((w) => w.length >= 4));
+
+const links = (html) => new Set(
+  [...html.matchAll(/<a\b[^>]*\shref="([^"#]+)/gi)]
+    // `&amp;` in an href is the correct spelling and the old build wrote a bare
+    // `&`; comparing the raw attribute text made every query string differ.
+    .map(([, href]) => href.replace(/&amp;/g, '&').replace(/\/$/, ''))
+    .filter((href) => href && !href.startsWith('mailto:'))
+    // Only things that are actually links. The old build put a non-URL
+    // `ticket_url` — "$8 adults, $6 students and seniors", a phone number
+    // wrapped in a <p> — straight into `href` unescaped, so 107 of its 479
+    // anchors pointed at prose. Those are rendered as text now, and counting
+    // them as lost routes would keep this permanently red for a fix.
+    .filter((href) => /^(https?:\/\/|\/|\?|#)/.test(href))
+    // Absolute media URLs depend on R2_PUBLIC_URL, which the two builds are given
+    // differently here. The image comparison already normalises those keys.
+    .map((href) => href.replace(/^https?:\/\/[^/]+\/(?=(downloads|biographies|recordings|live-excerpts)\/)/, '/assets/')),
+);
+
+/**
+ * The R2 key inside an image URL, whatever resizing was asked for. `/cdn-cgi/image/
+ * width=800,…/hero-images/x.jpg` and `/assets/hero-images/x.jpg` are the same
+ * picture, and a migration that changed only the width should not read as a loss.
+ */
+const images = (html) => new Set(
+  [...html.matchAll(/(?:src|href|url\()=?['"(]?[^'")\s]*?\/((?:hero|recording|composer-performer|user)-images|downloads|biographies|icons|recordings|live-excerpts)\/([^'")\s]+)/gi)]
+    // Percent-decoded, because one build encodes the commas in a filename and the
+    // other did not. Same picture either way.
+    .map(([, folder, file]) => decodeURIComponent(`${folder}/${file}`.replace(/[),].*$/, ''))),
+);
+
+const missing = (before, after) => [...before].filter((item) => !after.has(item));
+
+/**
+ * @param {string} oldRoot  the old build's public/
+ * @param {string} newRoot  dist/static
+ */
+export function compareSites(oldRoot, newRoot) {
+  const before = pages(oldRoot);
+  const after = pages(newRoot);
+
+  const problems = [];
+  for (const url of before.keys()) if (!after.has(url)) problems.push(`missing page: ${url}`);
+  for (const url of after.keys()) if (!before.has(url)) problems.push(`unexpected page: ${url}`);
+
+  const report = [];
+  for (const [url, html] of before) {
+    if (!after.has(url)) continue;
+    const now = after.get(url);
+
+    const lostWords = missing(words(html), words(now));
+    const lostLinks = missing(links(html), links(now));
+    const lostImages = missing(images(html), images(now));
+    const total = words(html).size;
+
+    report.push({
+      url,
+      kept: total ? Math.round(((total - lostWords.length) / total) * 100) : 100,
+      words: lostWords.length,
+      links: lostLinks.length,
+      images: lostImages.length,
+      sample: lostWords.slice(0, 6),
+    });
+  }
+
+  report.sort((a, b) => a.kept - b.kept);
+  return { problems, report };
+}

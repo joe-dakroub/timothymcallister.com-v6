@@ -1,0 +1,17 @@
+<script element>
+  import { wireTileMenus } from '../lib/gallery.js';
+  import { fallbackThumbnails } from '../lib/thumbs.js';
+
+  export const prototype = {
+    // The media library's own grid. A thumbnail that will not load becomes the
+    // glyph rather than a browser's broken-image icon — see `fallbackThumbnails`
+    // for what makes one fail — and each file's ⋯ menu gets its Copy URL and
+    // Delete.
+    connected({ signal }) {
+      fallbackThumbnails(this, signal);
+      wireTileMenus(this, signal);
+    },
+  };
+</script>
+
+<slot></slot>

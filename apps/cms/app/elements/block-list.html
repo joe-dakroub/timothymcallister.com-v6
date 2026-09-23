@@ -1,0 +1,198 @@
+<script element>
+  import { closest, target } from '../lib/dom.js';
+
+  export const prototype = {
+    // The block editor's behaviour: collapse and expand, the kebab menu, drag to
+    // reorder, and putting the block an operation just touched back on screen.
+    //
+    // Every operation that changes the list — duplicate, move, delete, and the
+    // drop at the end of a drag — is a submit button on the page's own form, so
+    // the list is never edited in the browser and there is no client model of
+    // it. This element only decides *which* button to press.
+    connected({ signal }) {
+      const form = /** @type {HTMLFormElement|null} */ (this.closest('form'));
+
+      /** Press a submit button that is not on the page — a drop has no button. */
+      const submit = (/** @type {string} */ name) => {
+        if (!form) return;
+        const button = document.createElement('button');
+        button.type = 'submit';
+        button.name = name;
+        button.hidden = true;
+        form.append(button);
+        form.requestSubmit(button);
+      };
+
+      const menus = () => /** @type {HTMLDetailsElement[]} */ ([...this.querySelectorAll('.block-menu-wrap[open]')]);
+
+      this.addEventListener(
+        'click',
+        (event) => {
+          // The old editor asked this, in these words. `confirm()` blocks the
+          // page, which is what is wanted for something destructive and what
+          // must not happen anywhere else in this app.
+          const remove = closest(event, 'button[name^="block:remove:"]');
+          if (remove) {
+            if (!confirm('Delete this block?')) event.preventDefault();
+            return;
+          }
+
+          const button = closest(event, '.block-expand');
+          if (!button) return;
+
+          const item = button.closest('.block-item');
+          const body = /** @type {HTMLElement|null} */ (item?.querySelector('.block-body') ?? null);
+          if (!item || !body) return;
+
+          const open = item.classList.toggle('is-open');
+          body.hidden = !open;
+          button.setAttribute('aria-expanded', String(open));
+        },
+        { signal },
+      );
+
+      // One menu at a time, and opening one puts the focus on its first action,
+      // so the arrow keys work straight away. `toggle` does not bubble, hence
+      // the capture.
+      this.addEventListener(
+        'toggle',
+        (event) => {
+          const details = /** @type {HTMLDetailsElement} */ (event.target);
+          if (!details.matches?.('.block-menu-wrap') || !details.open) return;
+          for (const other of menus()) if (other !== details) other.open = false;
+          /** @type {HTMLElement|null} */ (details.querySelector('.block-menu button:not(:disabled)'))?.focus();
+        },
+        { signal, capture: true },
+      );
+
+      // The old menu's keyboard: a roving focus over its actions, Escape to
+      // close it and return to the kebab, Tab to close it and move on.
+      this.addEventListener(
+        'keydown',
+        (event) => {
+          const details = /** @type {HTMLDetailsElement|null} */ (target(event).closest('.block-menu-wrap[open]'));
+          if (!details) return;
+
+          const items = /** @type {HTMLElement[]} */ ([...details.querySelectorAll('.block-menu button:not(:disabled)')]);
+          const at = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+          const focus = (/** @type {number} */ i) => items[(i + items.length) % items.length]?.focus();
+
+          if (event.key === 'ArrowDown') { event.preventDefault(); focus(at + 1); }
+          else if (event.key === 'ArrowUp') { event.preventDefault(); focus(at - 1); }
+          else if (event.key === 'Home') { event.preventDefault(); focus(0); }
+          else if (event.key === 'End') { event.preventDefault(); focus(items.length - 1); }
+          else if (event.key === 'Escape') {
+            event.preventDefault();
+            details.open = false;
+            /** @type {HTMLElement|null} */ (details.querySelector('summary'))?.focus();
+          } else if (event.key === 'Tab') details.open = false;
+        },
+        { signal },
+      );
+
+      // A click anywhere else closes an open menu.
+      document.addEventListener(
+        'click',
+        (event) => {
+          for (const details of menus()) if (!details.contains(/** @type {Node} */ (event.target))) details.open = false;
+        },
+        { signal },
+      );
+
+      // Drag to reorder, from the grip. Pointer events rather than HTML
+      // drag-and-drop, which a touch screen does not have — the same choice the
+      // page tree made. Nothing moves until the drop: the dragged block becomes
+      // the dashed placeholder the stylesheet draws, a line marks where it will
+      // land, and letting go submits `block:move:from:to`.
+      /** @type {{ item: HTMLElement, from: number, over: HTMLElement|null, after: boolean }|null} */
+      let drag = null;
+
+      const unmark = () => {
+        for (const el of this.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
+      };
+
+      this.addEventListener(
+        'pointerdown',
+        (event) => {
+          const grip = /** @type {HTMLElement|null} */ (closest(event, '.block-grip'));
+          const item = /** @type {HTMLElement|null} */ (grip?.closest('.block-item') ?? null);
+          if (!grip || !item || event.button !== 0) return;
+
+          event.preventDefault();
+          drag = { item, from: Number(item.dataset.index), over: null, after: false };
+          item.classList.add('dragging');
+          // After the state is set: this throws for a pointer the browser is not
+          // tracking, and a throw before it would leave no drag at all.
+          grip.setPointerCapture(event.pointerId);
+        },
+        { signal },
+      );
+
+      this.addEventListener(
+        'pointermove',
+        (event) => {
+          if (!drag) return;
+          unmark();
+
+          const under = document.elementFromPoint(event.clientX, event.clientY);
+          const over = /** @type {HTMLElement|null} */ (under?.closest('.block-item') ?? null);
+          if (!over || over === drag.item || !this.contains(over)) {
+            drag.over = null;
+            return;
+          }
+
+          const box = over.getBoundingClientRect();
+          drag.over = over;
+          drag.after = event.clientY > box.top + box.height / 2;
+          over.classList.add(drag.after ? 'drop-after' : 'drop-before');
+        },
+        { signal },
+      );
+
+      const end = (/** @type {boolean} */ commit) => {
+        if (!drag) return;
+        const { item, from, over, after } = drag;
+        drag = null;
+        item.classList.remove('dragging');
+        unmark();
+        if (!commit || !over) return;
+
+        // Where it lands once it has left where it was: every block after the
+        // one being moved shifts up by one.
+        let to = Number(over.dataset.index) + (after ? 1 : 0);
+        if (from < to) to -= 1;
+        if (to !== from) submit(`block:move:${from}:${to}`);
+      };
+
+      this.addEventListener('pointerup', () => end(true), { signal });
+      this.addEventListener('pointercancel', () => end(false), { signal });
+
+      // The block an operation just touched comes back open; put it on screen.
+      // A new one also gets the cursor, in its first field.
+      const shown = /** @type {HTMLElement|null} */ (this.querySelector('.block-item[data-open]'));
+      if (shown) {
+        shown.scrollIntoView({ block: 'center' });
+
+        if (shown.hasAttribute('data-added')) {
+          const field = /** @type {HTMLElement|null} */ (
+            shown.querySelector('.block-body input:not([type="hidden"]), .block-body textarea, .block-body select')
+          );
+          if (field) field.focus();
+          else {
+            shown.tabIndex = -1;
+            shown.focus();
+          }
+        }
+
+        // The marker did its job. Left in the URL, a reload would scroll and
+        // steal the focus again over something that happened once.
+        const here = new URL(location.href);
+        here.searchParams.delete('block');
+        here.searchParams.delete('added');
+        history.replaceState(null, '', here);
+      }
+    },
+  };
+</script>
+
+<slot></slot>

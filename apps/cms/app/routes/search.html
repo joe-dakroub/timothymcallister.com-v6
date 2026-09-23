@@ -1,0 +1,81 @@
+<script server>
+  import { search } from '@tmc/content/query';
+  import { db } from '../lib/db.js';
+  import { collectionLabel } from '../lib/labels.js';
+
+  export const prerender = false;
+
+  // The same loader answers the whole page and the `results` fragment, so the
+  // dropdown and the full-page search can never show different things.
+  export default async ({ url }) => {
+    const q = new URL(url).searchParams.get('q') ?? '';
+    const hits = await search(await db(), q);
+
+    return {
+      q,
+      // Built here because a template literal cannot be written inside `${…}` —
+      // the compiler has no escape for a literal `${`.
+      heading: q ? `Results for “${q}”` : 'Search',
+      title: q ? `Search: ${q}` : 'Search',
+      found: hits.length > 0,
+      // Grouped by collection, because twenty rows each repeating its own
+      // collection name is twenty labels and no structure. The groups keep
+      // relevance order — a collection sits where its best hit landed — and the
+      // rows inside a group keep theirs, so the first row of the first group is
+      // still the best match overall.
+      groups: group(hits),
+    };
+  };
+
+  /** @param {any[]} hits */
+  function group(hits) {
+    /** @type {Map<string, { collection: string, label: string, hits: any[] }>} */
+    const byCollection = new Map();
+
+    for (const hit of hits) {
+      const bucket = byCollection.get(hit.collection) ?? {
+        collection: hit.collection,
+        label: collectionLabel(hit.collection),
+        hits: /** @type {any[]} */ ([]),
+      };
+      bucket.hits.push({
+        ...hit,
+        href: hit.collection === 'pages'
+          ? `/pages/${hit.id}`
+          : `/collections/${hit.collection}/${hit.id}`,
+      });
+      byCollection.set(hit.collection, bucket);
+    }
+
+    return [...byCollection.values()];
+  }
+</script>
+
+<title>${title} - CMS</title>
+
+<div class="toolbar">
+  <h2>${heading}</h2>
+</div>
+
+<!-- The dropdown's markup, because the dropdown is this fragment: `search-box`
+     fetches `?fragment=results` and drops it under the sidebar input. The ported
+     `.sidebar-search .global-search-*` rules style it there; the rules for this
+     page are in the v6 section, since the admin this replaces had no search page
+     to write any. -->
+<div id="results" fragment class="global-search-results" role="listbox">
+  <div if="!q || q.length < 2" class="global-search-empty">Type at least two characters.</div>
+  <div else-if="!found" class="global-search-empty">No matches.</div>
+  <!-- The collection is a heading over its run rather than a label on every row.
+       `.global-search-coll` is the ported sheet's small uppercase label, which is
+       what a heading here should look like, so it keeps the class it had. -->
+  <div each="g of groups" key="g.collection" class="global-search-group" role="group" aria-label="${g.label}">
+    <p class="global-search-coll">${g.label}</p>
+    <a each="hit of g.hits" key="hit.id" href="${hit.href}" role="option" class="global-search-row">
+      <span class="global-search-title">${hit.title}</span>
+      <!-- snippet() returns the framework's own <mark>, built from text that is
+           already in the database. It is the one value on this page that is not
+           escaped, and it never contains anything a visitor typed. -->
+      <span class="global-search-snippet">${html(hit.excerpt)}</span>
+    </a>
+  </div>
+</div>

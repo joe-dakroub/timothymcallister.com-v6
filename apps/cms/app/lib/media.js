@@ -1,0 +1,112 @@
+// R2, and the metadata that lives beside it.
+//
+// The bytes stay exactly where they were — the same bucket, behind the same
+// custom domain, resized by the same `/cdn-cgi/image` — because nothing about the
+// media was the problem. What moves is `content/assets.yaml`, which is now the
+// `assets` table.
+
+import { envVar, media } from './db.js';
+
+// Derived from the extension, never from `file.type`. A browser will say whatever
+// it is told to say, and this bucket is served from a subdomain of the site.
+const MIME = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+  webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg',
+  mp4: 'video/mp4', pdf: 'application/pdf',
+};
+
+export class UnsupportedType extends Error {}
+
+/**
+ * @param {File} file
+ * @param {string} folder
+ * @returns {Promise<{ key: string, url: string }>}
+ */
+export async function upload(file, folder) {
+  const ext = (file.name.split('.').pop() ?? '').toLowerCase();
+  const contentType = MIME[ext];
+  if (!contentType) throw new UnsupportedType(`Cannot upload a .${ext} file.`);
+
+  // The uploaded name is discarded. Two editors uploading `photo.jpg` a year
+  // apart should not collide, and a key derived from user input is a key that
+  // can be guessed.
+  const key = `${folder.replace(/^\/+|\/+$/g, '')}/${crypto.randomUUID()}.${ext}`;
+  await (await media()).put(key, file.stream(), { httpMetadata: { contentType } });
+
+  return { key, url: publicUrl(key) };
+}
+
+/**
+ * Take a file out of the bucket, and its metadata row with it.
+ *
+ * The caller checks `assetUses` first. This does not, because refusing here
+ * would mean a second place that decides what "in use" means, and the page that
+ * asks has to show the list either way.
+ *
+ * R2's `delete` is idempotent — a key that is already gone is not an error — so
+ * a second press of a button does not fail.
+ *
+ * @param {string} key
+ * @param {any} db
+ */
+export async function remove(key, db) {
+  await (await media()).delete(key);
+  await db.prepare('DELETE FROM assets WHERE key = ?1').bind(key).run();
+}
+
+/** @param {string} key */
+export function publicUrl(key) {
+  return `${(envVar('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '')}/${key}`;
+}
+
+/**
+ * A thumbnail, straight from the media zone. The browser talks to R2's own
+ * domain, so the worker is not in the path at all.
+ *
+ * @param {string} key
+ * @param {number} size
+ * @param {string} [focal]  '65% 35%', as stored on the asset
+ */
+export function thumbnailUrl(key, size, focal) {
+  if (key.endsWith('.svg')) return publicUrl(key);
+
+  const base = envVar('IMAGE_RESIZE_BASE');
+  if (!base) return publicUrl(key);
+
+  const options = ['fit=cover', 'format=auto', 'quality=80', `width=${size}`, `height=${size}`];
+  const gravity = focalToGravity(focal);
+  if (gravity) options.push(`gravity=${gravity}`);
+
+  return `${base.replace(/\/+$/, '')}/${options.join(',')}/${key}`;
+}
+
+/** '65% 35%' -> '0.65x0.35', which is what cdn-cgi/image wants. */
+export function focalToGravity(focal) {
+  const match = /^(\d+)%\s+(\d+)%$/.exec(String(focal ?? '').trim());
+  return match ? `${Number(match[1]) / 100}x${Number(match[2]) / 100}` : '';
+}
+
+/**
+ * Everything in a folder. R2 lists a thousand keys at a time and the whole bucket
+ * is 231 objects, so one call is the whole answer.
+ *
+ * @param {string} folder
+ */
+export async function listFolder(folder) {
+  const bucket = await media();
+  const listed = await bucket.list({ prefix: folder ? `${folder}/` : undefined, limit: 1000 });
+
+  return listed.objects.map((object) => ({
+    key: object.key,
+    size: object.size,
+    uploaded: object.uploaded,
+  }));
+}
+
+/** The folders in use, derived from the keys rather than configured anywhere. */
+export async function folders() {
+  const bucket = await media();
+  const listed = await bucket.list({ limit: 1000, delimiter: '/' });
+  return listed.delimitedPrefixes.map((p) => p.replace(/\/$/, ''));
+}

@@ -1,0 +1,105 @@
+<script server>
+  import { signedInEmail } from '../lib/access.js';
+  import { NAV, currentNav } from '../lib/labels.js';
+
+  // Every page below reads this, so it is looked up once. It does not read a
+  // binding, so it does not force `prerender = false` on anything — the pages do
+  // that themselves.
+  export default async ({ url, request }) => ({
+    nav: NAV,
+    current: currentNav(new URL(url).pathname),
+    email: signedInEmail(request),
+  });
+</script>
+
+<html lang="en" />
+
+<!-- The innermost `<title>` wins outright — the framework takes the deepest one
+     in the chain and stops — so a layout cannot add a suffix to a page's. Every
+     page below writes its own ` - CMS`, and this is what is left for a page that
+     writes none. -->
+<title>CMS</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<!-- The site's own, copied: `apps/www/app/public/favicon.svg`. The two apps are
+     two workers and neither serves the other's files, so this is a copy rather
+     than a link — change one and change both. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+<!-- Before the first paint, or the page renders light and then flips. The
+     element below reads the same key and owns it from there. `data-js` is here
+     for the same reason: what only a script can undo — a collapsed block — is
+     collapsed by CSS keyed on it, so a browser running none shows it open, and
+     one that does never paints it open first. -->
+<script head>
+  document.documentElement.dataset.js = '';
+  const t = localStorage.getItem('theme');
+  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+</script>
+
+<!-- The drawer's own chrome: the fallback trigger and the backdrop. Both are
+     `display: none` above 50rem, and `menu-drawer` itself is `display: contents`,
+     so `<body>`'s two-column grid still has exactly the sidebar and the main. -->
+<menu-drawer></menu-drawer>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-head">
+    <h1>
+      <a href="/" class="brand">Timothy McAllister <span class="brand-version">v6</span></a>
+    </h1>
+    <button type="button" class="menu-close" id="menu-close" aria-label="Close menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="6" y1="6" x2="18" y2="18" /><line x1="6" y1="18" x2="18" y2="6" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="sidebar-search">
+    <!-- A real form, so search works with no JavaScript at all. `search-box`
+         upgrades it in place to swap the results fragment. -->
+    <search-box>
+      <form action="/search" method="get" role="search">
+        <input
+          type="search"
+          name="q"
+          class="list-search"
+          placeholder="Search everything…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Search all collections"
+        />
+      </form>
+    </search-box>
+  </div>
+
+  <nav id="sidebar-nav">
+    <a
+      each="item of nav"
+      key="item.name"
+      href="${item.href}"
+      class="${item.href === current ? 'current' : ''}"
+      aria-current="${item.href === current ? 'page' : 'false'}"
+      >${item.label}</a
+    >
+  </nav>
+
+  <div class="sidebar-footer">
+    <!-- Out of the nav, which is the thirteen collections and the media library.
+         This is the one link to the counts and the rebuild button, and `/`
+         redirects past it to the tree. -->
+    <a
+      class="sidebar-dashboard ${current === '/dashboard' ? 'current' : ''}"
+      href="/dashboard"
+      aria-current="${current === '/dashboard' ? 'page' : 'false'}"
+      >Dashboard</a
+    >
+    <div class="sidebar-user">
+      <p class="sidebar-email">${email}</p>
+      <a class="sidebar-signout" href="/cdn-cgi/access/logout">Sign out</a>
+    </div>
+    <theme-toggle></theme-toggle>
+  </div>
+</aside>
+
+<main><slot></slot></main>

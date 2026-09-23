@@ -1,0 +1,209 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+  import { forPage } from '../lib/blocks.js';
+  import { asset, prose } from '../lib/site.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('project-encore');
+
+    return {
+      heading: page?.title ?? 'Project Encore',
+      body: prose(page?.body ?? ''),
+      // Encore wraps every block in its own section, which the stylesheet tints
+      // on alternate children — so unlike a concerto page, consecutive videos are
+      // deliberately left unmerged.
+      blocks: page ? forPage(page, { context: 'encore', assets: site.assets }) : [],
+    };
+  };
+</script>
+
+<section class="page-encore">
+  <div class="container">
+    <h1>${heading}</h1>
+    <div class="lede prose">${html(body)}</div>
+  </div>
+
+  <div class="optional-blocks">
+    <section each="block of blocks" key="block.type" class="optional-block">
+      <div if="block.type === 'composer_performer_biographies'" class="composer-bios">
+        <div class="container">
+          <ul class="composer-bios-list">
+            <li each="composer of block.composers" key="composer.title">
+              <article class="composer-bio">
+                <figure if="composer.image" class="portrait">
+                  <img alt="${composer.alt}" src="${composer.image}" width="160" height="160" loading="lazy" />
+                  <figcaption if="composer.attribution" class="credit">Photo: ${composer.attribution}</figcaption>
+                </figure>
+                <div class="body">
+                  <h3>${composer.title}</h3>
+                  <div class="prose">${html(composer.body)}</div>
+                </div>
+              </article>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div else-if="block.type === 'content'" class="composer-list-block">
+        <div class="container">
+          <h3>Project Composers</h3>
+          <section each="group of block.groups" key="group.heading" class="composer-group">
+            <h4 if="group.heading">${group.heading}</h4>
+            <ul>
+              <li each="composer of group.composers" key="composer.url">
+                <a if="composer.url" href="${composer.url}" target="_blank">${composer.name}</a>
+                <span else>${composer.name}</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <div else-if="block.type === 'external_links'" class="container external-links">
+        <h3>Interviews &amp; Features</h3>
+        <ul>
+          <li each="link of block.links" key="link.url">
+            <a class="ext-link" href="${link.url}" target="_blank">${link.title}</a>
+            <span if="link.citation" class="citation">${html(link.citation)}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div else-if="block.type === 'quotes'" class="container">
+        <h3>${block.heading}</h3>
+        <div class="repeat" each="section of block.sections" key="section.grid.length">
+          <figure if="section.pull" class="pull-quote">
+            <span class="mark" aria-hidden="true">“</span>
+            <blockquote>${html(section.pull.body)}</blockquote>
+            <figcaption>
+              <span class="author">${section.pull.author}</span>
+              <cite if="section.pull.source">${html(section.pull.source)}</cite>
+            </figcaption>
+          </figure>
+          <ul if="section.grid.length" class="quotes-grid">
+            <li each="quote of section.grid" key="quote.slug" class="applause ${quote.classes}">
+              <figure class="quote">
+                <blockquote>${html(quote.body)}</blockquote>
+                <figcaption>
+                  <span class="author">${quote.author}</span>
+                  <cite>${html(quote.source)}</cite>
+                </figcaption>
+              </figure>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div else-if="block.type === 'recordings'" class="container">
+        <h3>${block.heading}</h3>
+        <article each="recording of block.recordings" key="recording.slug" class="recording-card">
+          <div class="cover">
+            <img alt="" loading="lazy" src="${recording.artwork}" width="800" height="800" />
+            <div if="recording.sample" class="audio-overlay">
+              <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
+              <button
+                class="audio-button"
+                data-size="lg"
+                data-url="${recording.sample}"
+                aria-pressed="false"
+                aria-label="Play sample of ${recording.title}"
+              >
+                <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+              </button>
+            </div>
+          </div>
+          <div class="body">
+            <p if="recording.eyebrow" class="eyebrow">${recording.eyebrow}</p>
+            <h3>${recording.title}</h3>
+            <div class="prose">${html(recording.body)}</div>
+            <a
+              if="recording.more"
+              class="ghost-button"
+              href="${recording.more}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="More about ${recording.title}"
+              >More</a
+            >
+          </div>
+        </article>
+      </div>
+
+      <div else-if="block.type === 'video'" class="container">
+        <h3 if="block.first">Video Highlights</h3>
+        <button
+          each="clip of block.videos"
+          key="clip.id"
+          class="video-facade"
+          type="button"
+          data-video-id="${clip.id}"
+          aria-label="Play video highlight"
+        >
+          <img src="${clip.thumbnail}" alt="" loading="lazy" width="1280" height="720" />
+          <span class="video-play-icon" aria-hidden="true">
+            <svg viewBox="0 0 68 48">
+              <path
+                d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z"
+                fill="#f00"
+              />
+              <path d="M45 24L27 14v20" fill="#fff" />
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <div else-if="block.type === 'live_excerpts'" class="container">
+        <section class="live-excerpts ${block.image ? '' : 'no-image'}" id="live-excerpts">
+          <img if="block.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${block.image}" />
+          <div class="live-column">
+            <div class="live-header">
+              <h2>Live Excerpts</h2>
+              <p class="count">${block.label}</p>
+            </div>
+            <ul class="live-list" id="live-excerpts-list">
+              <li
+                each="sample of block.samples"
+                key="sample.slug"
+                class="live-item"
+                id="${sample.slug}"
+                data-url="${sample.audio}"
+              >
+                <div class="meta">
+                  <h3 class="title">${sample.title}</h3>
+                  <p class="byline">
+                    <span if="sample.composer" class="composer">${sample.composer}</span>
+                    <span class="duration" data-duration></span>
+                  </p>
+                </div>
+                <button
+                  class="audio-button"
+                  data-url="${sample.audio}"
+                  aria-pressed="false"
+                  aria-label="Play sample of ${sample.title}"
+                >
+                  <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                  <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <ul else-if="block.type === 'news'" class="container news-list">
+        <li each="item of block.items" key="item.slug">
+          <article class="news-article">
+            <h3>${item.title}</h3>
+            <div class="prose">${html(item.summary)}</div>
+          </article>
+        </li>
+      </ul>
+    </section>
+  </div>
+</section>
+
+<script src="/js/audio-player.js" type="module"></script>
+<script src="/js/video-facade.js" type="module"></script>

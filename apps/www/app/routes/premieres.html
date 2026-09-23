@@ -1,0 +1,65 @@
+<script server>
+  import { loadSnapshot } from '@tmc/content/snapshot';
+  import { db } from '../lib/db.js';
+
+  export default async () => {
+    const site = await loadSnapshot(await db());
+    const page = site.pages.get('premieres');
+
+    // Grouped by year, newest first. `composer` and `category` are already the
+    // entries they name — the snapshot resolved them from their foreign keys, so
+    // nothing here looks anything up.
+    const byYear = new Map();
+    for (const premiere of site.premieres) {
+      const year = String(premiere.date ?? '').slice(0, 4);
+      if (!byYear.has(year)) byYear.set(year, []);
+      byYear.get(year).push({
+        title: premiere.title,
+        composer: premiere.composer?.title ?? '',
+        category: premiere.category?.title ?? '',
+      });
+    }
+
+    return {
+      title: page?.title ?? 'Premieres',
+      years: [...byYear.entries()]
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .map(([year, items]) => ({ year, items })),
+    };
+  };
+</script>
+
+
+<section class="page-premieres">
+  <div class="container">
+    <h1>${title}</h1>
+    <div class="premiere-body">
+      <nav class="premiere-jumplist" aria-label="Jump to year">
+        <ol>
+          <li each="group of years" key="group.year"><a href="#year-${group.year}">${group.year}</a></li>
+        </ol>
+      </nav>
+
+      <div class="premiere-years">
+        <section
+          each="group of years"
+          key="group.year"
+          class="premiere-group"
+          id="year-${group.year}"
+          aria-labelledby="year-${group.year}-heading"
+        >
+          <h2 id="year-${group.year}-heading">${group.year}</h2>
+          <ul>
+            <li each="premiere of group.items" key="premiere.title" class="premiere-entry">
+              <span if="premiere.category" class="category-tag">${premiere.category}</span>
+              <h3>${premiere.title}</h3>
+              <p if="premiere.composer" class="composer">${premiere.composer}</p>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="/js/premieres.js" type="module"></script>

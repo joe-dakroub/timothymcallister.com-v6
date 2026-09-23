@@ -1,0 +1,29 @@
+<script element>
+  import { closest } from '../lib/dom.js';
+
+  export const prototype = {
+    // A row's title is a real link, so a list works with no JavaScript and a
+    // title can be opened in a new tab. This adds what the old admin had on top
+    // of that: the whole row is the target, which is what `table.entries tbody
+    // tr { cursor: pointer }` has been promising.
+    connected({ signal }) {
+      this.addEventListener(
+        'click',
+        (event) => {
+          // Anything that is already a control keeps its own meaning.
+          if (closest(event, 'a, button, input, select, label')) return;
+
+          // A drag to select text inside a cell is not a click on the row.
+          if (String(getSelection() ?? '')) return;
+
+          const row = closest(event, 'tr');
+          const link = /** @type {HTMLAnchorElement|null} */ (row?.querySelector('a[href]') ?? null);
+          link?.click();
+        },
+        { signal },
+      );
+    },
+  };
+</script>
+
+<slot></slot>
