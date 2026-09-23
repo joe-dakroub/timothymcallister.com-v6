@@ -4349,3 +4349,42 @@ html.hide-site-header .site-header {
 html.scrolled .year-chips > ol {
   padding-inline-end: max(8rem, env(safe-area-inset-right));
 }
+
+/* Lighthouse, September 2026. Each rule below is one audit it failed.
+
+   The year inside a map bubble was neutral-500 on the bubble's paper, 4.08:1
+   at 10px. The list beside the map already moved to neutral-700 for the same
+   reason; the bubble is a copy of a list row and now matches it. */
+.gm-style-iw .h-event .dt-start .year {
+  color: var(--color-neutral-700);
+}
+
+/* "More" under a news item was an 18px-tall target with the prose 5px above
+   it. Three pixels of padding each way makes it 24px, and the margins give
+   the same six back, so nothing on the page moves. */
+.more-link {
+  padding-block: 0.1875rem;
+  margin-block: calc(var(--space-2) - 0.1875rem) -0.1875rem;
+}
+
+/* A press photo's credit was the muted grey, 1.78:1 on this page's
+   background. It takes the page's ink, as the download links beside it do. */
+.page-photos .photo-card > .photo-credit {
+  color: inherit;
+}
+
+/* Project Encore's section headings are h2 now: they were h3 straight under
+   the page's h1, which skips a level. They keep the look they had, and a
+   composer group's name, one level down, keeps the h4's. */
+.page-encore .optional-block .container > h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--text-3xl);
+}
+.page-encore .composer-group > h3 {
+  font-style: normal;
+  font-weight: 700;
+  font-size: var(--text-xl);
+}

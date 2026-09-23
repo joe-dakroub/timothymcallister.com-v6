@@ -16,7 +16,11 @@ npm run build:www     # prerender into dist/
 - `app/lib/pages.js` — which page a URL is. A template with a route of its own
   must be listed in `owns()`.
 - `app/styles/global.css` — v5's `site.css`, then a marked v6 section.
-- `app/public/js/` — the browser scripts, among them the audio player every page
-  with live excerpts loads.
+- `app/client/` — the browser scripts, among them the audio player every page
+  with live excerpts loads. A page imports them from its `<script>` block with a
+  root-relative path (`import "/app/client/site.js"`), so the build minifies
+  them, names them by hash and serves them with a one-year cache. Only
+  `view-transitions-fix.js` stays in `app/public/js/`: it must be a classic
+  script in `<head>`.
 
 Architecture and the URL contract are in [SPEC.md](../../SPEC.md).

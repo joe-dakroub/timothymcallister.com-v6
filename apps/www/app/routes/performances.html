@@ -99,10 +99,10 @@
           <div class="p-summary hidden">${html(event.summary)}</div>
 
           <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank"
-            >More information</a
+            >More information<span class="visually-hidden link-context"> about ${event.title}</span></a
           >
           <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank"
-            >Ticket information</a
+            >Ticket information<span class="visually-hidden link-context"> for ${event.title}</span></a
           >
           <p if="event.ticketNote" class="extra-link ticket-note hidden">${html(event.ticketNote)}</p>
           <p if="event.eventNote" class="extra-link event-note hidden">${html(event.eventNote)}</p>
@@ -113,4 +113,6 @@
   </div>
 </section>
 
-<script src="/js/performances-map.js" type="module"></script>
+<script>
+  import "/app/client/performances-map.js";
+</script>

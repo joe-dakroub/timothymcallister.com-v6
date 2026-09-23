@@ -5,7 +5,7 @@
 // moment in the build machine's timezone — which is how a 7:30 PM concert becomes
 // 11:30 AM the same day on a server in another hemisphere.
 
-import { inlineProse } from './site.js';
+import { describeLinks, inlineProse } from './site.js';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -38,11 +38,11 @@ export function describe(performance, today) {
     // and the text landed in the page by accident. Here a value that is not a
     // link is shown as what it is.
     eventUrl: linkOrNull(performance.event_url),
-    eventNote: noteOrNull(performance.event_url),
+    eventNote: describeLinks(noteOrNull(performance.event_url), performance.title),
     ticketUrl: linkOrNull(performance.ticket_url),
-    ticketNote: noteOrNull(performance.ticket_url),
+    ticketNote: describeLinks(noteOrNull(performance.ticket_url), performance.title),
     // The summary sits on one line inside the row, so it cannot be paragraphs.
-    summary: inlineProse(performance.body ?? '').replace(/<\/p>\s*<p>/g, ' '),
+    summary: describeLinks(inlineProse(performance.body ?? '').replace(/<\/p>\s*<p>/g, ' '), performance.title),
   };
 }
 
@@ -96,7 +96,10 @@ export function mapData(performances, scope, today) {
       slug: p.slug,
       title: p.title,
       date: p.date,
-      location: p.location ?? '',
+      // `venue`, the name the map script reads for a marker's title and its
+      // pin's alt text. v5 wrote it under that name; renamed here, every
+      // marker on the map was a button with no name.
+      venue: p.location ?? '',
       lat: p.latitude,
       lng: p.longitude,
       upcoming: String(p.date ?? '').slice(0, 10) >= today,

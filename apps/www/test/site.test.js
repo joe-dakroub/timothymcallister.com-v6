@@ -76,7 +76,9 @@ test('the performance list is complete and dated in the venue’s own time', () 
 test('images are asked for by key, resized on the way out', () => {
   const html = pages.get('/');
   assert.match(html, /cdn-cgi\/image\/[^"']*\/hero-images\//, 'the hero is resized');
-  assert.doesNotMatch(html, /src="\/assets\//, 'and nothing falls back to the unset media URL');
+  // Media only: the page's own scripts are built into `/assets/` too.
+  assert.doesNotMatch(html, /<(?:img|audio|source)\b[^>]*\ssrc="\/assets\//, 'and nothing falls back to the unset media URL');
+  assert.doesNotMatch(html, /url\('\/assets\//, 'nor does the hero');
 });
 
 test('the sitemap lists every page', () => {
@@ -104,9 +106,26 @@ test('every page with something to play loads the player', () => {
   // whose play buttons did nothing.
   for (const [url, html] of pages) {
     if (!/\sdata-url="/.test(html)) continue;
-    assert.match(html, /<script[^>]*src="\/js\/audio-player\.js"/, `${url} has samples and no player`);
+    assert.ok(scriptsOf(html).some((file) => /^audio-player-/.test(file)), `${url} has samples and no player`);
   }
 });
+
+/**
+ * Every built script a page runs: its entry and whatever that imports, as
+ * file names in `dist/client/assets`. The scripts go through the build now, so
+ * the player is a hashed chunk the entry imports, not a tag on the page.
+ */
+function scriptsOf(html) {
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const code = readFileSync(path.join('dist/client/assets', file), 'utf8');
+    for (const [, dep] of code.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) visit(dep);
+  };
+  for (const [, file] of html.matchAll(/<script[^>]*\ssrc="\/assets\/([^"]+\.js)"/g)) visit(file);
+  return [...seen];
+}
 
 test("a concerto page shows its composer's bio when there is one to show", () => {
   // v5 rendered the composer bios block on Project Encore only, so the bio on
@@ -133,4 +152,30 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
 
   assert.equal((await app.request('http://localhost/_headers')).status, 404);
+});
+
+test('a file from public/ says how long to keep it', async () => {
+  // Served by the worker, these carried an ETag and no lifetime, so every page
+  // view asked again for every font. Lighthouse listed seven on every page.
+  const { app } = await import('@transclude/core/production');
+  const lifetime = async (url) => (await app.request(`http://localhost${url}`)).headers.get('cache-control');
+
+  assert.equal(await lifetime('/fonts/inter-latin.woff2'), 'public, max-age=31536000, immutable');
+  assert.equal(await lifetime('/icons.svg'), 'public, max-age=86400');
+  assert.equal(await lifetime('/js/view-transitions-fix.js'), 'public, max-age=86400');
+  // Pages still revalidate: an edit in the CMS must show on the next visit.
+  assert.match(await lifetime('/biography/') ?? '', /max-age=0/);
+});
+
+test('no link is only "More" or "here" to a screen reader', () => {
+  // Lighthouse's list. The words on screen stay the editor's; a vague link
+  // carries the title of what it belongs to in a visually hidden span.
+  const vague = new Set(['click here', 'click this', 'go', 'here', 'information', 'learn more', 'more',
+    'more info', 'more information', 'right here', 'read more', 'see more', 'start', 'this']);
+  for (const [url, html] of pages) {
+    for (const [, inner] of html.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)) {
+      const words = inner.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      assert.ok(!vague.has(words), `${url} has a link that reads only "${words}"`);
+    }
+  }
 });

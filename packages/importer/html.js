@@ -19,6 +19,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 /** Every `<dir>/**\/index.html`, keyed by the URL it serves. */
+/**
+ * A page without the words v6 adds for a screen reader alone: the title a
+ * vague link such as "More" or "HERE" carries in a `link-context` span.
+ * Nobody sees them, so they are not part of what the page shows.
+ */
+const unannotated = (html) => html.replace(/<span class="visually-hidden link-context">[^<]*<\/span>/g, '');
+
 function pages(root) {
   const out = new Map();
 
@@ -26,7 +33,7 @@ function pages(root) {
     for (const name of readdirSync(dir)) {
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) walk(full, `${url}${name}/`);
-      else if (name === 'index.html') out.set(url, readFileSync(full, 'utf8'));
+      else if (name === 'index.html') out.set(url, unannotated(readFileSync(full, 'utf8')));
     }
   };
 

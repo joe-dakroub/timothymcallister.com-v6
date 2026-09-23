@@ -148,11 +148,21 @@
      was anything site.css could see coming. -->
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
+<!-- The hero is the largest thing on nearly every page, and a background image
+     is found only once the stylesheet has been read, so it started late. One
+     preload per width, under the same media queries as the <style> below, so a
+     visitor fetches the one they will see, and at the head of the queue. -->
+<link if="hero" rel="preload" as="image" href="${hero.sm}" media="(max-width: 47.999em)" fetchpriority="high" />
+<link if="hero" rel="preload" as="image" href="${hero.md}" media="(min-width: 48em) and (max-width: 89.999em)" fetchpriority="high" />
+<link if="hero" rel="preload" as="image" href="${hero.lg}" media="(min-width: 90em)" fetchpriority="high" />
+
 <!-- `head`, so it lands in <head> and is listening before a view transition can
      reject. It suppresses the AbortError the View Transitions API throws on its
      own promise when a visitor navigates again mid-transition: harmless, and
-     otherwise a console full of it. -->
-<script head src="/js/view-transitions-fix.js"></script>
+     otherwise a console full of it. `async`, because nothing on the page waits
+     for it: a rejection needs a second navigation, and a visitor cannot make one
+     before a 600-byte script has run — while a blocking one held first paint. -->
+<script head async src="/js/view-transitions-fix.js"></script>
 <link rel="apple-touch-icon" href="/images/icon-180.png" />
 
 <div class="site-menu-backdrop" aria-hidden="true"></div>
@@ -281,7 +291,13 @@
   </div>
 </footer>
 
-<script src="/js/site.js" type="module"></script>
+<!-- Through the build rather than from public/, like every page's script: a
+     hashed name, minified, and cached for a year. Root-relative, because the
+     layout's entry is compiled into each page's, and a relative path would be
+     read from the page's directory. -->
+<script>
+  import "/app/client/site.js";
+</script>
 
 <style>
   /* The three URLs arrive as custom properties on #hero itself. A `${…}` inside

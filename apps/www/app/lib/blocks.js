@@ -33,7 +33,7 @@ export function coalesceVideos(blocks) {
 
 /**
  * A YouTube embed as a facade: a thumbnail and a play button, with the real
- * iframe swapped in on click by `/js/video-facade.js` — pointed at the
+ * iframe swapped in on click by `app/client/video-facade.js` — pointed at the
  * no-cookie domain, so nothing is set unless the visitor presses play. It saves
  * about 25 requests per video on first load.
  */
@@ -44,8 +44,67 @@ export function video(src) {
     src,
     // Only when the URL is not a YouTube embed, which none currently are.
     fallback: id ? '' : `${src}?controls=0`,
-    thumbnail: id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : '',
+    // Replaced by `withStills` with the stills YouTube actually has. This one
+    // exists for every video.
+    thumbnail: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '',
+    srcset: /** @type {string|null} */ (null),
   };
+}
+
+/**
+ * YouTube's stills of a video, largest first, as WebP. The 4:3 ones carry
+ * black bars top and bottom, which the facade's 16:9 `object-fit: cover`
+ * crops away exactly, so each is as wide as it says.
+ */
+const STILLS = [['maxresdefault', 1280], ['sddefault', 640], ['hqdefault', 480], ['mqdefault', 320]];
+
+/** One probe per video per build, however many pages show it. */
+const probes = new Map();
+
+/**
+ * Which of a video's stills exist, asked of YouTube at build time.
+ *
+ * The facade used to ask for `maxresdefault.jpg` on every video, and five of
+ * the site's clips have none: each was a 404 in the console of a concerto page
+ * and a 1280px download on a phone where it did exist. A still that does not
+ * answer in five seconds counts as missing, and a video with none left keeps
+ * the JPEG every video has — so a build with no network still builds.
+ *
+ * @param {string} id
+ * @returns {Promise<Array<[string, number]>>} the URL and width of each still found
+ */
+function stills(id) {
+  if (!probes.has(id)) {
+    probes.set(id, Promise.all(STILLS.map(async ([name, width]) => {
+      const url = `https://i.ytimg.com/vi_webp/${id}/${name}.webp`;
+      try {
+        const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+        return response.ok ? /** @type {[string, number]} */ ([url, width]) : null;
+      } catch {
+        return null;
+      }
+    })).then((found) => found.filter((still) => still !== null)));
+  }
+  return probes.get(id);
+}
+
+/**
+ * The same blocks, with every video's thumbnail set to the stills it has: a
+ * `srcset` of all of them, and the middle one as `src`.
+ *
+ * @template {any[]} T
+ * @param {T} blocks what `forPage` returned
+ * @returns {Promise<T>}
+ */
+export async function withStills(blocks) {
+  const clips = blocks.flatMap((block) => block?.videos ?? []).filter((clip) => clip.id);
+  await Promise.all(clips.map(async (clip) => {
+    const found = await stills(clip.id);
+    if (!found.length) return;
+    clip.thumbnail = (found.find(([, width]) => width === 480) ?? found[0])[0];
+    clip.srcset = found.map(([url, width]) => `${url} ${width}w`).join(', ');
+  }));
+  return blocks;
 }
 
 /** A file download row. A bare string is a path; an object carries a title. */

@@ -59,8 +59,7 @@
               href="${recording.more}"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="More about ${recording.title}"
-              >More</a
+              >More<span class="visually-hidden link-context"> about ${recording.title}</span></a
             >
           </div>
         </article>
@@ -69,5 +68,7 @@
   </ul>
 </section>
 
-<script src="/js/audio-player.js" type="module"></script>
-<script src="/js/recordings.js" type="module"></script>
+<script>
+  import "/app/client/audio-player.js";
+  import "/app/client/recordings.js";
+</script>

@@ -1,7 +1,7 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../../lib/db.js';
-  import { forPage } from '../../lib/blocks.js';
+  import { forPage, withStills } from '../../lib/blocks.js';
   import { prose } from '../../lib/site.js';
   import { vcard } from '../../lib/contacts.js';
 
@@ -31,7 +31,7 @@
       title: page.title,
       body: prose(page.body ?? ''),
       booking: manager ? vcard(manager) : null,
-      blocks: forPage(page, { context: 'concerto', assets: site.assets }),
+      blocks: await withStills(forPage(page, { context: 'concerto', assets: site.assets })),
     };
   };
 </script>
@@ -83,7 +83,7 @@
               data-video-id="${clip.id}"
               aria-label="Play video highlight"
             >
-              <img src="${clip.thumbnail}" alt="" loading="lazy" width="1280" height="720" />
+              <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 48rem, 100vw" alt="" loading="lazy" width="1280" height="720" />
               <span class="video-play-icon" aria-hidden="true">
                 <svg viewBox="0 0 68 48">
                   <path
@@ -161,8 +161,7 @@
                 href="${recording.more}"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="More about ${recording.title}"
-                >More</a
+                >More<span class="visually-hidden link-context"> about ${recording.title}</span></a
               >
             </div>
           </article>
@@ -261,5 +260,7 @@
 
 <!-- The live excerpts on a concerto page play through the site's one player,
      as they did on the old site; without it a play button did nothing. -->
-<script src="/js/audio-player.js" type="module"></script>
-<script src="/js/video-facade.js" type="module"></script>
+<script>
+  import "/app/client/audio-player.js";
+  import "/app/client/video-facade.js";
+</script>

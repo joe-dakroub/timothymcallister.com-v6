@@ -1,6 +1,6 @@
 // A release, as a card.
 
-import { asset, image, prose } from './site.js';
+import { asset, describeLinks, image, prose } from './site.js';
 
 /**
  * @param {any} recording
@@ -13,7 +13,7 @@ export function card(recording, opts = {}) {
     ? `${recording.body.slice(0, 220).trimEnd()}…`
     : recording.body ?? '';
 
-  const content = prose(body);
+  const content = describeLinks(prose(body), recording.title);
   const sample = recording.album_audio_sample ? asset(recording.album_audio_sample) : '';
 
   return {

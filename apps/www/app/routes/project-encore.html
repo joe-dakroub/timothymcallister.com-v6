@@ -1,7 +1,7 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
-  import { forPage } from '../lib/blocks.js';
+  import { forPage, withStills } from '../lib/blocks.js';
   import { asset, prose } from '../lib/site.js';
 
   export default async () => {
@@ -14,7 +14,7 @@
       // Encore wraps every block in its own section, which the stylesheet tints
       // on alternate children — so unlike a concerto page, consecutive videos are
       // deliberately left unmerged.
-      blocks: page ? forPage(page, { context: 'encore', assets: site.assets }) : [],
+      blocks: page ? await withStills(forPage(page, { context: 'encore', assets: site.assets })) : [],
     };
   };
 </script>
@@ -48,9 +48,9 @@
 
       <div else-if="block.type === 'content'" class="composer-list-block">
         <div class="container">
-          <h3>Project Composers</h3>
+          <h2>Project Composers</h2>
           <section each="group of block.groups" key="group.heading" class="composer-group">
-            <h4 if="group.heading">${group.heading}</h4>
+            <h3 if="group.heading">${group.heading}</h3>
             <ul>
               <li each="composer of group.composers" key="composer.url">
                 <a if="composer.url" href="${composer.url}" target="_blank">${composer.name}</a>
@@ -62,7 +62,7 @@
       </div>
 
       <div else-if="block.type === 'external_links'" class="container external-links">
-        <h3>Interviews &amp; Features</h3>
+        <h2>Interviews &amp; Features</h2>
         <ul>
           <li each="link of block.links" key="link.url">
             <a class="ext-link" href="${link.url}" target="_blank">${link.title}</a>
@@ -72,7 +72,7 @@
       </div>
 
       <div else-if="block.type === 'quotes'" class="container">
-        <h3>${block.heading}</h3>
+        <h2>${block.heading}</h2>
         <div class="repeat" each="section of block.sections" key="section.grid.length">
           <figure if="section.pull" class="pull-quote">
             <span class="mark" aria-hidden="true">“</span>
@@ -97,7 +97,7 @@
       </div>
 
       <div else-if="block.type === 'recordings'" class="container">
-        <h3>${block.heading}</h3>
+        <h2>${block.heading}</h2>
         <article each="recording of block.recordings" key="recording.slug" class="recording-card">
           <div class="cover">
             <img alt="" loading="lazy" src="${recording.artwork}" width="800" height="800" />
@@ -125,15 +125,14 @@
               href="${recording.more}"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="More about ${recording.title}"
-              >More</a
+              >More<span class="visually-hidden link-context"> about ${recording.title}</span></a
             >
           </div>
         </article>
       </div>
 
       <div else-if="block.type === 'video'" class="container">
-        <h3 if="block.first">Video Highlights</h3>
+        <h2 if="block.first">Video Highlights</h2>
         <button
           each="clip of block.videos"
           key="clip.id"
@@ -142,7 +141,7 @@
           data-video-id="${clip.id}"
           aria-label="Play video highlight"
         >
-          <img src="${clip.thumbnail}" alt="" loading="lazy" width="1280" height="720" />
+          <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 48rem, 100vw" alt="" loading="lazy" width="1280" height="720" />
           <span class="video-play-icon" aria-hidden="true">
             <svg viewBox="0 0 68 48">
               <path
@@ -205,5 +204,7 @@
   </div>
 </section>
 
-<script src="/js/audio-player.js" type="module"></script>
-<script src="/js/video-facade.js" type="module"></script>
+<script>
+  import "/app/client/audio-player.js";
+  import "/app/client/video-facade.js";
+</script>

@@ -63,11 +63,20 @@ function releaseWhenIdle(pending) {
 
   return pending.then((db) => {
     touch();
-    return new Proxy(db, {
-      get(target, key, receiver) {
+    // An empty object stands as the target, not the database. After a trap
+    // answers, the engine checks the answer against the target's own property
+    // — and on a shut-down instance that check throws "poisoned stub" too.
+    return new Proxy({}, {
+      get(_, key) {
+        // Not a promise. `await db()` asks every value it is handed for a
+        // `then`, and once the instance is shut down that one question throws
+        // — though the snapshot it wanted was read long before. A build whose
+        // last page takes a while (the video stills are asked of YouTube)
+        // reached its sitemap after the idle shutdown and died there.
+        if (key === 'then') return undefined;
         touch();
-        const value = Reflect.get(target, key, receiver);
-        return typeof value === 'function' ? value.bind(target) : value;
+        const value = Reflect.get(db, key);
+        return typeof value === 'function' ? value.bind(db) : value;
       },
     });
   });

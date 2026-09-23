@@ -29,7 +29,30 @@ export default function server(app) {
     if (c.res.status >= 300 && c.res.status < 400) return;
 
     for (const [name, value] of SECURITY_HEADERS) c.res.headers.set(name, value);
+
+    // A file from public/ left the worker with a validator and no lifetime, so
+    // a browser asked again for every font on every page. Pages revalidate and
+    // the hashed `/assets/` keep for a year, and both say so already; the rest
+    // is public/, which gets a lifetime here.
+    const where = new URL(c.req.url).pathname;
+    const page = (c.res.headers.get('Content-Type') ?? '').startsWith('text/html');
+    if (c.res.status === 200 && !page && !where.startsWith('/assets/')) {
+      c.res.headers.set('Cache-Control', lifetimeFor(where));
+    }
   });
+}
+
+/**
+ * How long a browser keeps a file from public/. A font's name changes when its
+ * bytes do — they are v5's subsets, unchanged since — so a year. Everything
+ * else keeps its name across an edit (`/icons.svg`, the map pin, the icons),
+ * so a day: long enough to spare every page view after the first, short
+ * enough that a change reaches a returning visitor by tomorrow.
+ *
+ * @param {string} path
+ */
+function lifetimeFor(path) {
+  return path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
 }
 
 const SECURITY_HEADERS = [

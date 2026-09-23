@@ -171,6 +171,37 @@ export function prose(source) {
 }
 
 /**
+ * The words a link may not stand on alone, as Lighthouse lists them: "here",
+ * "more", "read more". Read out of context — a screen reader's list of links,
+ * a search engine — each names nothing.
+ */
+const VAGUE = new Set([
+  'click here', 'click this', 'go', 'here', 'information', 'learn more', 'more',
+  'more info', 'more information', 'right here', 'read more', 'see more', 'start', 'this',
+]);
+
+/**
+ * Gives every vague link in a body the name of what it belongs to, in text a
+ * screen reader reads and the eye does not: "HERE" in a news item becomes
+ * "HERE (Colorado Music Festival…)" to anyone listening. The words on screen
+ * are the editor's, unchanged.
+ *
+ * @param {string} html rendered prose
+ * @param {string} context the title of the entry the body belongs to
+ */
+export function describeLinks(html, context) {
+  if (!context) return html;
+  const note = `<span class="visually-hidden link-context"> (${escapeText(context)})</span>`;
+  return String(html).replace(/(<a\b[^>]*>)([\s\S]*?)(<\/a>)/gi, (whole, open, inner, close) => {
+    const words = inner.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return VAGUE.has(words) ? open + inner + note + close : whole;
+  });
+}
+
+const escapeText = (value) =>
+  String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
  * Markdown for somewhere that cannot hold a paragraph — a heading, a table cell.
  * The old build called this an inline render; here it is the block render with
  * its wrapper removed, so there is one markdown implementation and not two.

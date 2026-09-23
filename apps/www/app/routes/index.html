@@ -4,7 +4,7 @@
   import { blockOf } from '../lib/pages.js';
   import { describe, mapData, siteToday } from '../lib/performances.js';
   import { card } from '../lib/recordings.js';
-  import { asset, image, plainDate, prose } from '../lib/site.js';
+  import { asset, describeLinks, image, plainDate, prose } from '../lib/site.js';
 
   // `/` is its own route rather than a case inside the catch-all, because the
   // catch-all's parameter cannot be empty.
@@ -32,7 +32,7 @@
         title: ref.entry.title,
         date: ref.entry.date,
         when: plainDate(ref.entry.date),
-        body: prose(ref.entry.body ?? ''),
+        body: describeLinks(prose(ref.entry.body ?? ''), ref.entry.title),
       })),
       live: live
         ? {
@@ -92,8 +92,7 @@
               href="${latest.more}"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="More about ${latest.title}"
-              >More</a
+              >More<span class="visually-hidden link-context"> about ${latest.title}</span></a
             >
           </div>
         </article>
@@ -109,7 +108,7 @@
               <time class="dt-start" datetime="${item.date}">${item.when}</time>
             </header>
             <div class="prose">${html(item.body)}</div>
-            <a class="more-link" href="/news/#${item.slug}" aria-label="Read more: ${item.title}">More</a>
+            <a class="more-link" href="/news/#${item.slug}">More<span class="visually-hidden link-context"> about ${item.title}</span></a>
           </article>
         </div>
         <a class="ghost-button view-all" href="/news/">View all news</a>
@@ -191,10 +190,10 @@
             </div>
             <div class="p-summary hidden">${html(event.summary)}</div>
             <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank"
-              >More information</a
+              >More information<span class="visually-hidden link-context"> about ${event.title}</span></a
             >
             <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank"
-              >Ticket information</a
+              >Ticket information<span class="visually-hidden link-context"> for ${event.title}</span></a
             >
             <p if="event.ticketNote" class="extra-link ticket-note hidden">${html(event.ticketNote)}</p>
             <p if="event.eventNote" class="extra-link event-note hidden">${html(event.eventNote)}</p>
@@ -206,6 +205,8 @@
   </section>
 </section>
 
-<script src="/js/audio-player.js" type="module"></script>
-<script src="/js/performances-map.js" type="module"></script>
-<script src="/js/home.js" type="module"></script>
+<script>
+  import "/app/client/audio-player.js";
+  import "/app/client/performances-map.js";
+  import "/app/client/home.js";
+</script>

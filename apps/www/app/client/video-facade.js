@@ -3,14 +3,15 @@
 // pointed at youtube-nocookie.com. Net: zero YouTube requests until
 // a visitor actually presses play, and no cookies set unless they do.
 
-// YouTube serves maxresdefault.jpg as 1280x720 when available, but
-// returns a 120x90 placeholder (not a 404) for older / low-res
-// uploads. After load, check naturalWidth and downgrade to
-// hqdefault.jpg (480x360, always present) when we hit the placeholder.
+// The build lists only the stills YouTube had then (`withStills`). A
+// still that has since gone comes back as YouTube's 120x90 placeholder;
+// fall back to hqdefault.jpg (480x360, always present), dropping the
+// srcset, which would otherwise win over the new src.
 function backstopThumbnail(img) {
   if (img.naturalWidth > 120) return
   const id = img.closest(".video-facade")?.dataset.videoId
   if (!id) return
+  img.removeAttribute("srcset")
   img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 }
 for (const img of document.querySelectorAll(".video-facade > img")) {

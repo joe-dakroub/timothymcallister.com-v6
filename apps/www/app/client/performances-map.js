@@ -153,8 +153,10 @@ function openInfoForArticle(article, marker) {
     ? Math.min(640, vpCap)
     : Math.min(INFO_WINDOW_DEFAULT_WIDTH, vpCap)
 
+  // The bubble is a dialog, and a dialog needs a name: the concert's title.
+  const name = article.querySelector(".p-name")?.textContent.trim() ?? ""
   infoWindow.setContent(clone)
-  infoWindow.setOptions({ maxWidth })
+  infoWindow.setOptions({ maxWidth, ariaLabel: name })
   // Event selection always zooms in tight — the year-fit view stays
   // panoramic; opening a specific event commits to that location.
   googleMap.setZoom(5)
@@ -460,5 +462,28 @@ document.addEventListener("DOMContentLoaded", () => {
   // Filter the sidebar immediately, before Maps loads, so users see
   // the current year's events even on a viewer without a Maps key.
   syncSidebarToYear({ scroll: yearWasExplicit() })
-  initMap()
+
+  // Maps after the hero, not beside it. Loading ~150 KB of Maps script with
+  // the page took the bandwidth the hero photo needed: the largest paint on
+  // the home page came at 5.6s on a phone.
+  //
+  // On /performances the map is the page, just under the hero, so it starts
+  // once the page has loaded. On the home page it is thousands of pixels down,
+  // so it starts a screen before it is scrolled to, and a visitor who never
+  // gets that far never fetches it. A year link (`?year=`) scrolls straight to
+  // the map, which the observer sees like any other scroll.
+  if (!$map || typeof IntersectionObserver === "undefined") return initMap()
+  let started = false
+  const start = () => {
+    if (started) return
+    started = true
+    observer.disconnect()
+    initMap()
+  }
+  const primary = $map.getBoundingClientRect().top + scrollY < innerHeight * 2
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) start()
+  }, { rootMargin: primary ? "0px" : "100% 0px" })
+  observer.observe($map)
+  if (primary) addEventListener("load", () => setTimeout(start), { once: true })
 })
