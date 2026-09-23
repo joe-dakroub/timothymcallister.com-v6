@@ -177,6 +177,26 @@
           </li>
         </ul>
 
+        <!-- The composer's bio. The same markup Project Encore uses, without its
+             `.container`: a concerto page's blocks are already in one. -->
+        <div else-if="block.type === 'composer_performer_biographies'" class="composer-bios">
+          <h3>${block.heading}</h3>
+          <ul class="composer-bios-list">
+            <li each="composer of block.composers" key="composer.title">
+              <article class="composer-bio">
+                <figure if="composer.image" class="portrait">
+                  <img alt="${composer.alt}" src="${composer.image}" width="160" height="160" loading="lazy" />
+                  <figcaption if="composer.attribution" class="credit">Photo: ${composer.attribution}</figcaption>
+                </figure>
+                <div class="body">
+                  <h3>${composer.title}</h3>
+                  <div class="prose">${html(composer.body)}</div>
+                </div>
+              </article>
+            </li>
+          </ul>
+        </div>
+
         <ul else-if="block.type === 'news'" class="news-list">
           <li each="item of block.items" key="item.slug">
             <article class="news-article">

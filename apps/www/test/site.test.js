@@ -101,3 +101,15 @@ test('every page with something to play loads the player', () => {
     assert.match(html, /<script[^>]*src="\/js\/audio-player\.js"/, `${url} has samples and no player`);
   }
 });
+
+test('a concerto page shows its composer's bio when there is one to show', () => {
+  // v5 rendered the composer bios block on Project Encore only, so the bio on
+  // the Adolphus Hailstork page never appeared. Blocks whose composer has no
+  // bio or portrait still show nothing — a name under a heading says nothing.
+  const hailstork = pages.get('/concerto-offerings/adolphus-hailstork/');
+  assert.match(hailstork, /<h3>About the Composer<\/h3>/);
+  assert.match(hailstork, /class="composer-bio"[\s\S]*Adolphus Hailstork/);
+
+  const adams = pages.get('/concerto-offerings/john-adams/');
+  assert.doesNotMatch(adams, /About the Composer/, 'John Adams has no bio to show');
+});

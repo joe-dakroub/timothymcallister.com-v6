@@ -127,7 +127,11 @@ export function forPage(page, { context, assets }) {
 const ALLOWED = {
   biography: new Set(['file_downloads']),
   photos: new Set(['file_downloads', 'photo_downloads']),
-  concerto: new Set(['file_downloads', 'external_links', 'quotes', 'recordings', 'video', 'news', 'live_excerpts']),
+  // Composer bios are here as well as on Project Encore. v5 rendered them on
+  // Project Encore only, and dropped the block everywhere else — so twelve
+  // concerto pages carried a bio of their composer that never appeared.
+  concerto: new Set(['file_downloads', 'external_links', 'quotes', 'recordings', 'video', 'news', 'live_excerpts',
+    'composer_performer_biographies']),
   encore: new Set(['composer_performer_biographies', 'content', 'external_links', 'quotes',
     'recordings', 'video', 'news', 'live_excerpts']),
 };
@@ -145,7 +149,21 @@ function shape(block, { context, assets, first }) {
     return { type, photos: block.photos.map((key) => photo(key, assets)) };
   }
   if (type === 'composer_performer_biographies') {
-    return { type, composers: entries.map((composer) => composerBio(composer, assets)) };
+    // A composer with no biography and no portrait is only a name, and a block
+    // of names under "About the Composer" says nothing. Of the thirteen blocks
+    // there are, two point at a composer with a bio — Adolphus Hailstork and Liz
+    // Ames — and those are the two that show.
+    const composers = entries.map((composer) => composerBio(composer, assets))
+      .filter((composer) => composer.body || composer.image);
+    return composers.length
+      ? {
+        type,
+        // Read by the concerto page, where every block is headed; Project
+        // Encore's list has no heading, as it had none in v5.
+        heading: composers.length === 1 ? 'About the Composer' : 'About the Composers',
+        composers,
+      }
+      : null;
   }
   if (type === 'content') {
     return block.content ? { type, groups: composerGroups(block.content) } : null;
