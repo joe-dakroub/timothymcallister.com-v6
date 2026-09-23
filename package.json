@@ -29,7 +29,8 @@
     "verify": "node packages/importer/bin.js verify",
     "deploy:cms": "npm run deploy --workspace @tmc/cms",
     "deploy:www": "npm run deploy --workspace @tmc/www",
-    "verify:html": "node packages/importer/bin.js html"
+    "verify:html": "node packages/importer/bin.js html",
+    "docs:schema": "node scripts/schema-doc.js > docs/schema.md"
   },
   "devDependencies": {
     "miniflare": "^4",

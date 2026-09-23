@@ -1,30 +1,22 @@
-# www
+# apps/www — the public site
+
+A [transclude](https://transclude.dev) app, prerendered: every page is written to
+`dist/static/` at build time from the D1 database, and `worker.js` serves the
+files on Cloudflare Workers.
 
 ```sh
-npm install
-npm run dev
+npm run dev:www       # from the repository root → http://localhost:1961
+npm run build:www     # prerender into dist/
 ```
 
-A page is an `.html` file in `app/routes/`. The directory tree is the route
-table, so `app/routes/about.html` answers `/about`. `_layout.html` wraps every
-page beside it and below.
+- `app/routes/` — a page per template, and `[...path].html` for the rest, whose
+  `paths()` lists every page the build writes.
+- `app/routes/_layout.html` — the title, canonical link, hero and menu for every
+  page.
+- `app/lib/pages.js` — which page a URL is. A template with a route of its own
+  must be listed in `owns()`.
+- `app/styles/global.css` — v5's `site.css`, then a marked v6 section.
+- `app/public/js/` — the browser scripts, among them the audio player every page
+  with live excerpts loads.
 
-Icons are SVG files in `app/icons/`, compiled into one `/icons.svg` the browser
-fetches once. A subdirectory becomes a library of its own, so an icon set you
-downloaded goes in whole. `app/elements/svg-icon.html` points at them and is
-yours to change:
-
-```html
-<svg-icon name="check"></svg-icon>
-<svg-icon library="lucide" name="check" label="Mark as done"></svg-icon>
-```
-
-| | |
-| --- | --- |
-| `npm run dev` | the dev server, with hot reload |
-| `npm run check` | types, from the shapes your loaders return |
-| `npm run preview` | build, then serve the build |
-| `npm run build` | write `dist/` |
-
-`dist/static` is self-contained: any static host will serve it. Everything that
-reads a request is served by `npm start`.
+Architecture and the URL contract are in [SPEC.md](../../SPEC.md).
