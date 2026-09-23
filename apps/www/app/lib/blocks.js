@@ -126,7 +126,7 @@ export function photo(key, assets) {
     preview: image(key, { width: 1200, height: 600, fit: 'cover', focal: meta.focal_point }),
     // Shown 342px wide on a phone and 600px at most: 1200px alone was twice
     // what any screen used, and Lighthouse counted it on every visit.
-    previewSet: [600, 1200]
+    previewSet: [600, 900, 1200]
       .map((width) => `${image(key, { width, height: width / 2, fit: 'cover', focal: meta.focal_point })} ${width}w`)
       .join(', '),
     web: image(key, { width: 2000, fit: 'scale-down' }),

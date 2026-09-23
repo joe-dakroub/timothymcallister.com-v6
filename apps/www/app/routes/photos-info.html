@@ -25,7 +25,7 @@
       <ul if="block.type === 'photo_downloads'" class="photo-downloads">
         <li each="photo of block.photos" key="photo.print">
           <figure class="photo-card">
-            <img alt="${photo.alt}" height="600" width="1200" src="${photo.preview}" srcset="${photo.previewSet}" sizes="(min-width: 48em) 37.5rem, 100vw" />
+            <img alt="${photo.alt}" height="600" width="1200" src="${photo.preview}" srcset="${photo.previewSet}" sizes="(min-width: 48em) 37.5rem, calc(100vw - 3rem)" />
             <p if="photo.attribution" class="photo-credit">Photo: ${photo.attribution}</p>
             <figcaption class="downloads">
               <a class="download-pill" download href="${photo.web}" aria-label="Download Web photo, sized for screens">

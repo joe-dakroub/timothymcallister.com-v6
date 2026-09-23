@@ -34,7 +34,7 @@
       <div class="container">
         <article class="recording-card">
           <div class="cover">
-            <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, 100vw" width="800" height="800" />
+            <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, calc(100vw - 3rem)" width="800" height="800" />
             <div if="recording.sample" class="audio-overlay">
               <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
               <button
