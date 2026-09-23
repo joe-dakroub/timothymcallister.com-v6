@@ -50,3 +50,23 @@ test('a file something still uses cannot be deleted from its tile', async () => 
   assert.equal(res.status, 409);
   assert.match((await res.json()).error, /Still used by 1 entry/);
 });
+
+test('every CMS response refuses to be framed', async () => {
+  // Every action here is one click — Delete, Save & Publish, Trigger build — and
+  // a page that framed the CMS invisibly could aim a visitor's click at any of them.
+  for (const path of ['/pages', '/dashboard', '/media']) {
+    const res = await request(path);
+    assert.match(res.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/, path);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
+    assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', path);
+  }
+});
+
+test('an upload cannot name a folder with anything but letters, digits and dashes', async () => {
+  const { safeFolder } = await import('../app/lib/media.js');
+  assert.equal(safeFolder('hero-images'), 'hero-images', 'a real folder is untouched');
+  assert.equal(safeFolder('/recording-images/'), 'recording-images');
+  assert.equal(safeFolder('../Hero Images/"><script>'), 'heroimages/script');
+  assert.equal(safeFolder('../..'), 'uploads', 'nothing left is the default folder');
+  assert.equal(safeFolder(undefined), 'uploads');
+});

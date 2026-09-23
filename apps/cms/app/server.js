@@ -44,5 +44,20 @@ export default function server(app) {
     if (c.res.status >= 300 && c.res.status < 400) return;
 
     c.res.headers.set('Cache-Control', 'private, no-store');
+    for (const [name, value] of SECURITY_HEADERS) c.res.headers.set(name, value);
   });
 }
+
+// The v5 admin sent none of these. The one that matters most is framing: every
+// action here is one click — Delete, Save & Publish, Trigger build — and a page
+// that framed the CMS invisibly could aim a visitor's click at any of them. The
+// referrer policy is `strict-origin-when-cross-origin`, not `same-origin`: the
+// Maps key is restricted by referrer, and a request with none is refused.
+// No script policy: the CMS runs an inline theme script, loads Maps, and embeds
+// PDFs from the media domain, and a policy wrong about any of those breaks it.
+const SECURITY_HEADERS = [
+  ['Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"],
+  ['X-Frame-Options', 'DENY'],
+  ['Strict-Transport-Security', 'max-age=31536000; includeSubDomains'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+];

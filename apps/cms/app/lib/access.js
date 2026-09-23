@@ -44,7 +44,9 @@ export async function requireAccess(c, next) {
   jwks ??= createRemoteJWKSet(new URL(`${TEAM_DOMAIN}/cdn-cgi/access/certs`));
 
   try {
-    const { payload } = await jwtVerify(token, jwks, { issuer: TEAM_DOMAIN, audience: POLICY_AUD });
+    // RS256 is what Access signs with. Named, so no other algorithm a token
+    // declares is ever tried against these keys.
+    const { payload } = await jwtVerify(token, jwks, { issuer: TEAM_DOMAIN, audience: POLICY_AUD, algorithms: ['RS256'] });
     c.set('email', String(payload.email ?? ''));
   } catch (err) {
     return c.text(`Invalid Access token: ${err.message}`, 403);

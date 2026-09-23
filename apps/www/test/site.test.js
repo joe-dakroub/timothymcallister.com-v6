@@ -3,13 +3,18 @@
 // These run over `dist/static` — the files the build wrote — rather than through
 // the app, because that is what gets deployed and what a visitor gets.
 
-import test from 'node:test';
+import test, { after } from 'node:test';
+import { disposeLocalD1 } from '@tmc/content/d1-local';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { EXPECTED } from '../../../packages/importer/verify.js';
 
 const ROOT = 'dist/static';
+
+// One test asks the built app for a page, which starts the local database; its
+// workerd is a child process and would hold the run open after the last test.
+after(disposeLocalD1);
 
 const pages = (() => {
   const out = new Map();
@@ -113,4 +118,19 @@ test("a concerto page shows its composer's bio when there is one to show", () =>
 
   const adams = pages.get('/concerto-offerings/john-adams/');
   assert.doesNotMatch(adams, /About the Composer/, 'John Adams has no bio to show');
+});
+
+test("the site sends v5's security headers, and no longer publishes _headers", async () => {
+  // v5 set these from a `_headers` file, which only Workers static assets read.
+  // Served by the app, the file was a download and the site had none of them.
+  const { app } = await import('@transclude/core/production');
+  const res = await app.request('http://localhost/biography/');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self' 'inline-speculation-rules'/);
+  assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
+  assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+
+  assert.equal((await app.request('http://localhost/_headers')).status, 404);
 });

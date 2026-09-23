@@ -19,6 +19,21 @@ const MIME = {
 export class UnsupportedType extends Error {}
 
 /**
+ * A folder name as a key may carry it. It arrives in a form field, so only the
+ * characters a folder here has ever used survive — letters, digits and dashes,
+ * in segments — and a key can hold nothing a URL or a path would read as
+ * structure: no `..`, no quote, no angle bracket, no space.
+ *
+ * @param {unknown} folder
+ */
+export function safeFolder(folder) {
+  return String(folder ?? '').toLowerCase().split('/')
+    .map((part) => part.replace(/[^a-z0-9-]/g, ''))
+    .filter(Boolean)
+    .join('/') || 'uploads';
+}
+
+/**
  * @param {File} file
  * @param {string} folder
  * @returns {Promise<{ key: string, url: string }>}
@@ -31,7 +46,7 @@ export async function upload(file, folder) {
   // The uploaded name is discarded. Two editors uploading `photo.jpg` a year
   // apart should not collide, and a key derived from user input is a key that
   // can be guessed.
-  const key = `${folder.replace(/^\/+|\/+$/g, '')}/${crypto.randomUUID()}.${ext}`;
+  const key = `${safeFolder(folder)}/${crypto.randomUUID()}.${ext}`;
   await (await media()).put(key, file.stream(), { httpMetadata: { contentType } });
 
   return { key, url: publicUrl(key) };

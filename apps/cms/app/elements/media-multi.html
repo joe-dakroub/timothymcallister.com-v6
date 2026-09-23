@@ -17,6 +17,21 @@
 
   const IMAGE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
 
+  /** A key's thumbnail or glyph, as a node — see `media-picker` for why not markup. */
+  const thumbFor = (/** @type {string} */ key) => {
+    if (!IMAGE.test(key)) {
+      const glyph = document.createElement('span');
+      glyph.className = 'media-widget-glyph';
+      glyph.innerHTML = glyphFor(key);
+      return glyph;
+    }
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = `/thumb/${key.split('/').map(encodeURIComponent).join('/')}`;
+    return img;
+  };
+
   export const prototype = {
     // A media field that holds a list — the photo downloads block. The old
     // editor drew it as the media widget with a card per photo, chose several
@@ -68,11 +83,10 @@
           li.className = 'media-widget-item';
           li.dataset.key = key;
           li.innerHTML =
-            `<span class="media-widget-thumb">${IMAGE.test(key)
-              ? `<img alt="" loading="lazy" src="/thumb/${key}">`
-              : `<span class="media-widget-glyph">${glyphFor(key)}</span>`}</span>
+            `<span class="media-widget-thumb"></span>
              <span class="media-widget-name"></span>
              <button type="button" class="slug-multi-remove" data-remove aria-label="Remove">${CROSS}</button>`;
+          /** @type {HTMLElement} */ (li.querySelector('.media-widget-thumb')).append(thumbFor(key));
           const name = /** @type {HTMLElement} */ (li.querySelector('.media-widget-name'));
           name.textContent = key.split('/').pop() ?? key;
           name.title = key;
