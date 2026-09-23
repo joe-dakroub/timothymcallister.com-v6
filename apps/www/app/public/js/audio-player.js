@@ -1,6 +1,11 @@
 // Singleton audio player. Any element with [data-url] toggles playback.
 // The play/stop icons inside the trigger swap via the `hidden` class;
 // aria-pressed + aria-label reflect state for assistive tech.
+//
+// A live-excerpt row also shows its length, and while its sample plays the
+// length counts down to show how much is left. Every page with excerpts loads
+// this file — the home page, Project Encore and the concerto pages — so the
+// length is read here rather than in one page's script.
 
 const audio = new Audio()
 audio.preload = "none"
@@ -9,6 +14,93 @@ const PLAY_ICON = "[data-id='audio-player-play-icon']"
 const STOP_ICON = "[data-id='audio-player-stop-icon']"
 
 let currentButton = null
+
+// ---------- Durations ----------
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return ""
+  const total = Math.round(seconds)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${String(s).padStart(2, "0")}`
+}
+
+/** The row's length slot, for a trigger inside a live-excerpt row. */
+function slotFor(button) {
+  return button?.closest("li[data-url]")?.querySelector("[data-duration]") ?? null
+}
+
+/** Put a row's slot back to the full length, once a sample stops being the one playing. */
+function showTotal(button) {
+  const slot = slotFor(button)
+  if (slot?.dataset.total) slot.textContent = slot.dataset.total
+}
+
+// Fills each row's `.duration` span by reading audio metadata. Uses
+// preload="metadata" so only the file header is fetched (not the full
+// MP3). Defers via IntersectionObserver so rows below the fold don't
+// trigger requests until they're near the viewport.
+function probeDuration(row) {
+  const slot = row.querySelector("[data-duration]")
+  if (!slot || slot.dataset.total) return
+  const url = row.dataset.url
+  if (!url) return
+  const probe = new Audio()
+  probe.preload = "metadata"
+  probe.src = url
+  probe.addEventListener(
+    "loadedmetadata",
+    () => {
+      slot.dataset.total = formatDuration(probe.duration)
+      // Not while this row is the one counting down.
+      if (!row.classList.contains("is-playing")) slot.textContent = slot.dataset.total
+    },
+    { once: true },
+  )
+  probe.addEventListener(
+    "error",
+    () => {
+      /* leave the slot empty so :empty hides it */
+    },
+    { once: true },
+  )
+}
+
+function bootDurationProbes() {
+  const rows = document.querySelectorAll(".live-item[data-url]")
+  if (rows.length === 0) return
+  if (typeof IntersectionObserver !== "function") {
+    rows.forEach(probeDuration)
+    return
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          probeDuration(entry.target)
+          io.unobserve(entry.target)
+        }
+      }
+    },
+    { rootMargin: "200px 0px" },
+  )
+  rows.forEach((row) => io.observe(row))
+}
+
+if (document.readyState === "complete") bootDurationProbes()
+else window.addEventListener("load", bootDurationProbes, { once: true })
+
+// The time left, counting down, in the row that is playing. A paused sample
+// keeps its time left — playing it again resumes from there — and one that ends
+// or gives way to another goes back to its full length.
+audio.addEventListener("timeupdate", () => {
+  const slot = slotFor(currentButton)
+  if (!slot || !Number.isFinite(audio.duration)) return
+  slot.dataset.total ||= formatDuration(audio.duration)
+  slot.textContent = formatDuration(audio.duration - audio.currentTime)
+})
+
+// ---------- Playback ----------
 
 function setPlayingState(button, playing) {
   if (!button) return
@@ -27,6 +119,7 @@ function setPlayingState(button, playing) {
 
 function resetButton(button) {
   setPlayingState(button, false)
+  showTotal(button)
 }
 
 // Compare resolved URLs so a relative `data-url` doesn't show as

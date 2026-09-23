@@ -91,3 +91,13 @@ test('the canonical link and the sitemap use the URL the site publishes', () => 
     .map((m) => new URL(m[1]).pathname);
   assert.deepEqual(listed.sort(), [...pages.keys()].sort(), 'the sitemap lists every page, and only them');
 });
+
+test('every page with something to play loads the player', () => {
+  // Tier 2 compares words, links and images, not scripts, so the concerto pages
+  // lost `audio-player.js` and nothing said so: fifteen pages of live excerpts
+  // whose play buttons did nothing.
+  for (const [url, html] of pages) {
+    if (!/\sdata-url="/.test(html)) continue;
+    assert.match(html, /<script[^>]*src="\/js\/audio-player\.js"/, `${url} has samples and no player`);
+  }
+});
