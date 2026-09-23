@@ -124,6 +124,11 @@ export function photo(key, assets) {
     alt: meta.alt ?? '',
     attribution: meta.attribution ?? '',
     preview: image(key, { width: 1200, height: 600, fit: 'cover', focal: meta.focal_point }),
+    // Shown 342px wide on a phone and 600px at most: 1200px alone was twice
+    // what any screen used, and Lighthouse counted it on every visit.
+    previewSet: [600, 1200]
+      .map((width) => `${image(key, { width, height: width / 2, fit: 'cover', focal: meta.focal_point })} ${width}w`)
+      .join(', '),
     web: image(key, { width: 2000, fit: 'scale-down' }),
     print: asset(key),
   };
@@ -136,6 +141,10 @@ export function composerBio(composer, assets) {
     title: composer.title,
     body: prose(composer.body || composer.biography || ''),
     image: composer.image ? image(composer.image, { width: 512, height: 512, fit: 'cover' }) : '',
+    // The portrait is drawn at 160px; 512px was for a screen that never asks.
+    imageSet: composer.image
+      ? [160, 320, 512].map((width) => `${image(composer.image, { width, height: width, fit: 'cover' })} ${width}w`).join(', ')
+      : '',
     alt: meta.alt || composer.title,
     attribution: meta.attribution ?? '',
   };

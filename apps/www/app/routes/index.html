@@ -67,7 +67,7 @@
         <h2>Latest Recording</h2>
         <article class="recording-card" data-surface="light">
           <div class="cover">
-            <img alt="" loading="lazy" src="${latest.artwork}" width="800" height="800" />
+            <img alt="" loading="lazy" src="${latest.artwork}" srcset="${latest.artworkSet}" sizes="(min-width: 48em) 24rem, 100vw" width="800" height="800" />
             <div if="latest.sample" class="audio-overlay">
               <noscript><audio controls preload="none" src="${latest.sample}"></audio></noscript>
               <button

@@ -825,6 +825,7 @@ export type IndexData = {
     title: any;
     surface: string;
     artwork: any;
+    artworkSet: any;
     body: string;
     sample: any;
     more: any;

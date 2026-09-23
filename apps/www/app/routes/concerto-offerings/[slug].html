@@ -83,7 +83,7 @@
               data-video-id="${clip.id}"
               aria-label="Play video highlight"
             >
-              <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 48rem, 100vw" alt="" loading="lazy" width="1280" height="720" />
+              <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 60rem, 100vw" alt="" loading="lazy" width="1280" height="720" />
               <span class="video-play-icon" aria-hidden="true">
                 <svg viewBox="0 0 68 48">
                   <path
@@ -136,7 +136,7 @@
           <h3>${block.heading}</h3>
           <article each="recording of block.recordings" key="recording.slug" class="recording-card">
             <div class="cover">
-              <img alt="" loading="lazy" src="${recording.artwork}" width="800" height="800" />
+              <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, 100vw" width="800" height="800" />
               <div if="recording.sample" class="audio-overlay">
                 <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
                 <button
@@ -184,7 +184,7 @@
             <li each="composer of block.composers" key="composer.title">
               <article class="composer-bio">
                 <figure if="composer.image" class="portrait">
-                  <img alt="${composer.alt}" src="${composer.image}" width="160" height="160" loading="lazy" />
+                  <img alt="${composer.alt}" src="${composer.image}" srcset="${composer.imageSet}" sizes="160px" width="160" height="160" loading="lazy" />
                   <figcaption if="composer.attribution" class="credit">Photo: ${composer.attribution}</figcaption>
                 </figure>
                 <div class="body">
