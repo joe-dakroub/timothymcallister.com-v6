@@ -6,7 +6,8 @@
     {
       "type": "Text",
       "globs": [
-        "**/routes.json"
+        "**/routes.json",
+        "**/sitemap.xml"
       ],
       "fallthrough": true
     }

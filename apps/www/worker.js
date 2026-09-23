@@ -11,6 +11,7 @@ import { bytesFrom, fileHandler, hash, pageEntry } from '@transclude/core/worker
 import { assets, errorPage, notFound, precache, publicFiles, statics } from './dist/server/assets.js';
 import { endpoints, middleware, pages } from './dist/server/entry.js';
 import manifestText from './dist/routes.json';
+import sitemapXml from './dist/static/sitemap.xml';
 import config from './transclude.config.js';
 
 // There is no JSON module type in Workers, so `wrangler.json` brings the manifest
@@ -23,7 +24,8 @@ let app = null;
 
 function appFor(env) {
   app ??= createApp({
-    config: { ...config, cookieSecret: env.COOKIE_SECRET ?? config.cookieSecret },
+    // No `sitemap` here: see `fetch` below.
+    config: { ...config, sitemap: undefined, cookieSecret: env.COOKIE_SECRET ?? config.cookieSecret },
     manifest,
     pages,
     endpoints,
@@ -42,7 +44,14 @@ function appFor(env) {
 
 export default {
   async fetch(request, env, ctx) {
-    const response = await appFor(env).fetch(request, env, ctx);
+    // The sitemap is the file the build wrote, imported as Text the way the
+    // route table is. It lists every page at its published URL, which takes the
+    // snapshot, reached from the config through imports only Node resolves — so
+    // the framework's own `/sitemap.xml` route, run here per request, was a 500,
+    // and with that route off the file is not among the pages it serves.
+    const response = new URL(request.url).pathname === '/sitemap.xml'
+      ? new Response(sitemapXml, { headers: { 'content-type': 'application/xml; charset=utf-8' } })
+      : await appFor(env).fetch(request, env, ctx);
     if (!env.NOINDEX) return response;
 
     // The staging copy is the whole site on a second hostname, and a search

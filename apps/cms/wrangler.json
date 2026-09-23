@@ -30,7 +30,7 @@
     "R2_PUBLIC_URL": "https://media.timothymcallister.com",
     "IMAGE_RESIZE_BASE": "https://media.timothymcallister.com/cdn-cgi/image",
     "PUBLIC_SITE_URL": "https://timothymcallister.com",
-    "TEAM_DOMAIN": "https://timothymcallister.cloudflareaccess.com"
+    "TEAM_DOMAIN": "https://falling-breeze-3136.cloudflareaccess.com"
   },
   "workers_dev": false,
   "routes": [
@@ -60,7 +60,7 @@
         "R2_PUBLIC_URL": "https://media.timothymcallister.com",
         "IMAGE_RESIZE_BASE": "https://media.timothymcallister.com/cdn-cgi/image",
         "PUBLIC_SITE_URL": "https://staging.timothymcallister.com",
-        "TEAM_DOMAIN": "https://timothymcallister.cloudflareaccess.com"
+        "TEAM_DOMAIN": "https://falling-breeze-3136.cloudflareaccess.com"
       },
       "workers_dev": false,
       "routes": [
