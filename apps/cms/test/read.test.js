@@ -98,6 +98,21 @@ test('a quote option names the quote, not only who said it', async () => {
   assert.ok(label.length > title.length + 3, 'and carries the quote after it');
 });
 
+test('the nav keeps its section selected on a record, Pages included', async () => {
+  // A page's record is under /collections/pages, and the Pages link is /pages.
+  const current = (html) => /<a[^>]*href="([^"]+)"[^>]*class="current"/.exec(html)?.[1];
+
+  const pages = await get('/pages');
+  const id = pages.html.match(/\/pages\/(\d+)/)[1];
+  assert.equal(current((await get(`/collections/pages/${id}`)).html), '/pages', 'a page record');
+  assert.equal(current((await get('/collections/pages/new')).html), '/pages', 'a new page');
+  assert.equal(current(pages.html), '/pages', 'the tree');
+
+  const list = await get('/collections/quotes');
+  const quote = list.html.match(/\/collections\/quotes\/(\d+)/)[1];
+  assert.equal(current((await get(`/collections/quotes/${quote}`)).html), '/collections/quotes', 'any other record');
+});
+
 test('an id from another collection is not found under this one', async () => {
   const { res } = await get('/collections/quotes/1');   // id 1 is a composer
   assert.equal(res.status, 404);

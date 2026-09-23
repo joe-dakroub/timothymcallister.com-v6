@@ -70,6 +70,9 @@ function titleCase(s) {
 export function currentNav(pathname) {
   if (pathname.startsWith('/pages')) return '/pages';
   if (pathname.startsWith('/media')) return '/media';
+  // Through `collectionHref`, which the nav's links are built with: a page's
+  // record is `/collections/pages/:id` and the Pages link is `/pages`, so
+  // matching on the path alone left Pages unselected while a page was open.
   const match = pathname.match(/^\/collections\/([a-z-]+)/);
-  return match ? `/collections/${match[1]}` : pathname;
+  return match ? collectionHref(match[1]) : pathname;
 }
