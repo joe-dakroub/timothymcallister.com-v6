@@ -3692,6 +3692,7 @@ aside.sidebar a.current,
 .media-gallery-cell .media-tile-menu-btn {
   width: 2rem;
   height: 2rem;
+  border-radius: 50%;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
