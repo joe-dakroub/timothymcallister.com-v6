@@ -4470,3 +4470,13 @@ body[data-page="recordings"]::before {
   padding: 0 var(--space-1);
   border-radius: var(--radius-sm);
 }
+
+/* The menu button's box sat flush against the screen's right edge — unseen
+   at the top, where it has no backing, but once the page scrolls it draws a
+   dark pill, and the pill touched the edge. In by a step, or by the notch on
+   a phone held sideways. The close button in the open menu takes the same
+   inset, so it appears exactly where the menu button was. */
+.menu-toggle,
+.site-menu .menu-close {
+  margin-inline-end: max(var(--space-2), env(safe-area-inset-right));
+}
