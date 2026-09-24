@@ -13,21 +13,28 @@ import { COLLECTIONS } from './schema.js';
 
 const DETAIL_TABLES = [...new Set(Object.values(COLLECTIONS).map((c) => c.detail).filter(Boolean))];
 
-/** @type {Promise<any> | null} */
-let pending = null;
+// On `globalThis`, not in a module variable. The build has two copies of this
+// module in one process: the one inlined in `dist/server/entry.js`, which the
+// pages read, and the one `transclude.config.js` imports for the sitemap. With
+// a variable each had its own memo, so the sitemap read the whole site a second
+// time — after the build's local D1 had shut itself down for being idle, when
+// the last pages were waiting on YouTube. One symbol is one slot however many
+// copies there are.
+const SLOT = Symbol.for('tmc.snapshot');
+const memo = /** @type {{ [SLOT]?: Promise<any> | null }} */ (globalThis);
 
 /**
  * @param {any} db
  * @returns {Promise<any>}
  */
 export function loadSnapshot(db) {
-  pending ??= read(db);
-  return pending;
+  memo[SLOT] ??= read(db);
+  return memo[SLOT];
 }
 
 /** For tests, and for a build that has to see a change it just made. */
 export function forgetSnapshot() {
-  pending = null;
+  memo[SLOT] = null;
 }
 
 async function read(db) {
