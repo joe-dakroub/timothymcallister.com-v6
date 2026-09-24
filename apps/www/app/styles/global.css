@@ -4388,3 +4388,85 @@ html.scrolled .year-chips > ol {
   font-weight: 700;
   font-size: var(--text-xl);
 }
+
+/* APCA, September 2026. The site's two secondary colours read below APCA's
+   Bronze minimum for content text (Lc 60) on the near-black pages: the muted
+   grey (#a3a3a3, Lc 52 — years, counts, credits, citations) and the accent
+   cyan (cyan-500, Lc 55 — links, email addresses, category tags, the current
+   year). One step lighter each: #bcbcbc is Lc 66 and cyan-400 is Lc 69, and
+   dark text on a cyan-400 chip is Lc 69 too. The light surfaces use
+   `--accent-strong`, which is unchanged. */
+:root {
+  --accent: var(--color-cyan-400);
+  --accent-soft: rgb(103 232 249); /* cyan-300: the hover stays a step lighter */
+  --ink-muted: rgb(188 188 188);
+  /* The accent on the light sections — links, ghost buttons, the map
+     bubble's buttons. cyan-700 was Lc 66 on #f0eee9; cyan-900 is Lc 81. */
+  --accent-strong: rgb(22 78 99);
+}
+
+/* A link inside a paragraph is read as part of it, so it needs APCA's
+   body-text minimum, Lc 75, not the 60 a label needs. cyan-400 is Lc 69 on
+   the dark pages; cyan-300 is Lc 82. The light sections' own rules are more
+   specific and keep `--accent-strong`. */
+.prose a {
+  color: rgb(103 232 249);
+}
+.recording-card[data-surface="light"] .prose a {
+  color: var(--accent-strong);
+}
+
+/* The recordings page's backdrop over the blurred album art, 50% black, left
+   the muted grey at Lc 57 behind a bright cover. At 60% it is Lc 60 or more. */
+body[data-page="recordings"]::before {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* Text over the hero photograph. The 1px glyph shadow was all that set white
+   type off a bright photo, and APCA does not count a shadow that thin: where
+   the photo is light behind it, the quote, the wordmark and the Menu label
+   measured Lc 0–20. A backdrop dark enough for the worst photo, faded at its
+   edge so it reads as light falling off rather than a panel:
+   - behind the quote, 66% black: Cloud Dancer is Lc 75 even over white, the
+     minimum for text read as a paragraph;
+   - across the top, under the wordmark and the Menu button, 55%: Lc 60;
+   - behind the credit, a small label at 60%.
+   Each fade is eased over several stops: a straight two-stop ramp left a
+   visible edge where it began. */
+.hero .quote::before {
+  content: "";
+  position: absolute;
+  inset: -10rem 0 calc(-1 * var(--space-12)) 0;
+  z-index: -1;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.66) calc(100% - 10rem),
+    rgb(0 0 0 / 0.58) calc(100% - 8rem),
+    rgb(0 0 0 / 0.42) calc(100% - 6rem),
+    rgb(0 0 0 / 0.24) calc(100% - 4rem),
+    rgb(0 0 0 / 0.1) calc(100% - 2rem),
+    rgb(0 0 0 / 0)
+  );
+  pointer-events: none;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10rem;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.55) 4rem,
+    rgb(0 0 0 / 0.42) 5.5rem,
+    rgb(0 0 0 / 0.24) 7rem,
+    rgb(0 0 0 / 0.1) 8.5rem,
+    rgb(0 0 0 / 0)
+  );
+  pointer-events: none;
+}
+.hero-credit {
+  color: var(--color-white);
+  background: rgb(0 0 0 / 0.6);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+}

@@ -3584,3 +3584,102 @@ tr[aria-pressed='true'] .media-gallery-check-cell .media-tile-check svg {
 [data-js] .block-item:not(.is-open) > .block-body {
   display: none;
 }
+
+/* APCA, September 2026. The ported palette was chosen by APCA, but three of
+   its colours fall below the Bronze minimums — Lc 60 for content text, 75 for
+   a paragraph: the accent as text (light: Lc 57–64 on the panels; dark:
+   #0891b2 is Lc 37 on the page), the muted grey (dark: Lc 51) and the danger
+   red (dark: Lc 49). Each is replaced in both themes, in the same order as the
+   blocks at the top, so the explicit picker still wins over the system.
+
+   Dark: the accent is cyan-400, which white type on it could not read (Lc 37),
+   so `--on-accent` turns dark there (Lc 71), as the site's current-year chip
+   already is. */
+:root {
+  --accent: #0e7490;
+  --accent-hover: #155e75;
+  --info: #0e7490;
+  --text-muted: #62626b;
+  --danger: #9b2c22;
+  --border: #d4d4d8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #22d3ee;
+    --accent-hover: #67e8f9;
+    --on-accent: #0a0a0b;
+    --info: #22d3ee;
+    --text-muted: #cbcbd2;
+    --danger: #fca5a5;
+    --border: #5f5f68;
+  }
+}
+[data-theme="light"] {
+  --accent: #0e7490;
+  --accent-hover: #155e75;
+  --on-accent: #ffffff;
+  --info: #0e7490;
+  --text-muted: #62626b;
+  --danger: #9b2c22;
+  --border: #d4d4d8;
+}
+[data-theme="dark"] {
+  --accent: #22d3ee;
+  --accent-hover: #67e8f9;
+  --on-accent: #0a0a0b;
+  --info: #22d3ee;
+  --text-muted: #cbcbd2;
+  --danger: #fca5a5;
+  --border: #5f5f68;
+}
+/* Three places wrote white on the accent by hand. */
+::selection,
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus,
+input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+input[type="time"]::-webkit-datetime-edit-minute-field:focus,
+input[type="time"]::-webkit-datetime-edit-ampm-field:focus,
+.media-tile-check {
+  color: var(--on-accent);
+}
+/* Not only text. A field's outline is how a text box is found, and it was
+   Lc 13 on white and Lc 0 on the dark page — in dark mode the boxes all but
+   vanished. `--border` is Lc 15 or more on every surface now, APCA's floor for
+   a non-text part someone needs to see. And a toggle that is off drew a white
+   knob on a near-white track (Lc 5); the knob is grey while off, white on. */
+.toggle-track::after,
+.slug-multi-pull-track::after {
+  background: var(--text-muted);
+}
+.toggle input[type="checkbox"]:checked ~ .toggle-track::after,
+.slug-multi-pull-input:checked ~ .slug-multi-pull-track::after {
+  background: #ffffff;
+}
+
+/* Two surfaces were painted with `--border` — the current sidebar item and the
+   theme switch's current choice — and took the heavier line colour with it.
+   They keep the tint they had. */
+aside.sidebar a.current,
+.theme-toggle button.active {
+  background: #e4e4e7;
+}
+@media (prefers-color-scheme: dark) {
+  aside.sidebar a.current,
+  .theme-toggle button.active {
+    background: #27272a;
+  }
+}
+[data-theme="light"] :is(aside.sidebar a.current, .theme-toggle button.active) {
+  background: #e4e4e7;
+}
+[data-theme="dark"] :is(aside.sidebar a.current, .theme-toggle button.active) {
+  background: #27272a;
+}
+
+/* An error is a sentence, read as one: in the red it was Lc 48–66. The tint
+   and the border say "error"; the words take the text colour. */
+.flash.err {
+  color: var(--text);
+  border-inline-start: 3px solid var(--danger);
+}
