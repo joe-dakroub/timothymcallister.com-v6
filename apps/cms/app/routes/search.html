@@ -62,7 +62,10 @@
      `.sidebar-search .global-search-*` rules style it there; the rules for this
      page are in the v6 section, since the admin this replaces had no search page
      to write any. -->
-<div id="results" fragment class="global-search-results" role="listbox">
+<!-- A list of links, and it is announced as one. It was a `listbox` of
+     `option`s, which promises arrow keys it never had and left the box
+     nameless; a link is reached with Tab, as every other link is. -->
+<div id="results" fragment class="global-search-results">
   <div if="!q || q.length < 2" class="global-search-empty">Type at least two characters.</div>
   <div else-if="!found" class="global-search-empty">No matches.</div>
   <!-- The collection is a heading over its run rather than a label on every row.
@@ -70,7 +73,7 @@
        what a heading here should look like, so it keeps the class it had. -->
   <div each="g of groups" key="g.collection" class="global-search-group" role="group" aria-label="${g.label}">
     <p class="global-search-coll">${g.label}</p>
-    <a each="hit of g.hits" key="hit.id" href="${hit.href}" role="option" class="global-search-row">
+    <a each="hit of g.hits" key="hit.id" href="${hit.href}" class="global-search-row">
       <span class="global-search-title">${hit.title}</span>
       <!-- snippet() returns the framework's own <mark>, built from text that is
            already in the database. It is the one value on this page that is not

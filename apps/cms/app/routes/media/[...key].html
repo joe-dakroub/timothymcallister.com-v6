@@ -1,6 +1,6 @@
 <script server>
   import { assetUses } from '@tmc/content/query';
-  import { db } from '../../lib/db.js';
+  import { db, media } from '../../lib/db.js';
   import { publicUrl, remove, thumbnailUrl } from '../../lib/media.js';
 
   export const prerender = false;
@@ -10,14 +10,24 @@
   // the same columns the site already reads.
   // No `action` here: the only handler redirects, so there is nothing to render
   // from and `ctx.action` is typed `never`.
-  export default async ({ params, url, action }) => {
+  export default async ({ params, url, action, response }) => {
     const key = params.key;
     const database = await db();
 
-    const [meta, usage] = await Promise.all([
+    const [meta, usage, listed] = await Promise.all([
       database.prepare('SELECT * FROM assets WHERE key = ?').bind(key).first(),
       assetUses(database, key),
+      // A listing of one, not a `get`: the bucket only has to say the file is
+      // there, and a `get` would fetch the whole thing to say it.
+      media().then((bucket) => bucket.list({ prefix: key, limit: 1 })),
     ]);
+
+    // Any key used to render a page — a file deleted a minute ago, or a
+    // mistyped link, came back 200 with an empty preview and a Delete button.
+    // A key something still points at keeps its page, because the list of what
+    // points at it is how a broken image on the site gets found and fixed.
+    const missing = !listed.objects.some((o) => o.key === key);
+    if (missing && !usage.length) response.status = 404;
 
     return {
       key,
@@ -32,6 +42,7 @@
       focal: meta?.focal_point ?? '',
       attribution: meta?.attribution ?? '',
       usage,
+      missing,
       saved: new URL(url).searchParams.has('saved'),
       error: action?.error ?? '',
     };
@@ -80,8 +91,9 @@
 
 <p if="saved" class="flash ok">Saved.</p>
 <p if="error" class="flash err">${error}</p>
+<p if="missing" class="flash err">There is no file at this address in the bucket.</p>
 
-<div class="asset">
+<div if="!missing" class="asset">
   <!-- One preview and one link. A PDF used to get an "Open …" button *and* the
        key below it, both pointing at the same URL — so the file is shown here
        the way every other kind is, and the key stays the single way to open the
@@ -134,7 +146,7 @@
 <!-- The same shape the entry editor uses to delete an entry: its own form, at the
      bottom, behind a confirmation. A file still pointed at is refused above, so
      the button is offered only when nothing would break. -->
-<div class="danger-zone">
+<div if="!missing" class="danger-zone">
   <p if="usage.length" class="muted">
     Remove it from the ${usage.length === 1 ? 'entry' : 'entries'} above before deleting it.
   </p>

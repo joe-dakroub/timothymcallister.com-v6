@@ -79,8 +79,8 @@
         // Read live rather than from the snapshot: reordering moves an option in
         // the select, and the submitted order is its document order.
         const chosen = [...select.options].filter((o) => o.selected);
-        // A one-item list has nothing to reorder, so it gets no handle and is
-        // not draggable — the same rule the old widget used.
+        // A one-item list has nothing to reorder, so it gets no handle — the
+        // same rule the old widget used.
         const reorderable = chosen.length > 1;
 
         add.replaceChildren(
@@ -92,7 +92,6 @@
         list.replaceChildren(...chosen.map((option) => {
           const li = document.createElement('li');
           li.dataset.value = option.value;
-          if (reorderable) li.draggable = true;
 
           const on = pulled.has(option.value);
           li.innerHTML =
@@ -182,86 +181,78 @@
       // Drag to reorder, which moves the `<option>` rather than the row: the
       // option order is the submitted order, and redrawing from it keeps the two
       // the same.
-      /** @type {HTMLElement|null} */
-      let dragged = null;
-      let onGrip = false;
+      // Pointer events, not HTML5 drag and drop: that API does nothing on a
+      // touch screen, so hero quotes could not be reordered on a tablet — the
+      // same reason the page tree and the block list moved off it. The grip
+      // takes the pointer, and a drop lands before or after the row under it.
+      /** @type {{ li: HTMLElement, over: HTMLElement|null, after: boolean }|null} */
+      let drag = null;
 
-      widget.addEventListener(
+      const clearMarks = () => {
+        for (const el of list.querySelectorAll('.dragging, .drop-before, .drop-after')) {
+          el.classList.remove('dragging', 'drop-before', 'drop-after');
+        }
+      };
+
+      list.addEventListener(
         'pointerdown',
         (event) => {
-          onGrip = Boolean(closest(event, '.slug-multi-grip'));
+          const grip = closest(event, '.slug-multi-grip');
+          const li = grip?.closest('li');
+          if (!grip || !(li instanceof HTMLElement)) return;
+          event.preventDefault();
+          drag = { li, over: null, after: false };
+          li.classList.add('dragging');
+          // After the state is set: capture throws for a pointer the browser
+          // is not tracking, and a throw before it would leave no drag at all.
+          grip.setPointerCapture(event.pointerId);
         },
         { signal },
       );
 
-      widget.addEventListener(
-        'dragstart',
+      list.addEventListener(
+        'pointermove',
         (event) => {
-          const li = closest(event, 'li[draggable="true"]');
-          if (!onGrip || !li) {
-            event.preventDefault();
+          if (!drag) return;
+          const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+          for (const el of list.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
+          if (!(under instanceof HTMLElement) || under === drag.li || under.parentElement !== list) {
+            drag.over = null;
             return;
           }
-          // The block list listens for dragstart too, and would cancel this one.
-          event.stopPropagation();
-          dragged = li;
-          li.classList.add('dragging');
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          const box = under.getBoundingClientRect();
+          drag.over = under;
+          drag.after = event.clientY > box.top + box.height / 2;
+          under.classList.add(drag.after ? 'drop-after' : 'drop-before');
         },
         { signal },
       );
 
-      widget.addEventListener(
-        'dragover',
-        (event) => {
-          const li = closest(event, 'li');
-          if (!dragged || !li || li === dragged) return;
+      list.addEventListener(
+        'pointerup',
+        () => {
+          if (!drag) return;
+          const { li, over, after } = drag;
+          drag = null;
+          clearMarks();
+          if (!over) return;
 
-          event.preventDefault();
-          const box = li.getBoundingClientRect();
-          const after = event.clientY > box.top + box.height / 2;
-          li.classList.toggle('drop-before', !after);
-          li.classList.toggle('drop-after', after);
-        },
-        { signal },
-      );
-
-      widget.addEventListener(
-        'dragleave',
-        (event) => {
-          closest(event, 'li')?.classList.remove('drop-before', 'drop-after');
-        },
-        { signal },
-      );
-
-      widget.addEventListener(
-        'drop',
-        (event) => {
-          const li = closest(event, 'li');
-          if (!dragged || !li || li === dragged) return;
-
-          event.preventDefault();
-          const moved = optionFor(dragged.dataset.value);
-          const target = optionFor(li.dataset.value);
+          // The option moves, not the row: its order is the submitted order.
+          const moved = optionFor(li.dataset.value);
+          const target = optionFor(over.dataset.value);
           if (!moved || !target) return;
-
-          if (li.classList.contains('drop-after')) target.after(moved);
+          if (after) target.after(moved);
           else target.before(moved);
-
-          dragged = null;
           draw();
         },
         { signal },
       );
 
-      widget.addEventListener(
-        'dragend',
-        (event) => {
-          event.stopPropagation();
-          for (const el of widget.querySelectorAll('.dragging, .drop-before, .drop-after')) {
-            el.classList.remove('dragging', 'drop-before', 'drop-after');
-          }
-          dragged = null;
+      list.addEventListener(
+        'pointercancel',
+        () => {
+          drag = null;
+          clearMarks();
         },
         { signal },
       );

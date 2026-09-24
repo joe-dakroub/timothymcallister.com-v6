@@ -120,15 +120,26 @@ The old workers are `timothymcallister-v5` (the site) and `timothymcallister-cms
 They hold the production hostnames until the new ones are deployed onto them, and
 they stay deployed afterwards — moving a custom domain back is the rollback.
 
+Before the day: `npm test`, `npm test --workspace @tmc/cms`,
+`npm run test:e2e --workspace @tmc/cms` and `npm test --workspace @tmc/www`, all
+green.
+
 1. Freeze the old CMS: no saves after this point, or they are lost.
 2. Pull the old repository, then `npm run db:reset && npm run import` and
    `npm run verify` — all three tiers green against local.
-3. Load the deployed database from the verified local one (see *Loading the
-   deployed database*) and check the counts against local.
-4. `npm run deploy:cms` — `cms.timothymcallister.com` moves to `tmc-cms`.
+3. Empty the deployed database, `npm run db:reset:remote`, then load it from the
+   verified local one (see *Loading the deployed database*) and check the counts
+   against local. The reset matters: staging has been writing to that database,
+   and a load on top of it fails on the first id already there.
+4. `npm run deploy:cms` — `cms.timothymcallister.com` moves to `tmc-cms`. Run
+   from a terminal, wrangler asks before it takes a hostname from another
+   worker ("used as a domain for timothymcallister-cms"): answer yes. Then set
+   the production secrets if they are not set yet.
 5. Reconnect Workers Build to `tmc-www` with the production deploy command, and
-   run a build — `timothymcallister.com` and `www.` move to `tmc-www`.
-6. Point the CMS's `DEPLOY_HOOK` at the production build's hook.
+   run a build — `timothymcallister.com` and `www.` move to `tmc-www`. In a build
+   there is no terminal, so wrangler moves them without asking.
+6. Point the CMS's `DEPLOY_HOOK` at the production build's hook, and save any
+   entry to see a build start.
 
 ## Loading the deployed database
 

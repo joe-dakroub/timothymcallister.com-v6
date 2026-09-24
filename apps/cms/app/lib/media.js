@@ -47,7 +47,12 @@ export async function upload(file, folder) {
   // apart should not collide, and a key derived from user input is a key that
   // can be guessed.
   const key = `${safeFolder(folder)}/${crypto.randomUUID()}.${ext}`;
-  await (await media()).put(key, file.stream(), { httpMetadata: { contentType } });
+  // The file itself, not `file.stream()`. A stream has no length until it has
+  // been read, and two of the three buckets this runs against refuse one:
+  // Miniflare's local R2 ("must have a known length") and `fetch` over the S3
+  // API, which wants `duplex` for a streamed body. A File is a Blob, which all
+  // three take with its size.
+  await (await media()).put(key, file, { httpMetadata: { contentType } });
 
   return { key, url: publicUrl(key) };
 }
@@ -70,9 +75,17 @@ export async function remove(key, db) {
   await db.prepare('DELETE FROM assets WHERE key = ?1').bind(key).run();
 }
 
-/** @param {string} key */
+/**
+ * Where a browser fetches a file: the media zone. With no zone configured — a
+ * CMS on Miniflare's local bucket, as the browser tests run — `/thumb/` serves
+ * the bytes from the bucket instead, since the bare key would be a 404 here.
+ *
+ * @param {string} key
+ */
 export function publicUrl(key) {
-  return `${(envVar('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '')}/${key}`;
+  const base = envVar('R2_PUBLIC_URL');
+  if (!base) return `/thumb/${key}`;
+  return `${base.replace(/\/+$/, '')}/${key}`;
 }
 
 /**

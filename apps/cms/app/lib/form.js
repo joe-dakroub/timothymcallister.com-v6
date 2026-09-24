@@ -110,8 +110,6 @@ function controlFor(path, field, collection) {
   if (field.ref) return 'ref';
   if (MEDIA.test(path)) return 'media';
   if (field.kind === 'bool') return 'checkbox';
-  // Performances carry a time as well, and `<input type="date">` would silently
-  // drop it. The others are plain YYYY-MM-DD and get a real date picker.
   // A concert has a wall-clock time as well as a day, and `<input type="date">`
   // silently drops it — so those get a date and a time control.
   if (path === 'date') return collection === 'performances' ? 'datetime' : 'date';
@@ -155,6 +153,10 @@ export async function editorModel(db, collection, rows) {
       accept: acceptFor(path),
       required: Boolean(field.required),
       placeholder: field.placeholder ?? '',
+      // A whole number, typed into a text box as the old editor had it. The box
+      // refuses anything else: the column is an INTEGER, and "first" in a
+      // social link's order was saved as nothing, with no word said.
+      numeric: field.kind === 'int',
       value: value ?? (field.child ? [] : ''),
       // A datetime is two controls over one column.
       date: String(value ?? '').slice(0, 10),
@@ -221,7 +223,7 @@ export async function editorModel(db, collection, rows) {
 
 /** Every key a field carries, empty — so a slot is the same shape as a field. */
 const BLANK = {
-  venue: false, refCollection: '', folder: '', accept: '', required: false, placeholder: '',
+  venue: false, refCollection: '', folder: '', accept: '', required: false, placeholder: '', numeric: false,
   value: '', date: '', time: '', checked: false, options: [], selected: new Set(),
 };
 

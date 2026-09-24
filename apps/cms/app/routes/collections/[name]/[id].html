@@ -312,7 +312,7 @@
               value="${field.date}"
               required="${field.required}"
             />
-            <input type="time" id="f-${field.name}-time" name="${field.name}__time" value="${field.time}" />
+            <input type="time" id="f-${field.name}-time" name="${field.name}__time" value="${field.time}" aria-label="${field.label} time" />
           </div>
 
           <select else-if="field.control === 'parent'" id="f-${field.name}" name="${field.name}" class="parent-select">
@@ -387,6 +387,9 @@
             value="${field.value}"
             placeholder="${field.placeholder}"
             required="${field.required}"
+            inputmode="${field.numeric ? 'numeric' : null}"
+            pattern="${field.numeric ? '-?[0-9]+' : null}"
+            title="${field.numeric ? 'A whole number' : null}"
             autocomplete="off"
             autocorrect="off"
             autocapitalize="off"
@@ -670,6 +673,9 @@
             name="${field.name}"
             value="${field.value}"
             placeholder="${field.placeholder}"
+            inputmode="${field.numeric ? 'numeric' : null}"
+            pattern="${field.numeric ? '-?[0-9]+' : null}"
+            title="${field.numeric ? 'A whole number' : null}"
             autocomplete="off"
             spellcheck="false"
           />

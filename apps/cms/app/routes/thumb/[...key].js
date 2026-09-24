@@ -10,10 +10,25 @@
 // which matches `/media/thumb/x.jpg` too — and it wins, so every thumbnail
 // returned the asset page as HTML and every preview in the CMS was blank.
 
-import { db } from '../../lib/db.js';
+import { db, envVar, media } from '../../lib/db.js';
 import { thumbnailUrl } from '../../lib/media.js';
 
 export const GET = async ({ params }) => {
+  // No media zone configured: a CMS running on Miniflare's local bucket, as the
+  // browser tests do. There is nowhere to redirect to — the URL would be the
+  // bare key, relative to this app, and a 404 — so the bytes come from the
+  // bucket itself, unresized.
+  if (!envVar('R2_PUBLIC_URL')) {
+    const object = await (await media()).get(params.key);
+    if (!object) return new Response('Not found', { status: 404 });
+    return new Response(object.body, {
+      headers: {
+        'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+        'cache-control': 'private, max-age=60',
+      },
+    });
+  }
+
   const focal = await (await db())
     .prepare('SELECT focal_point FROM assets WHERE key = ?')
     .bind(params.key)

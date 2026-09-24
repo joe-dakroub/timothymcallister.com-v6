@@ -32,12 +32,22 @@
         toolbar.prepend(button);
       }
 
+      /** The trigger that opened the drawer, which gets the focus back. */
+      /** @type {HTMLElement|null} */
+      let opener = null;
+
       /** @param {boolean} open */
       const setOpen = (open) => {
+        const was = document.body.classList.contains('menu-open');
         document.body.classList.toggle('menu-open', open);
         for (const trigger of document.querySelectorAll('.menu-trigger')) {
           trigger.setAttribute('aria-expanded', String(open));
         }
+        // Into the drawer on open and back to its trigger on close, so the
+        // keyboard is where the eye is. The closed drawer is `visibility:
+        // hidden` in the stylesheet, which takes its links out of the Tab order.
+        if (open && !was) /** @type {HTMLElement|null} */ (document.getElementById('menu-close'))?.focus();
+        if (!open && was && opener?.isConnected) opener.focus();
       };
 
       // Delegated, because the trigger this element renders and the one it just
@@ -45,7 +55,11 @@
       document.addEventListener(
         'click',
         (event) => {
-          if (closest(event, '.menu-trigger')) return setOpen(true);
+          const trigger = closest(event, '.menu-trigger');
+          if (trigger) {
+            opener = /** @type {HTMLElement} */ (trigger);
+            return setOpen(true);
+          }
           if (closest(event, '.menu-backdrop') || closest(event, '.menu-close')) return setOpen(false);
           // A nav link navigates, and the drawer should not still be open when
           // the next page paints from the back button.

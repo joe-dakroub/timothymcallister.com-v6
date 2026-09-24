@@ -124,6 +124,7 @@ Other scripts:
 ```bash
 npm test                          # the shared packages
 npm test --workspace @tmc/cms     # the CMS, against a copy of the database
+npm run test:e2e --workspace @tmc/cms  # the CMS in Chrome: every editor, drag, dialog
 npm test --workspace @tmc/www     # the built site
 npm run check                     # type-check both apps
 npm run verify:html               # the built site against the v5 build's public/

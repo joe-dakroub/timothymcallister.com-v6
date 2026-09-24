@@ -2795,6 +2795,31 @@ table.entries a:hover,
 }
 /* The old tree nested every page under Home. In the data they are top-level
    pages, so the drawing adds the level: one step in for every row but the root. */
+/* The phone drawer, closed, was only moved off screen: its links stayed in the
+   Tab order and in what a screen reader reads, a menu nobody could see.
+   `visibility` takes them out, and waits for the slide to finish first. */
+@media (max-width: 50rem) {
+  aside.sidebar {
+    visibility: hidden;
+    transition: transform 200ms ease, visibility 0s linear 200ms;
+  }
+  body.menu-open aside.sidebar {
+    visibility: visible;
+    transition: transform 200ms ease, visibility 0s;
+  }
+}
+
+/* The picker's grip takes a pointer drag now, and a touch that starts on it
+   would scroll the page instead without this. */
+.slug-multi-grip {
+  touch-action: none;
+}
+
+/* A collapsed section's rows carry `hidden`, which `display: flex` above
+   outranks — so collapsing a section hid nothing. */
+.page-tree-row[hidden] {
+  display: none;
+}
 .page-tree-row:not([data-home]) {
   padding-left: calc(1rem + (var(--depth, 0) + 1) * 1.5rem);
 }
@@ -3005,7 +3030,7 @@ main .global-search-empty { color: var(--text-muted); padding: 0.625rem 0.5rem; 
   margin-top: 2.5rem;
 }
 
-.rebuild h3 {
+.rebuild h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
