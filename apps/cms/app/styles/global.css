@@ -3683,3 +3683,27 @@ aside.sidebar a.current,
   color: var(--text);
   border-inline-start: 3px solid var(--danger);
 }
+
+/* A tile's ⋯ button was a 55% black square at 85% opacity: it sank into dark
+   covers, and in the light theme it was the one dark thing on the page. It is
+   a chip in the theme's own colours now — the page's background, its border,
+   dots in the text colour (Lc 100 or more either way) — at full strength, with
+   a shadow to lift its edge off whatever cover is under it. */
+.media-gallery-cell .media-tile-menu-btn {
+  width: 2rem;
+  height: 2rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  opacity: 1;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.media-gallery-cell .media-tile-menu-btn:hover,
+.media-gallery-cell .media-tile-menu-wrap[open] > .media-tile-menu-btn {
+  background: var(--bg-panel);
+  border-color: var(--text-muted);
+}
+.media-gallery-cell .media-tile-menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
