@@ -194,8 +194,23 @@ function wireNavGroups() {
 // ---------- Hero quote rotator ----------
 
 function rotateHeroQuotes() {
+  const hero = document.getElementById("hero")
   const quotes = document.querySelectorAll("#hero .quote")
-  if (quotes.length === 0) return
+  if (!hero || quotes.length === 0) return
+  let i = 0
+
+  // The backdrop under the quote is the hero's, sized by `--quote-h` (see the
+  // v6 section of the stylesheet). Measured before the quote changes, so the
+  // band eases to the new height while the quotes crossfade. A quote at
+  // opacity 0 is still laid out, so its height is there to read.
+  const fit = (quote) => hero.style.setProperty("--quote-h", `${quote.offsetHeight}px`)
+  fit(quotes[0])
+  hero.classList.add("has-quote")
+  // The transition goes live a frame later, so the first size is not animated.
+  requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add("scrim-live")))
+  // A resize rewraps the quote; the band follows.
+  new ResizeObserver(() => fit(quotes[i])).observe(hero)
+
   // Each quote is opacity:0 until .is-active, so always reveal the first.
   quotes[0].classList.add("is-active")
   // Nothing to rotate with a lone quote; WCAG 2.2.2 also pins it for
@@ -203,13 +218,14 @@ function rotateHeroQuotes() {
   if (quotes.length === 1 || reduceMotion.matches) return
 
   const intervalMs = 8000
-  let i = 0
   let timerId = null
 
   function step() {
     if (document.hidden) { timerId = null; return }     // pause when tab is hidden
+    const next = (i + 1) % quotes.length
+    fit(quotes[next])
     quotes[i].classList.remove("is-active")
-    i = (i + 1) % quotes.length
+    i = next
     quotes[i].classList.add("is-active")
     timerId = setTimeout(step, intervalMs)
   }
