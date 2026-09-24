@@ -20,7 +20,7 @@ Cloudflare Workers, and ships no client JavaScript by default.
 
 - Documentation: [transclude.dev/docs](https://transclude.dev/docs)
 - Source: [github.com/transclude-dev/transclude](https://github.com/transclude-dev/transclude)
-- Package: [`@transclude/core`](https://www.npmjs.com/package/@transclude/core) (both apps are on 1.1.0)
+- Package: [`@transclude/core`](https://www.npmjs.com/package/@transclude/core) (both apps are on 1.1.1)
 
 Both apps have the same shape — `app/routes/` for pages and endpoints,
 `app/elements/` for custom elements, `app/server.js` for middleware,
