@@ -3,6 +3,7 @@
 // the time anything asks.
 
 import { hold } from './lib/bindings.js';
+import { acceptReports } from './lib/reports.js';
 
 // Which paths the build must not write to a file because only middleware holds
 // them back. The site is public, so there are none — declared rather than left
@@ -16,14 +17,20 @@ export default function server(app) {
     await next();
   });
 
+  // Where `Reporting-Endpoints` below sends the browser's reports.
+  app.post('/reports', (c) => acceptReports(c.req.raw));
+
   // v5's security headers, which it sent from a `_headers` file. That file is
   // read only by Workers static assets; this site is served by the app, so it
   // was published as a download and every header in it was lost. They are set
-  // here instead, on every response the app makes, as v5 wrote them — with one
-  // addition: `'inline-speculation-rules'`, which lets the framework's inline
-  // prefetch rules run under a policy that otherwise refuses inline script —
-  // and one removal: Cloudflare's Web Analytics hosts. Its automatic setup is
-  // off, so nothing loads the beacon or reports to it.
+  // here instead, on every response the app makes, as v5 wrote them — with
+  // `'inline-speculation-rules'`, which lets the layout's inline prerender
+  // rules run under a policy that otherwise refuses inline script, and without
+  // Cloudflare's Web Analytics hosts: its automatic setup is off, so nothing
+  // loads the beacon or reports to it. September 2026 added what the Modern Web
+  // Guidance security guide asks for: reports to `/reports`, a stricter policy
+  // in report-only beside the enforced one, COOP and CORP, and a
+  // Permissions-Policy covering every feature the site does not use.
   app.use('*', async (c, next) => {
     await next();
 
@@ -57,24 +64,60 @@ function lifetimeFor(path) {
   return path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
 }
 
+/**
+ * The policy, as a list of directives. The enforced one is v5's with the
+ * reporting added; the report-only one is where it is going, sent beside it so
+ * the reports say what a stricter policy would break before it breaks it.
+ */
+const ENFORCED = [
+  "default-src 'self'",
+  // `'report-sample'` puts the first characters of a refused script in the
+  // report, which is what tells an injection from a browser extension.
+  "script-src 'self' 'inline-speculation-rules' 'wasm-unsafe-eval' https://maps.googleapis.com 'report-sample'",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' https://fonts.gstatic.com",
+  "connect-src 'self' data: blob: https://*.googleapis.com",
+  "media-src 'self' https://media.timothymcallister.com",
+  'frame-src https://www.youtube-nocookie.com',
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+  'report-to default',
+];
+
+// The same policy with images narrowed to the hosts the site and Google Maps
+// use, and Trusted Types required: no script on the site writes HTML from a
+// string, so a report here is Maps or something that should not be there.
+// `upgrade-insecure-requests` is left out: a report-only policy cannot upgrade
+// anything, and Chrome says so in the console on every page.
+const REPORT_ONLY = ENFORCED.filter((directive) => directive !== 'upgrade-insecure-requests').map((directive) =>
+  directive.startsWith('img-src ')
+    ? "img-src 'self' data: blob: https://media.timothymcallister.com https://i.ytimg.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com"
+    : directive,
+).concat("require-trusted-types-for 'script'");
+
 const SECURITY_HEADERS = [
   ['Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload'],
   ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-  ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()'],
-  ['Content-Security-Policy', [
-    "default-src 'self'",
-    "script-src 'self' 'inline-speculation-rules' 'wasm-unsafe-eval' https://maps.googleapis.com",
-    "worker-src 'self' blob:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    'img-src \'self\' data: blob: https:',
-    "font-src 'self' https://fonts.gstatic.com",
-    "connect-src 'self' data: blob: https://*.googleapis.com",
-    "media-src 'self' https://media.timothymcallister.com",
-    'frame-src https://www.youtube-nocookie.com',
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    'upgrade-insecure-requests',
-  ].join('; ')],
+  // Every powerful feature the site does not use, off for it and for the
+  // frames it embeds. Not `focus-without-user-activation`, which the guide
+  // names: Chrome ships it only behind an origin trial and warns on every page
+  // that names it.
+  ['Permissions-Policy', [
+    'camera=()', 'microphone=()', 'geolocation=()', 'payment=()', 'usb=()', 'serial=()', 'hid=()',
+    'bluetooth=()', 'midi=()', 'magnetometer=()', 'accelerometer=()', 'gyroscope=()',
+    'display-capture=()',
+  ].join(', ')],
+  // No window this site opens needs a handle back to it, and nothing else
+  // needs to embed what it serves.
+  ['Cross-Origin-Opener-Policy', 'same-origin'],
+  ['Cross-Origin-Resource-Policy', 'same-site'],
+  // `default`, so deprecation and intervention reports come here too.
+  ['Reporting-Endpoints', 'default="/reports"'],
+  ['Content-Security-Policy', ENFORCED.join('; ')],
+  ['Content-Security-Policy-Report-Only', REPORT_ONLY.join('; ')],
 ];

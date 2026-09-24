@@ -73,7 +73,6 @@ export type RootLayoutData = {
     lg: any;
     home: boolean;
     alt: any;
-    role: string | null;
     quotes: any;
   } | null;
   year: number;
@@ -82,16 +81,28 @@ export type RootLayoutData = {
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
     open: boolean;
     href: any;
     label: any;
     tag: string;
-    external: boolean;
-    current: boolean;
+    target: string | null;
+    rel: string | null;
+    current: string | null;
   }[];
+  speculation: {
+    prerender: {
+      where: {
+        or: {
+          href_matches: string;
+        }[];
+      };
+      eagerness: string;
+    }[];
+  };
   social: any;
 };
 
@@ -120,7 +131,6 @@ export type ApplauseContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -129,16 +139,28 @@ export type ApplauseContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -185,7 +207,6 @@ export type BiographyContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -194,16 +215,28 @@ export type BiographyContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -251,7 +284,6 @@ export type ConcertoOfferingsIndexContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -260,16 +292,28 @@ export type ConcertoOfferingsIndexContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -319,7 +363,6 @@ export type ContactContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -328,16 +371,28 @@ export type ContactContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -384,7 +439,6 @@ export type NewsContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -393,16 +447,28 @@ export type NewsContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -449,7 +515,6 @@ export type PerformancesContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -458,16 +523,28 @@ export type PerformancesContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -490,7 +567,8 @@ export type PerformancesData = {
   years: any[];
   subtitle: string;
   performances: any;
-  mapJson: string;
+  mapsKey: any;
+  mapsMapId: any;
 };
 
 /** The `ctx` argument of `photos-info`'s <script server> loader. */
@@ -518,7 +596,6 @@ export type PhotosInfoContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -527,16 +604,28 @@ export type PhotosInfoContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -583,7 +672,6 @@ export type PremieresContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -592,16 +680,28 @@ export type PremieresContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -651,7 +751,6 @@ export type ProjectEncoreContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -660,16 +759,28 @@ export type ProjectEncoreContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -717,7 +828,6 @@ export type RecordingsContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -726,16 +836,28 @@ export type RecordingsContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -782,7 +904,6 @@ export type IndexContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -791,16 +912,28 @@ export type IndexContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -838,7 +971,8 @@ export type IndexData = {
     items: any;
   } | null;
   performances: any;
-  mapJson: string;
+  mapsKey: any;
+  mapsMapId: any;
 };
 
 /** Route params for `/concerto-offerings/:slug`. */
@@ -871,7 +1005,6 @@ export type ConcertoOfferingsSlugContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -880,16 +1013,28 @@ export type ConcertoOfferingsSlugContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -959,7 +1104,6 @@ export type PathRestContext = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -968,16 +1112,28 @@ export type PathRestContext = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;
@@ -1026,7 +1182,6 @@ export type _404Context = {
       lg: any;
       home: boolean;
       alt: any;
-      role: string | null;
       quotes: any;
     } | null;
     year: number;
@@ -1035,16 +1190,28 @@ export type _404Context = {
         href: any;
         label: any;
         tag: string;
-        external: boolean;
-        current: boolean;
+        target: string | null;
+        rel: string | null;
+        current: string | null;
       }[];
       open: boolean;
       href: any;
       label: any;
       tag: string;
-      external: boolean;
-      current: boolean;
+      target: string | null;
+      rel: string | null;
+      current: string | null;
     }[];
+    speculation: {
+      prerender: {
+        where: {
+          or: {
+            href_matches: string;
+          }[];
+        };
+        eagerness: string;
+      }[];
+    };
     social: any;
   };
   request: Request | null;

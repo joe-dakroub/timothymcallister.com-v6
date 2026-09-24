@@ -20,11 +20,14 @@ import path from 'node:path';
 
 /** Every `<dir>/**\/index.html`, keyed by the URL it serves. */
 /**
- * A page without the words v6 adds for a screen reader alone: the title a
- * vague link such as "More" or "HERE" carries in a `link-context` span.
- * Nobody sees them, so they are not part of what the page shows.
+ * A page without the words v6 adds for a screen reader or a keyboard alone:
+ * the title a vague link such as "More" or "HERE" carries in a `link-context`
+ * span, and the skip link, which is out of sight until a keyboard reaches it.
+ * Neither is part of what the page shows.
  */
-const unannotated = (html) => html.replace(/<span class="visually-hidden link-context">[^<]*<\/span>/g, '');
+const unannotated = (html) => html
+  .replace(/<span class="visually-hidden link-context">[^<]*<\/span>/g, '')
+  .replace(/<a class="skip-link"[^>]*>[^<]*<\/a>/g, '');
 
 function pages(root) {
   const out = new Map();

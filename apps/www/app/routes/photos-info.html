@@ -25,14 +25,14 @@
       <ul if="block.type === 'photo_downloads'" class="photo-downloads">
         <li each="photo of block.photos" key="photo.print">
           <figure class="photo-card">
-            <img alt="${photo.alt}" height="600" width="1200" src="${photo.preview}" srcset="${photo.previewSet}" sizes="(min-width: 48em) 37.5rem, calc(100vw - 3rem)" />
+            <img alt="${photo.alt}" height="600" width="1200" loading="lazy" src="${photo.preview}" srcset="${photo.previewSet}" sizes="(min-width: 48em) 37.5rem, calc(100vw - 3rem)" />
             <p if="photo.attribution" class="photo-credit">Photo: ${photo.attribution}</p>
             <figcaption class="downloads">
-              <a class="download-pill" download href="${photo.web}" aria-label="Download Web photo, sized for screens">
+              <a class="download-pill" download href="${photo.web}" aria-label="Download photo ${photo.number}, Web size for screens">
                 <svg-icon name="download"></svg-icon>
                 <span class="body"><span class="title">Web</span></span>
               </a>
-              <a class="download-pill" download href="${photo.print}" aria-label="Download Print photo, at full resolution">
+              <a class="download-pill" download href="${photo.print}" aria-label="Download photo ${photo.number}, Print size at full resolution">
                 <svg-icon name="download"></svg-icon>
                 <span class="body"><span class="title">Print</span></span>
               </a>

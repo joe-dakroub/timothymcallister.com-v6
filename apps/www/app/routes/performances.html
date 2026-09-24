@@ -1,7 +1,7 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
-  import { describe, mapData, siteToday, years } from '../lib/performances.js';
+  import { describe, siteToday, years } from '../lib/performances.js';
   import { envVar } from '../lib/db.js';
 
   // A page whose template needs its own markup gets its own route. The URL is the
@@ -27,24 +27,17 @@
         .filter(Boolean)
         .join(' · '),
       performances: all.map((p) => describe(p, today)),
-      mapJson: JSON.stringify({
-        mapsKey: envVar('MAPS_API_KEY') ?? '',
-        mapsMapId: envVar('MAPS_MAP_ID') ?? '',
-        performances: mapData(all, 'all', today),
-      }),
+      mapsKey: envVar('MAPS_API_KEY') ?? '',
+      mapsMapId: envVar('MAPS_MAP_ID') ?? '',
     };
   };
 </script>
 
 
 <section class="page-performances">
-  <!-- The map's data, as an escaped attribute rather than script text.
-       `json()` is the framework's own way to put a value inside a nested
-       <script>, and the compiler implements it — but the type-check shim does
-       not declare `json`, so a page using it builds and fails `npm run check`.
-       An attribute is escaped by the template, which is the property that
-       mattered: nothing in the data can close the tag it sits in. -->
-  <div id="map-bootstrap" hidden data-payload="${mapJson}"></div>
+  <!-- The map's key and style. Its markers are read from the rows below,
+       which already carry every field a marker needs. -->
+  <div id="map-bootstrap" hidden data-maps-key="${mapsKey}" data-maps-map-id="${mapsMapId}"></div>
 
   <div class="perf-head">
     <div class="container">
@@ -56,6 +49,7 @@
         <li each="year of years" key="year">
           <a
             class="year-chip ${year === currentYear ? 'is-current' : ''}"
+            aria-current="${year === currentYear ? 'true' : null}"
             href="?year=${year}"
             data-year="${year}"
             >${year}</a
@@ -73,10 +67,8 @@
           data-upcoming="${event.upcoming ? 'true' : ''}"
           data-slug="${event.slug}"
           data-year="${event.year}"
-          data-lat="${event.latitude}"
-          data-lng="${event.longitude}"
-          data-latitude="${event.latitude}"
-          data-longitude="${event.longitude}"
+          data-lat="${event.place ? event.latitude : null}"
+          data-lng="${event.place ? event.longitude : null}"
         >
           <div class="row">
             <div class="when">
@@ -91,17 +83,17 @@
               <span if="event.upcoming" class="upcoming-tag">Upcoming</span>
               <h2 class="p-name">${event.title}</h2>
               <div if="event.location" class="p-location">
-                <a class="u-url" href="${event.maps}" target="_blank">${event.location}</a>
+                <a class="u-url" href="${event.maps}" target="_blank" rel="noopener">${event.location}</a>
               </div>
             </div>
           </div>
 
           <div class="p-summary hidden">${html(event.summary)}</div>
 
-          <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank"
+          <a if="event.eventUrl" class="extra-link u-url hidden ghost-button" href="${event.eventUrl}" target="_blank" rel="noopener"
             >More information<span class="visually-hidden link-context"> about ${event.title}</span></a
           >
-          <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank"
+          <a if="event.ticketUrl" class="extra-link u-url hidden ghost-button" href="${event.ticketUrl}" target="_blank" rel="noopener"
             >Ticket information<span class="visually-hidden link-context"> for ${event.title}</span></a
           >
           <p if="event.ticketNote" class="extra-link ticket-note hidden">${html(event.ticketNote)}</p>

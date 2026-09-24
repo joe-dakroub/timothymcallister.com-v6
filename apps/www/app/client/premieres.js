@@ -3,6 +3,7 @@
 // link to the most-visible group gets `.is-current`.
 
 const groups   = document.querySelectorAll(".premiere-group[id]")
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 const jumpLinks = new Map()
 for (const link of document.querySelectorAll(".premiere-jumplist a[href^='#year-']")) {
   jumpLinks.set(link.getAttribute("href").slice(1), link)
@@ -18,7 +19,7 @@ if (groups.length && jumpLinks.size) {
     const listRect = list.getBoundingClientRect()
     if (linkRect.left >= listRect.left && linkRect.right <= listRect.right) return
     const target = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2
-    list.scrollTo({ left: Math.max(0, target), behavior: "smooth" })
+    list.scrollTo({ left: Math.max(0, target), behavior: reduceMotion.matches ? "instant" : "smooth" })
   }
 
   let lastBestId = null
@@ -51,11 +52,16 @@ if (groups.length && jumpLinks.size) {
         best = best ?? groups[0]
       }
     }
-    for (const link of jumpLinks.values()) link.classList.remove("is-current")
+    for (const link of jumpLinks.values()) {
+      link.classList.remove("is-current")
+      link.removeAttribute("aria-current")
+    }
     if (!best) { lastBestId = null; return }
     const link = jumpLinks.get(best.id)
     if (!link) return
     link.classList.add("is-current")
+    // The state a screen reader hears, not only the colour.
+    link.setAttribute("aria-current", "true")
     if (best.id !== lastBestId) {
       lastBestId = best.id
       keepCurrentVisible(link)

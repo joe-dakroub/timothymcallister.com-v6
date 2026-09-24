@@ -23,12 +23,16 @@ function loadFacade(facade) {
   const id = facade.dataset.videoId
   if (!id) return
   const iframe = document.createElement("iframe")
-  iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&controls=0`
-  iframe.title = "Video highlight"
-  iframe.allow = "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+  // With YouTube's controls: pause, seek, volume and captions are the
+  // visitor's, and `controls=0` took all four away.
+  iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`
+  iframe.title = facade.dataset.title || "Video highlight"
+  iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"
   iframe.allowFullscreen = true
-  iframe.loading = "lazy"
   facade.replaceWith(iframe)
+  // The button that had focus is gone; the player takes it, so a keyboard
+  // user is where the video is rather than back at the top of the page.
+  iframe.focus()
 }
 
 document.addEventListener("click", (e) => {

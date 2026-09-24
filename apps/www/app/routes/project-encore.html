@@ -53,7 +53,7 @@
             <h3 if="group.heading">${group.heading}</h3>
             <ul>
               <li each="composer of group.composers" key="composer.url">
-                <a if="composer.url" href="${composer.url}" target="_blank">${composer.name}</a>
+                <a if="composer.url" href="${composer.url}" target="_blank" rel="noopener">${composer.name}</a>
                 <span else>${composer.name}</span>
               </li>
             </ul>
@@ -65,7 +65,7 @@
         <h2>Interviews &amp; Features</h2>
         <ul>
           <li each="link of block.links" key="link.url">
-            <a class="ext-link" href="${link.url}" target="_blank">${link.title}</a>
+            <a class="ext-link" href="${link.url}" target="_blank" rel="noopener">${link.title}</a>
             <span if="link.citation" class="citation">${html(link.citation)}</span>
           </li>
         </ul>
@@ -139,7 +139,8 @@
           class="video-facade"
           type="button"
           data-video-id="${clip.id}"
-          aria-label="Play video highlight"
+          data-title="${clip.title}"
+          aria-label="Play video: ${clip.title}"
         >
           <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 60rem, calc(100vw - 3rem)" alt="" loading="lazy" width="1280" height="720" />
           <span class="video-play-icon" aria-hidden="true">

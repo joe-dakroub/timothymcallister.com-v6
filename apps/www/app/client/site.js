@@ -1,9 +1,11 @@
 // Site chrome: menu open/close + page fade + rotating hero quotes.
-// No dependencies; runs on first paint.
+// No dependencies; a module, so it runs once the document is parsed.
 
 const $menu      = document.getElementById("menu")
 const $menuOpen  = document.getElementById("menu-open")
 const $menuClose = document.getElementById("menu-close")
+
+import { pauseButton } from "./rotator.js"
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
@@ -14,83 +16,65 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 // boundary — moving it here means the rejection fires before the
 // module evaluates and slips past the listener.
 
-// ---------- Menu (dialog pattern) ----------
+// ---------- Menu ----------
 
-let lastFocus = null
+// The menu is a modal <dialog>. The browser traps focus inside it, makes the
+// page behind it inert, closes it on Escape, and gives focus back to the
+// button that opened it. `closedby="any"` adds a tap outside; where that is
+// not supported, the click handler below does the same. Every way it closes
+// reaches the `close` event, so that is where the button's state is reset.
+
+/** @type {HTMLDialogElement|null} */
+const $dialog = $menu instanceof HTMLDialogElement ? $menu : null
 
 function openMenu() {
-  if (!$menu) return
-  lastFocus = document.activeElement
+  if (!$dialog || $dialog.open) return
+  $dialog.showModal()
   document.documentElement.classList.add("display-menu")
-  $menu.setAttribute("aria-hidden", "false")
-  $menu.removeAttribute("inert")
-  if ($menuOpen) $menuOpen.setAttribute("aria-expanded", "true")
-  if ($menuClose) $menuClose.focus()
+  $menuOpen?.setAttribute("aria-expanded", "true")
 }
 
 function closeMenu() {
-  if (!$menu) return
-  document.documentElement.classList.remove("display-menu")
-  $menu.setAttribute("aria-hidden", "true")
-  $menu.setAttribute("inert", "")
-  if ($menuOpen) $menuOpen.setAttribute("aria-expanded", "false")
-  const target = lastFocus instanceof HTMLElement ? lastFocus : $menuOpen
-  target?.focus()
+  $dialog?.close()
 }
 
-function isMenuOpen() {
-  return document.documentElement.classList.contains("display-menu")
-}
+if ($dialog) {
+  $menuOpen?.addEventListener("click", openMenu)
+  $menuClose?.addEventListener("click", closeMenu)
 
-function focusables(container) {
-  return Array.from(container.querySelectorAll(
-    'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), input, select, textarea',
-  )).filter((el) => !el.hasAttribute("hidden") && el.offsetParent !== null)
-}
-
-if ($menuOpen)  $menuOpen.addEventListener("click", openMenu)
-if ($menuClose) $menuClose.addEventListener("click", closeMenu)
-
-// Close the menu before navigating away so view-transition snapshots
-// (and BFCache restores) don't flash the drawer on the back nav.
-window.addEventListener("pagehide", () => {
-  document.documentElement.classList.remove("display-menu")
-})
-
-if ($menu) {
-  // Esc closes, Tab is trapped while open.
-  document.addEventListener("keydown", (e) => {
-    if (!isMenuOpen()) return
-    if (e.key === "Escape") { e.preventDefault(); closeMenu(); return }
-    if (e.key !== "Tab") return
-    const items = focusables($menu)
-    if (items.length === 0) return
-    const first = items[0]
-    const last  = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault(); last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault(); first.focus()
-    }
+  $dialog.addEventListener("close", () => {
+    document.documentElement.classList.remove("display-menu")
+    $menuOpen?.setAttribute("aria-expanded", "false")
   })
 
-  // Tap-outside closes the drawer. Pointerdown (not click) so it
-  // fires before any link inside the drawer can navigate, and so
-  // it catches taps without waiting for the synthetic click delay.
-  document.addEventListener("pointerdown", (e) => {
-    if (!isMenuOpen()) return
-    if (e.target instanceof Node && $menu.contains(e.target)) return
-    if (e.target === $menuOpen || $menuOpen?.contains(e.target)) return
+  // A tap on the backdrop is a click on the dialog itself, outside its box.
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    $dialog.addEventListener("click", (e) => {
+      if (e.target !== $dialog) return
+      const box = $dialog.getBoundingClientRect()
+      const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+      if (!inside) closeMenu()
+    })
+  }
+
+  // Leaving the page with the menu open: close it at once, with no slide, so
+  // the view transition's snapshot — taken after `pageswap` — and a page
+  // restored from the back/forward cache both show it closed.
+  const closeNow = () => {
+    if (!$dialog.open) return
+    $dialog.style.transition = "none"
     closeMenu()
-  })
+  }
+  window.addEventListener("pageswap", closeNow)
+  window.addEventListener("pagehide", closeNow)
+  window.addEventListener("pageshow", () => $dialog.style.removeProperty("transition"))
 }
 
 // ---------- Header scrolled state ----------
 
-// Site header is transparent at the top of the page so it floats over
-// the hero photo. Once the user scrolls past a small threshold the
-// `scrolled` class flips it to page-bg so content underneath doesn't
-// bleed through.
+// Once the page scrolls past a small threshold, `scrolled` fades the logo
+// out of the way and gives the menu button a backing (the v6 section of the
+// stylesheet).
 const SCROLL_THRESHOLD = 8
 function updateScrolled() {
   document.documentElement.classList.toggle(
@@ -211,7 +195,7 @@ function rotateHeroQuotes() {
   // A resize rewraps the quote; the band follows.
   new ResizeObserver(() => fit(quotes[i])).observe(hero)
 
-  // Each quote is opacity:0 until .is-active, so always reveal the first.
+  // The markup shows the first; this is for a page restored from the cache.
   quotes[0].classList.add("is-active")
   // Nothing to rotate with a lone quote; WCAG 2.2.2 also pins it for
   // reduced-motion users.
@@ -219,9 +203,16 @@ function rotateHeroQuotes() {
 
   const intervalMs = 8000
   let timerId = null
+  // Held while the Pause button says so, and while focus is in the hero, so a
+  // keyboard user is not reading a quote as it goes. Not on hover: the hero
+  // fills the first screen, and a resting pointer would stop it for good.
+  let paused = false
+  let focused = false
+  const held = () => paused || focused || document.hidden
 
   function step() {
-    if (document.hidden) { timerId = null; return }     // pause when tab is hidden
+    timerId = null
+    if (held()) return
     const next = (i + 1) % quotes.length
     fit(quotes[next])
     quotes[i].classList.remove("is-active")
@@ -229,18 +220,30 @@ function rotateHeroQuotes() {
     quotes[i].classList.add("is-active")
     timerId = setTimeout(step, intervalMs)
   }
-  timerId = setTimeout(step, intervalMs)
-
-  // Resume when the user returns to the tab.
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden || timerId) return
+  function resume() {
+    if (timerId || held()) return
     timerId = setTimeout(step, intervalMs)
+  }
+  resume()
+
+  pauseButton(hero, "quotes", (value) => { paused = value; resume() })
+  hero.addEventListener("focusin", () => { focused = true })
+  hero.addEventListener("focusout", (e) => {
+    if (e.relatedTarget instanceof Node && hero.contains(e.relatedTarget)) return
+    focused = false
+    resume()
   })
 
-  // pagehide is the modern, reliable BFCache-compatible cleanup.
+  // Resume when the user returns to the tab.
+  document.addEventListener("visibilitychange", resume)
+
+  // pagehide is the modern, reliable BFCache-compatible cleanup, and a page
+  // the cache gives back picks up where it was.
   window.addEventListener("pagehide", () => {
     if (timerId) clearTimeout(timerId)
-  }, { once: true })
+    timerId = null
+  })
+  window.addEventListener("pageshow", resume)
 }
 
 // ---------- Boot ----------
@@ -250,5 +253,13 @@ function onReady(fn) {
   else window.addEventListener("load", fn, { once: true })
 }
 
-onReady(rotateHeroQuotes)
+// Now, not on `load`: the first quote's backdrop is measured as soon as the
+// module runs, which is after the hero is parsed, rather than after every
+// image on the page. The measure is taken again once the fonts have arrived,
+// since the quote rewraps when they do.
+rotateHeroQuotes()
+document.fonts?.ready.then(() => {
+  const active = document.querySelector("#hero .quote.is-active")
+  if (active instanceof HTMLElement) document.getElementById("hero")?.style.setProperty("--quote-h", `${active.offsetHeight}px`)
+})
 onReady(wireNavGroups)

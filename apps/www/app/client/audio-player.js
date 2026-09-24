@@ -1,6 +1,6 @@
 // Singleton audio player. Any element with [data-url] toggles playback.
 // The play/stop icons inside the trigger swap via the `hidden` class;
-// aria-pressed + aria-label reflect state for assistive tech.
+// aria-pressed reflects state for assistive tech.
 //
 // A live-excerpt row also shows its length, and while its sample plays the
 // length counts down to show how much is left. Every page with excerpts loads
@@ -108,8 +108,10 @@ function setPlayingState(button, playing) {
   const stopEl = button.querySelector(STOP_ICON)
   if (playEl) playEl.classList.toggle("hidden", playing)
   if (stopEl) stopEl.classList.toggle("hidden", !playing)
+  // The name stays the one the page gave it, "Play sample of …": a toggle
+  // button says its state through aria-pressed, and a name changed to "Pause
+  // sample" said it twice and left every button on the page with one name.
   button.setAttribute("aria-pressed", playing ? "true" : "false")
-  button.setAttribute("aria-label",   playing ? "Pause sample" : "Play sample")
   // Mark the containing row (e.g. .live-item) so it can paint a
   // now-playing rail / tint. The row is whichever ancestor li also
   // carries data-url; for a bare audio-button this is a no-op.

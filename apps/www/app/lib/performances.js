@@ -29,6 +29,9 @@ export function describe(performance, today) {
     location: performance.location ?? '',
     latitude,
     longitude,
+    // Whether there is a place to put a marker. A row without one carries no
+    // `data-lat`, so the map script leaves it off the map.
+    place: performance.latitude != null && performance.longitude != null,
     maps: performance.location
       ? `https://www.google.com/maps/place/${encodeURIComponent(performance.location)}/@${latitude},${longitude},17z`
       : '',
@@ -69,41 +72,6 @@ function clockTime(time) {
 
   const period = hour < 12 ? 'AM' : 'PM';
   return `${((hour + 11) % 12) + 1}:${String(minute ?? 0).padStart(2, '0')} ${period}`;
-}
-
-/**
- * What the map script reads out of the page. It arrives as an inert
- * `application/json` island rather than as executable script, so the policy can
- * drop `unsafe-inline`.
- *
- * @param {any[]} performances
- * @param {'all' | 'upcoming' | 'year'} scope
- * @param {string} today
- */
-export function mapData(performances, scope, today) {
-  const year = today.slice(0, 4);
-
-  const wanted = performances.filter((p) => {
-    const date = String(p.date ?? '').slice(0, 10);
-    if (scope === 'upcoming') return date >= today;
-    if (scope === 'year') return date.slice(0, 4) === year;
-    return true;
-  });
-
-  return wanted
-    .filter((p) => p.latitude != null && p.longitude != null)
-    .map((p) => ({
-      slug: p.slug,
-      title: p.title,
-      date: p.date,
-      // `venue`, the name the map script reads for a marker's title and its
-      // pin's alt text. v5 wrote it under that name; renamed here, every
-      // marker on the map was a button with no name.
-      venue: p.location ?? '',
-      lat: p.latitude,
-      lng: p.longitude,
-      upcoming: String(p.date ?? '').slice(0, 10) >= today,
-    }));
 }
 
 /** Every year that has a concert in it, newest first. */

@@ -148,9 +148,6 @@
   --text-4xl: 2.25rem;
   --text-5xl: 3rem;
 
-  /* Layout */
-  --layout-fill: calc(100vh - 6.5125rem);
-
   /* Semantic aliases — names that read like intent, not implementation.
      Authored CSS reaches for these; tokens above stay as the palette. */
   --accent: var(--color-cyan-500);
@@ -158,7 +155,6 @@
   --accent-soft: var(--color-cyan-400);
   --ink: var(--color-white);
   --ink-muted: var(--color-neutral-400);
-  --paper: var(--color-neutral-950);
   --rule: color-mix(in srgb, var(--color-white) 10%, transparent);
 
   /* Fixed-header height — single source of truth for sticky offsets
@@ -212,6 +208,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   line-height: 1.5;
 }
 body {
@@ -482,7 +479,6 @@ details[open] > summary .icon.chevron > svg {
     line-height: 1.55;
     color: var(--color-neutral-700);
     overflow-wrap: anywhere;
-    word-break: break-word;
   }
 
   /* More Information / Ticket Information render as ghost buttons —
@@ -542,7 +538,7 @@ details[open] > summary .icon.chevron > svg {
    into the card chrome. */
 .gm-style-iw-d {
   overflow-y: auto !important;
-  max-height: 60vh !important;
+  max-height: 60svh !important;
   scrollbar-color: var(--color-neutral-400) var(--color-white);
   scrollbar-width: thin;
 }
@@ -652,7 +648,7 @@ html.display-menu body {
     white-space: nowrap;
 
     &:focus-visible {
-      outline: none;
+      outline: 2px solid transparent;
       box-shadow: inset 0 0 0 1px var(--accent);
       border-radius: var(--radius-lg);
     }
@@ -678,7 +674,7 @@ html.display-menu body {
     color: var(--color-neutral-300);
   }
   &:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: inset 0 0 0 1px var(--accent);
     border-radius: var(--radius-lg);
   }
@@ -762,7 +758,7 @@ html.display-menu .site-menu-backdrop {
     color: var(--color-neutral-300);
   }
   &:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: inset 0 0 0 1px var(--accent);
     border-radius: var(--radius-lg);
   }
@@ -1080,7 +1076,7 @@ body {
     transition: color var(--duration-1) var(--ease);
 
     &::after {
-      content: "↓";
+      content: "\2193"; /* ↓ */
       transition: transform var(--duration-1) var(--ease);
     }
     &:hover {
@@ -1215,7 +1211,7 @@ body {
   }
 
   &:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: inset 0 0 0 2px var(--accent);
   }
 }
@@ -1276,6 +1272,7 @@ body {
   }
 
   &:focus-visible {
+    outline: 2px solid transparent;
     box-shadow: inset 0 0 0 2px var(--accent);
   }
 }
@@ -1419,7 +1416,7 @@ body {
     font-family: var(--font-serif);
     font-style: italic;
     font-weight: 500;
-    font-size: clamp(1.375rem, 3vw, 2rem);
+    font-size: clamp(1.375rem, 1rem + 1.5vw, 2rem);
     line-height: 1.35;
     letter-spacing: -0.005em;
     text-wrap: balance;
@@ -1648,7 +1645,7 @@ body {
        article title; combined with the article's own flex gap inside,
        it keeps each entry feeling like a distinct piece. */
     margin-block-end: var(--space-8);
-    content: "·  ·  ·";
+    content: "\B7   \B7   \B7"; /* "·  ·  ·": an escape takes the one space after it */
     display: block;
     width: 100%;
     text-align: center;
@@ -1669,7 +1666,6 @@ body {
   & .news-article .prose a {
     color: var(--accent-strong);
     overflow-wrap: anywhere;
-    word-break: break-word;
 
     &:hover {
       color: color-mix(in srgb, var(--accent-strong) 70%, black);
@@ -1888,13 +1884,6 @@ body {
     /* Horizontal fade on both ends so the strip dissolves into the
        bubble's padding regardless of scroll direction. Removed on
        desktop where the rail is a vertical column with no overflow. */
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 5%,
-      black 95%,
-      transparent
-    );
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -1940,7 +1929,6 @@ body {
       gap: 0;
       padding: 0;
       overflow: visible;
-      -webkit-mask-image: none;
       mask-image: none;
     }
     & a {
@@ -2450,7 +2438,7 @@ body {
        hover so it confirms link discovery. Inline (not inline-block)
        so the arrow stays bound to the link's last word. */
     & li a::after {
-      content: "↗";
+      content: "\2197"; /* ↗ */
       display: inline;
       margin-inline-start: 0.35em;
       font-family: var(--font-sans);
@@ -2758,7 +2746,7 @@ body {
        the title's last word; inline-block would let the browser orphan
        the glyph onto its own line when the title wraps. */
     &::after {
-      content: "↗";
+      content: "\2197"; /* ↗ */
       display: inline;
       margin-inline-start: 0.35em;
       font-family: var(--font-sans);
@@ -3303,6 +3291,7 @@ html.hide-site-header .site-header {
   border-radius: var(--radius-pill);
   border: 2px solid var(--ink);
   background: rgb(0 0 0 / 0.5);
+  -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   color: var(--ink);
   cursor: pointer;
@@ -3451,7 +3440,6 @@ html.hide-site-header .site-header {
     }
     /* Soft edge fade signals the strip is scrollable and hides any
        half-clipped chip at the right edge. */
-    -webkit-mask-image: none;
     mask-image: none;
   }
   & .year-chip {
@@ -3852,7 +3840,7 @@ html.hide-site-header .site-header {
     /* margin-block-end gives the dots breathing room before the next
        article title — matches the /news/ page rhythm. */
     margin-block-end: var(--space-8);
-    content: "·  ·  ·";
+    content: "\B7   \B7   \B7"; /* "·  ·  ·": an escape takes the one space after it */
     display: block;
     width: 100%;
     text-align: center;
@@ -4270,8 +4258,13 @@ html.hide-site-header .site-header {
  * v6
  *
  * Everything above is the old build's `static/css/site.css`, byte for
- * byte. This section is for markup this version emits and the old one
- * did not, and there is exactly one thing in it.
+ * byte but for the fixes of the September 2026 audit against the Modern
+ * Web Guidance guides: focus rings that forced colours can draw, obsolete
+ * prefixes and two unused tokens gone, a zoomable clamp, `svh`, and the
+ * glyphs in `content` written as escapes — the dev server sends CSS with
+ * no charset, and Chrome read "·" as "Â·". This
+ * section is for markup this version emits and the old one did not, and
+ * for changes the old one never had.
  * ----------------------------------------------------------------- */
 
 /* `each` repeats an element, so a loop that has to emit two siblings —
@@ -4398,7 +4391,7 @@ html.scrolled .year-chips > ol {
    `--accent-strong`, which is unchanged. */
 :root {
   --accent: var(--color-cyan-400);
-  --accent-soft: rgb(103 232 249); /* cyan-300: the hover stays a step lighter */
+  --accent-soft: rgb(103 232 249); /* cyan-300: a link in a paragraph, below */
   --ink-muted: rgb(188 188 188);
   /* The accent on the light sections — links, ghost buttons, the map
      bubble's buttons. cyan-700 was Lc 66 on #f0eee9; cyan-900 is Lc 81. */
@@ -4410,7 +4403,7 @@ html.scrolled .year-chips > ol {
    the dark pages; cyan-300 is Lc 82. The light sections' own rules are more
    specific and keep `--accent-strong`. */
 .prose a {
-  color: rgb(103 232 249);
+  color: var(--accent-soft);
 }
 .recording-card[data-surface="light"] .prose a {
   color: var(--accent-strong);
@@ -4441,6 +4434,11 @@ body[data-page="recordings"]::before {
    backdrop — a studio wall — the eye draws that corner as a line. The strengths
    are the lightest that keep the text at APCA's minimums over the brightest
    of the site's photos: Lc 75 for the quote, 60 for the wordmark and Menu. */
+/* One curve for the quote, its band and the band's size. */
+:root {
+  --ease-quote: cubic-bezier(0.4, 0, 0.2, 1);
+  --quote-fade: 800ms var(--ease-quote);
+}
 @property --quote-h {
   syntax: "<length>";
   inherits: true;
@@ -4494,7 +4492,7 @@ body[data-page="recordings"]::before {
     rgb(0 0 0 / 0) calc(var(--solid) + 14rem)
   );
   opacity: 0;
-  transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--quote-fade);
 }
 /* Shown once the rotator has measured the first quote; a hero with no quote
    has no band. */
@@ -4507,10 +4505,10 @@ body[data-page="recordings"]::before {
 body[data-page="recordings"] .hero.scrim-live {
   transition:
     filter var(--duration-2) var(--ease),
-    --quote-h 900ms cubic-bezier(0.4, 0, 0.2, 1);
+    --quote-h 900ms var(--ease-quote);
 }
 .hero .quote {
-  transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--quote-fade);
 }
 @media (prefers-reduced-motion: reduce) {
   .hero.scrim-live,
@@ -4533,4 +4531,265 @@ body[data-page="recordings"] .hero.scrim-live {
 .menu-toggle,
 .site-menu .menu-close {
   margin-inline-end: max(var(--space-2), env(safe-area-inset-right));
+}
+
+/* -----------------------------------------------------------------
+ * Audit, September 2026 — the Modern Web Guidance guides
+ * ----------------------------------------------------------------- */
+
+/* The fallback faces, sized to the web fonts. With `font-display: swap`
+   the page shows Georgia or Arial until EB Garamond and Inter arrive, and
+   each is wider and taller than the face it stands in for, so the text
+   rewrapped when the fonts landed. These carry the web font's average
+   advance and its vertical metrics, measured from the woff2 files against
+   the macOS and Windows copies of Georgia and Arial. A system without them
+   skips the face and uses the rest of the stack, as before. */
+@font-face {
+  font-family: "EB Garamond Fallback";
+  src: local("Georgia");
+  size-adjust: 87.09%;
+  ascent-override: 115.62%;
+  descent-override: 34.22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "EB Garamond Fallback";
+  font-style: italic;
+  src: local("Georgia Italic"), local("Georgia-Italic");
+  size-adjust: 87.09%;
+  ascent-override: 115.62%;
+  descent-override: 34.22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 107.83%;
+  ascent-override: 89.84%;
+  descent-override: 22.37%;
+  line-gap-override: 0%;
+}
+:root {
+  --font-sans:
+    "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-serif:
+    "EB Garamond", "EB Garamond Fallback", ui-serif, Georgia, Cambria,
+    "Times New Roman", Times, serif;
+}
+
+/* The site is dark, and the layout's `<meta name="color-scheme">` says so;
+   these are its light surfaces, so their scrollbars and controls are drawn
+   light. */
+:root {
+  color-scheme: dark;
+}
+.home-intro,
+.performance-list,
+.gm-style-iw,
+[data-surface="light"] {
+  color-scheme: light;
+}
+
+/* The menu is a modal <dialog> now. The ported rules still place it and
+   slide it; these take off what the browser gives a dialog — its border,
+   padding, margin, size caps and colours — and keep it out of the page when
+   closed, since `.site-menu { display: flex }` would otherwise show it. The
+   slide in runs from `@starting-style`, and the slide out keeps it on
+   screen until it ends through `allow-discrete`. The backdrop is the
+   dialog's own. */
+dialog.site-menu {
+  inset-inline-start: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding-inline-start: 0;
+  color: var(--ink);
+  transition:
+    transform var(--duration-2) var(--ease),
+    overlay var(--duration-2) var(--ease) allow-discrete,
+    display var(--duration-2) var(--ease) allow-discrete;
+}
+dialog.site-menu:not([open]) {
+  display: none;
+}
+dialog.site-menu[open] {
+  transform: translateX(0);
+}
+dialog.site-menu::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition:
+    opacity var(--duration-2) var(--ease),
+    overlay var(--duration-2) var(--ease) allow-discrete,
+    display var(--duration-2) var(--ease) allow-discrete;
+}
+dialog.site-menu[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog.site-menu[open] {
+    transform: translateX(calc(18rem + env(safe-area-inset-right)));
+  }
+  dialog.site-menu[open]::backdrop {
+    opacity: 0;
+  }
+}
+/* The <nav> inside names the landmark and adds no box: the ported rules
+   lay out the dialog's children. */
+.site-menu-nav {
+  display: contents;
+}
+
+/* The first thing a keyboard reaches, and out of sight until it does. */
+.skip-link {
+  position: fixed;
+  inset-block-start: max(var(--space-2), env(safe-area-inset-top));
+  inset-inline-start: max(var(--space-2), env(safe-area-inset-left));
+  z-index: 60;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-950);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  translate: 0 calc(-100% - 4rem);
+}
+.skip-link:focus-visible {
+  translate: none;
+}
+/* The skip link moves focus to <main>, which is not a control. */
+.site-main:focus {
+  outline: none;
+}
+
+/* The hero's photograph, named, on an element of its own so the quotes and
+   links on it keep their roles. */
+.hero-alt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Scrolled away, the logo is invisible and still a link — so it shows again
+   when a keyboard reaches it, rather than taking an invisible focus ring. */
+html.scrolled .site-logo:focus-within,
+html.hide-site-header .site-logo:focus-within {
+  opacity: 1;
+}
+
+/* A rotator's Pause button, made by `app/client/rotator.js`. Text, in the
+   voice of what it sits beside, underlined as the control it is, and at
+   least 24px tall. */
+.rotator-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+/* On the hero, under the wordmark, where the top band already sets text off
+   the photograph. */
+.hero > .rotator-toggle {
+  position: absolute;
+  inset-block-start: calc(var(--header-height) + env(safe-area-inset-top));
+  inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+  z-index: 2;
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-white);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+}
+.recent-news > .count > .rotator-toggle {
+  margin-inline-start: var(--space-3);
+}
+
+/* A concerto page's block headings are h2, as Booking Information is, and
+   keep the look they had as h3. Direct children only: Live Excerpts has
+   its own h2 rule. */
+.page-concerto .optional-blocks
+  :is(.video-block, .quotes-block, .external-links, .recordings-block, .composer-bios)
+  > h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: var(--text-3xl);
+}
+
+/* Other years on /performances/ are `hidden="until-found"`, so a find in
+   page reaches them. The ported `[hidden] { display: none !important }`
+   would hide them past finding, so the browser's own rule is put back: it
+   keeps them out of view with `content-visibility` instead. */
+[hidden="until-found"] {
+  display: revert !important;
+}
+
+/* The client asked for the list's scrollbar to show at all times. Where the
+   `::-webkit-scrollbar` rules above are supported, they are what draw it —
+   but a `scrollbar-color` or `scrollbar-width` other than `auto` switches
+   them off (Chrome 121, Safari 26.2), and the list fell back to an overlay
+   bar that macOS hides. Firefox has no such selector and keeps the
+   standard properties. The map bubble keeps its thin standard bar: its
+   pseudo-element rules paint a white track, which drew a white strip across
+   the bottom of the bubble. */
+@supports selector(::-webkit-scrollbar) {
+  .performance-list {
+    scrollbar-color: auto;
+  }
+}
+
+/* The year strip scrolls sideways with no scrollbar, and its comment says
+   the edge fade shows that — but the fade was set to none. The fade is as
+   wide as the strip's own inline padding, so a chip at rest is never in
+   it; only one scrolled under an edge is. */
+.year-chips > ol {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--space-8),
+    black calc(100% - var(--space-8)),
+    transparent
+  );
+}
+
+/* A list item in prose wraps like the paragraphs around it. */
+.prose li {
+  text-wrap: pretty;
+}
+
+/* Motion the ported sheet did not give a reduced-motion rule: the menu's
+   slide, the menu groups' chevron, the hero's jump-link arrows, the video
+   thumbnails' zoom, and the page crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  dialog.site-menu,
+  dialog.site-menu::backdrop,
+  .icon.chevron > svg,
+  .hero-shortcuts a::after,
+  .video-facade > img,
+  .video-facade > .video-play-icon {
+    transition: none;
+  }
+  .hero-shortcuts a:hover::after {
+    transform: none;
+  }
+  .video-facade:is(:hover, :focus-visible) > img {
+    transform: none;
+  }
+  .video-facade:is(:hover, :focus-visible) > .video-play-icon {
+    transform: translate(-50%, -50%);
+  }
+  @view-transition {
+    navigation: none;
+  }
 }

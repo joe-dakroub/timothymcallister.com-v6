@@ -38,6 +38,7 @@
       hero: page ? hero(site, page) : null,
       year: new Date().getFullYear(),
       nav: menu(site, here),
+      speculation: speculation(site),
       social: site.socialLinks.map((link) => ({
         url: link.url,
         title: link.title,
@@ -83,9 +84,23 @@
       href,
       label: season ? season[1] : label,
       tag: season ? season[2] : '',
-      external: Boolean(page.link_url),
-      current: !page.link_url && href === here,
+      // `null`, not `''`, so the attribute is dropped rather than left empty.
+      target: page.link_url ? '_blank' : null,
+      rel: page.link_url ? 'noopener' : null,
+      current: !page.link_url && href === here ? 'page' : null,
     };
+  }
+
+  /**
+   * The prerender rules: every page the site publishes, at the URL it publishes
+   * it — `/applause/`, with the slash every link carries. `moderate` starts on
+   * hover or pointerdown, so a visitor who points at a link gets the page
+   * already run, and one who does not costs nothing. A page with `link_url` is
+   * off-site and not ours to prerender.
+   */
+  function speculation(site) {
+    const urls = [...site.pages.values()].filter((page) => !page.link_url).map((page) => urlFor(page)).sort();
+    return { prerender: [{ where: { or: urls.map((href) => ({ href_matches: href })) }, eagerness: 'moderate' }] };
   }
 
   const iconName = (path) => String(path ?? '').split('/').pop()?.replace(/\.svg$/, '') ?? '';
@@ -117,13 +132,16 @@
       home: page.template === 'home',
       // `null`, not `''`: an attribute with a null value is dropped, and an
       // empty `aria-label` on a div exposes a nameless region to a screen reader.
-      alt: found.alt || null,
-      role: found.alt ? 'img' : null,
+      // On its own element, not the hero's: `role="img"` makes every child
+      // presentational, and the hero holds the quotes and the jump links.
+      alt: found.alt || '',
       // v5's hero quote, `figure` with its links stripped: the quote sits over a
       // photograph with no room for a trailing "Full review". Stripped means the
       // whole link, text and all — dropping only the tags left the words behind,
       // on four concerto pages.
-      quotes: quotes.map((quote) => ({ ...figure(quote, { stripLinks: true }), title: quote.title })),
+      // The first is shown in the markup, so it is on screen from the first
+      // paint rather than when the rotator runs.
+      quotes: quotes.map((quote, i) => ({ ...figure(quote, { stripLinks: true }), title: quote.title, active: i === 0 })),
     };
   }
 </script>
@@ -136,10 +154,15 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="format-detection" content="telephone=no" />
+<!-- The site is dark, so the browser's own parts — scrollbars, the noscript
+     audio controls, the canvas before first paint — are drawn dark too. The
+     light sections say `light` in the stylesheet. -->
+<meta name="color-scheme" content="dark" />
 <meta name="description" content="${site.name}" />
 
-<link rel="preload" href="/fonts/eb-garamond-roman-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<link rel="preload" href="/fonts/eb-garamond-italic-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- Inter only: it is the header, the first thing on every page. EB Garamond
+     starts from the stylesheet, and at the head of the queue it competed with
+     the hero photograph for a phone's bandwidth. -->
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <!-- No <link> for the site stylesheet: `transclude.config.js` names it, so the
      build hashes it, compresses it and links it itself. It used to be a file in
@@ -155,6 +178,10 @@
 <link if="hero" rel="preload" as="image" href="${hero.sm}" media="(max-width: 47.999em)" fetchpriority="high" />
 <link if="hero" rel="preload" as="image" href="${hero.md}" media="(min-width: 48em) and (max-width: 89.999em)" fetchpriority="high" />
 <link if="hero" rel="preload" as="image" href="${hero.lg}" media="(min-width: 90em)" fetchpriority="high" />
+<!-- A view transition waits until the hero is parsed, so it does not reveal a
+     page that is still arriving. The hero ends before <main>; a page as long
+     as /performances/ is not held for the rest. -->
+<link if="hero" rel="expect" href="#hero" blocking="render" />
 
 <!-- `head`, so it lands in <head> and is listening before a view transition can
      reject. It suppresses the AbortError the View Transitions API throws on its
@@ -165,84 +192,92 @@
 <script head async src="/js/view-transitions-fix.js"></script>
 <link rel="apple-touch-icon" href="/images/icon-180.png" />
 
-<div class="site-menu-backdrop" aria-hidden="true"></div>
+<a class="skip-link" href="#site-wrapper">Skip to content</a>
 
 <header class="site-header" id="site-header">
-  <nav class="site-nav" aria-label="Primary">
+  <div class="site-nav">
     <p class="site-logo" id="logo"><a href="/">${site.header}</a></p>
-    <button class="menu-toggle" id="menu-open" aria-expanded="false" aria-controls="menu">
+    <button class="menu-toggle" id="menu-open" type="button" aria-expanded="false" aria-controls="menu">
       <span class="label">Menu</span>
       <svg-icon name="menu"></svg-icon>
     </button>
-  </nav>
+  </div>
 </header>
 
-<nav class="site-menu" id="menu" aria-label="Site navigation" aria-hidden="true" inert>
-  <div class="menu-head">
-    <button class="menu-close" id="menu-close" aria-label="Close menu">
-      <span class="label">Close</span>
-      <svg-icon name="close"></svg-icon>
-    </button>
-  </div>
-
-  <ul class="menu-list">
-    <li each="entry of nav" key="entry.href" class="nav-row">
-      <details if="entry.children.length" class="nav-group" open="${entry.open}">
-        <summary>
-          <span class="label">${entry.label}</span>
-          <svg-icon name="down-arrow" class="chevron"></svg-icon>
-        </summary>
-        <ul>
-          <li each="child of entry.children" key="child.href" class="nav-row">
-            <a
-              class="nav-link nav-link--indent"
-              href="${child.href}"
-              target="${child.external ? '_blank' : ''}"
-              aria-current="${child.current ? 'true' : ''}"
-              >${child.label} <small if="child.tag" class="nav-tag">${child.tag}</small></a
-            >
-          </li>
-        </ul>
-      </details>
-
-      <a
-        else
-        class="nav-link"
-        href="${entry.href}"
-        target="${entry.external ? '_blank' : ''}"
-        aria-current="${entry.current ? 'true' : ''}"
-        >${entry.label} <small if="entry.tag" class="nav-tag">${entry.tag}</small></a
-      >
-    </li>
-  </ul>
-
-  <div class="menu-foot">
-    <span class="footer-label">Follow</span>
-    <div class="social-strip">
-      <a
-        each="link of social"
-        key="link.url"
-        class="social-link"
-        href="${link.url}"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <svg-icon name="${link.icon}"></svg-icon>
-        <span class="visually-hidden">${link.title}</span>
-      </a>
+<!-- A modal dialog: the browser traps focus in it, makes the page behind it
+     inert, closes it on Escape and — with `closedby="any"` — on a tap outside,
+     and gives focus back to the button when it closes. -->
+<dialog class="site-menu" id="menu" aria-label="Menu" closedby="any">
+  <nav class="site-menu-nav" aria-label="Site">
+    <div class="menu-head">
+      <button class="menu-close" id="menu-close" type="button" aria-label="Close menu" autofocus>
+        <span class="label">Close</span>
+        <svg-icon name="close"></svg-icon>
+      </button>
     </div>
-  </div>
-</nav>
 
-<div
+    <ul class="menu-list">
+      <li each="entry of nav" key="entry.href" class="nav-row">
+        <details if="entry.children.length" class="nav-group" open="${entry.open}">
+          <summary>
+            <span class="label">${entry.label}</span>
+            <svg-icon name="down-arrow" class="chevron"></svg-icon>
+          </summary>
+          <ul>
+            <li each="child of entry.children" key="child.href" class="nav-row">
+              <a
+                class="nav-link nav-link--indent"
+                href="${child.href}"
+                target="${child.target}"
+                rel="${child.rel}"
+                aria-current="${child.current}"
+                >${child.label} <small if="child.tag" class="nav-tag">${child.tag}</small></a
+              >
+            </li>
+          </ul>
+        </details>
+
+        <a
+          else
+          class="nav-link"
+          href="${entry.href}"
+          target="${entry.target}"
+          rel="${entry.rel}"
+          aria-current="${entry.current}"
+          >${entry.label} <small if="entry.tag" class="nav-tag">${entry.tag}</small></a
+        >
+      </li>
+    </ul>
+
+    <div class="menu-foot">
+      <span class="footer-label">Follow</span>
+      <div class="social-strip">
+        <a
+          each="link of social"
+          key="link.url"
+          class="social-link"
+          href="${link.url}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg-icon name="${link.icon}"></svg-icon>
+          <span class="visually-hidden">${link.title}</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+</dialog>
+
+<!-- An <aside>, so what is on the photograph sits in a landmark. -->
+<aside
   if="hero"
   class="hero"
   id="hero"
-  role="${hero.role}"
-  aria-label="${hero.alt}"
+  aria-label="Introduction"
   style="--hero-sm: url('${hero.sm}'); --hero: url('${hero.md}'); --hero-lg: url('${hero.lg}'); background-position: ${hero.position}"
 >
-  <figure each="quote of hero.quotes" key="quote.title" class="quote">
+  <span if="hero.alt" class="hero-alt" role="img" aria-label="${hero.alt}"></span>
+  <figure each="quote of hero.quotes" key="quote.title" class="quote ${quote.active ? 'is-active' : ''}">
     <blockquote>${html(quote.body)}</blockquote>
     <figcaption>
       <!-- The author is the quote's own title. Leaving it out cost every page
@@ -264,9 +299,10 @@
   <a else class="hero-scroll-cue" href="#site-wrapper" aria-label="Scroll to content">
     <svg-icon name="down-arrow"></svg-icon>
   </a>
-</div>
+</aside>
 
-<main class="site-main" id="site-wrapper"><slot></slot></main>
+<!-- `tabindex="-1"` so the skip link moves focus here, not only the scroll. -->
+<main class="site-main" id="site-wrapper" tabindex="-1"><slot></slot></main>
 
 <footer class="site-footer">
   <div class="footer-id">
@@ -289,6 +325,10 @@
       </a>
     </div>
   </div>
+  <!-- Inside markup, because a top-level <script> with no `src` is the page's
+       client entry whatever its type. `json()` is the whole text of the
+       script, which is the one way a value reaches one. -->
+  <script type="speculationrules">${json(speculation)}</script>
 </footer>
 
 <!-- Through the build rather than from public/, like every page's script: a

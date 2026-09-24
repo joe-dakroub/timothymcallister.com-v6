@@ -132,7 +132,7 @@ test("a concerto page shows its composer's bio when there is one to show", () =>
   // the Adolphus Hailstork page never appeared. Blocks whose composer has no
   // bio or portrait still show nothing — a name under a heading says nothing.
   const hailstork = pages.get('/concerto-offerings/adolphus-hailstork/');
-  assert.match(hailstork, /<h3>About the Composer<\/h3>/);
+  assert.match(hailstork, /<h2>About the Composer<\/h2>/);
   assert.match(hailstork, /class="composer-bio"[\s\S]*Adolphus Hailstork/);
 
   const adams = pages.get('/concerto-offerings/john-adams/');
@@ -149,7 +149,13 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self' 'inline-speculation-rules'/);
   assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
   assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
-  assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  assert.match(res.headers.get('permissions-policy') ?? '', /^camera=\(\), microphone=\(\), geolocation=\(\), /);
+  assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin');
+  // Violations are reported, and the stricter policy runs beside the enforced
+  // one in report-only, so its reports come before it is enforced.
+  assert.match(res.headers.get('content-security-policy') ?? '', /report-to default/);
+  assert.match(res.headers.get('content-security-policy-report-only') ?? '', /require-trusted-types-for 'script'/);
+  assert.equal(res.headers.get('reporting-endpoints'), 'default="/reports"');
   // Web Analytics is off, so its hosts are not allowed either.
   assert.doesNotMatch(res.headers.get('content-security-policy') ?? '', /cloudflareinsights/);
 
@@ -180,4 +186,60 @@ test('no link is only "More" or "here" to a screen reader', () => {
       assert.ok(!vague.has(words), `${url} has a link that reads only "${words}"`);
     }
   }
+});
+
+test('a report is accepted and logged without its query', async () => {
+  const { app } = await import('@transclude/core/production');
+  const logged = [];
+  const log = console.log;
+  console.log = (line) => logged.push(line);
+  try {
+    const res = await app.request('http://localhost/reports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/reports+json' },
+      body: JSON.stringify([{ type: 'csp-violation', url: 'https://timothymcallister.com/biography/?q=secret#x', body: { blockedURL: 'inline' } }]),
+    });
+    assert.equal(res.status, 204);
+  } finally {
+    console.log = log;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /https:\/\/timothymcallister\.com\/biography\//);
+  assert.doesNotMatch(logged[0], /secret/);
+});
+
+test('every page is prerendered from the URL its links use', () => {
+  // The framework's rules matched `/applause`, and every link is `/applause/`,
+  // so only `/` was ever prerendered.
+  for (const [url, html] of pages) {
+    const rules = JSON.parse(/<script type="speculationrules">([^<]*)<\/script>/.exec(html)?.[1] ?? 'null');
+    assert.ok(rules, `${url} has no speculation rules`);
+    const hrefs = rules.prerender[0].where.or.map((rule) => rule.href_matches);
+    assert.deepEqual(hrefs.sort(), [...pages.keys()].sort(), `${url} prerenders the pages the site publishes`);
+  }
+});
+
+test('the menu is a dialog, and the chrome says what the audit asked', () => {
+  for (const [url, html] of pages) {
+    assert.match(html, /<dialog class="site-menu" id="menu"[^>]*closedby="any"/, `${url} menu`);
+    assert.match(html, /<a class="skip-link" href="#site-wrapper">/, `${url} skip link`);
+    assert.match(html, /<meta name="color-scheme" content="dark"/, `${url} color scheme`);
+    // An empty attribute is noise: a null drops it.
+    assert.doesNotMatch(html, /\s(?:target|aria-current)=""/, `${url} has an empty attribute`);
+    for (const [tag] of html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) {
+      assert.match(tag, /\srel="[^"]*noopener/, `${url}: ${tag.slice(0, 80)}`);
+    }
+  }
+});
+
+test('below-the-fold photos wait, and no row repeats its place as JSON', () => {
+  const photos = pages.get('/photos-info/');
+  for (const [tag] of photos.matchAll(/<img\b[^>]*>/g)) assert.match(tag, /loading="lazy"/);
+  // Nine photos, two links each, and no two links with one name.
+  const names = [...photos.matchAll(/class="download-pill"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(names).size, names.length);
+
+  const list = pages.get('/performances/');
+  assert.doesNotMatch(list, /data-payload=|data-latitude=/);
+  assert.match(list, /<article[^>]*\sdata-lat="/);
 });

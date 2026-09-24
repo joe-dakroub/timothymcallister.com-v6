@@ -46,9 +46,11 @@
           key="group.year"
           class="premiere-group"
           id="year-${group.year}"
-          aria-labelledby="year-${group.year}-heading"
         >
-          <h2 id="year-${group.year}-heading">${group.year}</h2>
+          <!-- A section named by aria-labelledby is a region landmark, and
+               thirty-one of them buried the page's real ones. The heading
+               already starts the section. -->
+          <h2>${group.year}</h2>
           <ul>
             <li each="premiere of group.items" key="premiere.title" class="premiere-entry">
               <span if="premiere.category" class="category-tag">${premiere.category}</span>

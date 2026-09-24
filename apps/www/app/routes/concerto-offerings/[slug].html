@@ -68,12 +68,15 @@
       </dl>
     </div>
 
+    <!-- Each block's heading is an h2, a section of the page beside Booking
+         Information, and what the block lists under it is an h3. They were h3
+         under Booking Information, which put every block inside it. -->
     <div class="optional-blocks">
       <div class="repeat" each="block of blocks" key="block.type">
         <!-- Video highlights. A lone clip renders inline; two or more pack into a
              grid, which is what merging consecutive video blocks was for. -->
         <div if="block.type === 'video'" class="video-block">
-          <h3 if="block.first">Video Highlights</h3>
+          <h2 if="block.first">Video Highlights</h2>
           <div class="${block.grid ? 'video-grid' : ''}">
             <button
               each="clip of block.videos"
@@ -81,7 +84,8 @@
               class="video-facade"
               type="button"
               data-video-id="${clip.id}"
-              aria-label="Play video highlight"
+              data-title="${clip.title}"
+              aria-label="Play video: ${clip.title}"
             >
               <img src="${clip.thumbnail}" srcset="${clip.srcset}" sizes="(min-width: 64em) 60rem, calc(100vw - 3rem)" alt="" loading="lazy" width="1280" height="720" />
               <span class="video-play-icon" aria-hidden="true">
@@ -98,7 +102,7 @@
         </div>
 
         <div else-if="block.type === 'quotes'" class="quotes-block">
-          <h3>${block.heading}</h3>
+          <h2>${block.heading}</h2>
           <div class="repeat" each="section of block.sections" key="section.grid.length">
             <figure if="section.pull" class="pull-quote">
               <span class="mark" aria-hidden="true">“</span>
@@ -123,17 +127,17 @@
         </div>
 
         <div else-if="block.type === 'external_links'" class="external-links">
-          <h3>Interviews &amp; Features</h3>
+          <h2>Interviews &amp; Features</h2>
           <ul>
             <li each="link of block.links" key="link.url">
-              <a class="ext-link" href="${link.url}" target="_blank">${link.title}</a>
+              <a class="ext-link" href="${link.url}" target="_blank" rel="noopener">${link.title}</a>
               <span if="link.citation" class="citation">${html(link.citation)}</span>
             </li>
           </ul>
         </div>
 
         <div else-if="block.type === 'recordings'" class="recordings-block">
-          <h3>${block.heading}</h3>
+          <h2>${block.heading}</h2>
           <article each="recording of block.recordings" key="recording.slug" class="recording-card">
             <div class="cover">
               <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, calc(100vw - 3rem)" width="800" height="800" />
@@ -179,7 +183,7 @@
         <!-- The composer's bio. The same markup Project Encore uses, without its
              `.container`: a concerto page's blocks are already in one. -->
         <div else-if="block.type === 'composer_performer_biographies'" class="composer-bios">
-          <h3>${block.heading}</h3>
+          <h2>${block.heading}</h2>
           <ul class="composer-bios-list">
             <li each="composer of block.composers" key="composer.title">
               <article class="composer-bio">

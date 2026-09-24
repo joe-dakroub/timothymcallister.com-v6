@@ -1,15 +1,16 @@
 // Performances page — fullscreen Google Maps with year filtering.
 //
-// Inputs (provided by the build step via the #map-bootstrap data island):
-//   performances — array of { slug, title, date, venue, lat, lng }
-//   mapsKey      — public Google Maps JS key
-//   mapsMapId    — optional Cloud-styled Map ID
+// Inputs (on #map-bootstrap, as data attributes):
+//   data-maps-key      — public Google Maps JS key
+//   data-maps-map-id   — optional Cloud-styled Map ID
 //
 // DOM:
 //   #performances-map  — root container
 //   #map-canvas        — div the map renders into
 //   #performance-list  — <ol> of rendered performance items (each has
-//                        data-slug, data-year, data-lat, data-lng)
+//                        data-slug and data-year, and data-lat and data-lng
+//                        when it has a place). The markers are read from
+//                        these rows: the list already carries every field.
 //   #year-selector     — <nav> of year chips driving the filter
 //
 // Pin grouping: performances sharing identical (lat,lng) collapse to a
@@ -21,6 +22,9 @@ const $map        = document.getElementById("map-canvas")
 const $list       = document.getElementById("performance-list")
 const $year       = document.getElementById("year-selector")
 const $container  = document.getElementById("performances-map")
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
+const smooth = () => (reduceMotion.matches ? "instant" : "smooth")
 
 const DEFAULT_CENTER = { lat: 42.2780, lng: -83.7382 }
 const MAP_TYPE_ID    = "custom_style"
@@ -61,21 +65,28 @@ let infoWindow = null
 let activeMarker = null
 let markersByVenueKey = new Map()  // venueKey -> google.maps.marker.AdvancedMarkerElement
 
-// Read the build-emitted bootstrap once at startup. CSP forbids inline
-// scripts, so the build writes a JSON data island in <head>; this script
-// parses it. Missing/malformed → empty bootstrap so the page degrades
-// gracefully (sidebar still renders from the server-rendered HTML).
+// The key and the map id, which the build writes as attributes. A page with
+// neither still lists its performances; it only has no map.
 const bootstrap = (() => {
   const el = document.getElementById("map-bootstrap")
-  if (!el) return {}
-  // An attribute rather than script text: the page's template escapes attribute
-  // values, so nothing in the data can close the tag it sits in.
-  try { return JSON.parse(el.dataset.payload ?? el.textContent) ?? {} }
-  catch { return {} }
+  return { mapsKey: el?.dataset.mapsKey ?? "", mapsMapId: el?.dataset.mapsMapId ?? "" }
 })()
 
 const venueKey = (p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`
-const allPerformances = () => bootstrap.performances ?? []
+
+// Every performance with a place, read once from the list. The page used to
+// carry the same fields a second time as a JSON attribute — 277 KB on
+// /performances/ that the rows already said.
+let performances = null
+function allPerformances() {
+  performances ??= Array.from($list?.querySelectorAll("article[data-lat]") ?? [], (el) => ({
+    date: el.querySelector("time[datetime]")?.getAttribute("datetime") ?? "",
+    venue: el.querySelector(".p-location")?.textContent.trim() ?? "",
+    lat: parseFloat(el.dataset.lat ?? ""),
+    lng: parseFloat(el.dataset.lng ?? ""),
+  })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+  return performances
+}
 
 // URL param wins; otherwise default to today's year so the map and sidebar
 // populate immediately on first visit.
@@ -88,9 +99,7 @@ function yearWasExplicit() {
 }
 
 function performancesForYear(year) {
-  return allPerformances().filter((p) =>
-    p.date && p.date.startsWith(String(year)) && p.lat != null && p.lng != null,
-  )
+  return allPerformances().filter((p) => p.date.startsWith(String(year)))
 }
 
 function groupByVenue(performances) {
@@ -187,13 +196,19 @@ function openInfoForArticle(article, marker) {
   activeMarker = marker
 }
 
+// Other years are `hidden="until-found"` where the browser has it, so a
+// find in page still reaches them: the browser fires `beforematch` on the
+// row, and the listener below switches the page to that row's year.
+const UNTIL_FOUND = "onbeforematch" in document.body
+
 function applyYearFilter(year) {
   if (!$list) return
+  const hide = UNTIL_FOUND ? "until-found" : true
   for (const item of $list.querySelectorAll("[data-year]")) {
     const match = !!year && item.dataset.year === String(year)
-    item.hidden = !match
+    item.hidden = match ? false : hide
     const li = item.closest("li")
-    if (li) li.hidden = !match
+    if (li) li.hidden = match ? false : hide
   }
 }
 
@@ -220,7 +235,7 @@ function findCurrentOrNextArticle() {
 
 function scrollPerformancesIntoView() {
   if (!$container) return
-  $container.scrollIntoView({ behavior: "smooth", block: "start" })
+  $container.scrollIntoView({ behavior: smooth(), block: "start" })
 }
 
 function clearMarkers() {
@@ -271,6 +286,8 @@ function syncSidebarToYear({ scroll = false } = {}) {
     for (const chip of $year.querySelectorAll("a[data-year]")) {
       const is = chip.dataset.year === String(year)
       chip.classList.toggle("is-current", is)
+      if (is) chip.setAttribute("aria-current", "true")
+      else chip.removeAttribute("aria-current")
       if (is) activeChip = chip
     }
     keepChipVisible(activeChip)
@@ -288,7 +305,7 @@ function keepChipVisible(chip) {
   const strip = chip.closest("ol")
   if (!strip || strip.scrollWidth <= strip.clientWidth) return
   const target = chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2
-  strip.scrollTo({ left: Math.max(0, target), behavior: "smooth" })
+  strip.scrollTo({ left: Math.max(0, target), behavior: smooth() })
 }
 
 function selectCurrentOrNext() {
@@ -366,14 +383,30 @@ async function initMap() {
   }
 }
 
+/** Show one year, as a chip does: a history entry, the list, the markers. */
+function showYear(href) {
+  history.pushState({}, "", href)
+  return syncSidebarToYear({ scroll: false })
+}
+
+// Find in page matched a row in another year: show that year.
+if ($list && UNTIL_FOUND) {
+  $list.addEventListener("beforematch", (event) => {
+    const row = event.target instanceof Element ? event.target.closest("li")?.querySelector("[data-year]") : null
+    const year = row instanceof HTMLElement ? row.dataset.year : null
+    if (!year || year === currentYear()) return
+    const found = showYear(`?year=${year}`)
+    if (googleMap) renderMarkers(found)
+  }, true)
+}
+
 // Year chips — push history instead of reloading, then re-render.
 if ($year) {
   $year.addEventListener("click", (event) => {
     const chip = event.target.closest("a[data-year]")
     if (!chip) return
     event.preventDefault()
-    history.pushState({}, "", chip.getAttribute("href"))
-    const year = syncSidebarToYear({ scroll: false })
+    const year = showYear(chip.getAttribute("href"))
     if (googleMap) renderMarkers(year)
     if (!$list) return
     // Current year with a current-or-next event: select it (which
@@ -393,20 +426,22 @@ window.addEventListener("popstate", () => {
   if (googleMap) renderMarkers(year)
 })
 
-// Click an article in the list → open its marker's InfoWindow.
+// Click an article in the list → open its marker's InfoWindow. Only when
+// there is a marker to open: before the map loads, with no key, or for a
+// concert with no place, the click is left alone and the venue link goes to
+// Google Maps as a link should.
 if ($list) {
   $list.addEventListener("click", (event) => {
     const article = event.target.closest("article[data-slug]")
     if (!article) return
-    event.preventDefault()
-    const lat = parseFloat(article.dataset.lat)
-    const lng = parseFloat(article.dataset.lng)
+    const lat = parseFloat(article.dataset.lat ?? "")
+    const lng = parseFloat(article.dataset.lng ?? "")
     if (Number.isNaN(lat) || Number.isNaN(lng)) return
     const marker = markersByVenueKey.get(`${lat.toFixed(6)},${lng.toFixed(6)}`)
-    if (marker) {
-      openInfoForArticle(article, marker)
-      scrollPerformancesIntoView()
-    }
+    if (!marker) return
+    event.preventDefault()
+    openInfoForArticle(article, marker)
+    scrollPerformancesIntoView()
   })
 }
 
@@ -438,7 +473,6 @@ function loadGoogleMaps(opts) {
       const s = document.createElement("script")
       s.src   = `https://maps.googleapis.com/maps/api/js?${params}`
       s.async = true
-      s.nonce = document.querySelector("script[nonce]")?.nonce || ""
       s.onerror = () => reject(new Error(SCRIPT + " could not load."))
       maps[CALLBK] = resolve
       document.head.append(s)
@@ -472,18 +506,29 @@ document.addEventListener("DOMContentLoaded", () => {
   // so it starts a screen before it is scrolled to, and a visitor who never
   // gets that far never fetches it. A year link (`?year=`) scrolls straight to
   // the map, which the observer sees like any other scroll.
-  if (!$map || typeof IntersectionObserver === "undefined") return initMap()
+  //
+  // A prerendered page runs all of this, and fires `load`, for a visitor who
+  // has not opened it yet. The map is a billed load, so nothing starts it until
+  // the page is shown.
+  const whenShown = (fn) => {
+    if (document.prerendering) document.addEventListener("prerenderingchange", fn, { once: true })
+    else fn()
+  }
+  if (!$map || typeof IntersectionObserver === "undefined") return whenShown(initMap)
   let started = false
-  const start = () => {
+  const start = () => whenShown(() => {
     if (started) return
     started = true
     observer.disconnect()
     initMap()
-  }
+  })
   const primary = $map.getBoundingClientRect().top + scrollY < innerHeight * 2
   const observer = new IntersectionObserver((entries) => {
     if (entries.some((entry) => entry.isIntersecting)) start()
   }, { rootMargin: primary ? "0px" : "100% 0px" })
   observer.observe($map)
-  if (primary) addEventListener("load", () => setTimeout(start), { once: true })
+  if (primary) {
+    if (document.readyState === "complete") start()
+    else addEventListener("load", () => setTimeout(start), { once: true })
+  }
 })

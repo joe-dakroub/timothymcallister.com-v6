@@ -43,11 +43,14 @@ export function video(src) {
     id,
     src,
     // Only when the URL is not a YouTube embed, which none currently are.
-    fallback: id ? '' : `${src}?controls=0`,
+    fallback: id ? '' : src,
     // Replaced by `withStills` with the stills YouTube actually has. This one
     // exists for every video.
     thumbnail: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '',
     srcset: /** @type {string|null} */ (null),
+    // Set by `withStills` from YouTube's own title, so each button and each
+    // player is named for its video rather than all being "Video highlight".
+    title: 'Video highlight',
   };
 }
 
@@ -88,22 +91,46 @@ function stills(id) {
   return probes.get(id);
 }
 
+/** One title lookup per video per build. */
+const titles = new Map();
+
+/**
+ * A video's title, asked of YouTube's oEmbed endpoint at build time, or null
+ * when it does not answer in five seconds — a build with no network still
+ * builds, and names the clip by its place in the block instead.
+ *
+ * @param {string} id
+ * @returns {Promise<string|null>}
+ */
+function titleOf(id) {
+  if (!titles.has(id)) {
+    const watch = `https://www.youtube.com/watch?v=${id}`;
+    titles.set(id, fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, { signal: AbortSignal.timeout(5000) })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => (typeof body?.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() || null : null))
+      .catch(() => null));
+  }
+  return titles.get(id);
+}
+
 /**
  * The same blocks, with every video's thumbnail set to the stills it has: a
- * `srcset` of all of them, and the middle one as `src`.
+ * `srcset` of all of them, and the middle one as `src`. Each video is named
+ * too: its title, or "Video highlight 2 of 4" where YouTube did not say.
  *
  * @template {any[]} T
  * @param {T} blocks what `forPage` returned
  * @returns {Promise<T>}
  */
 export async function withStills(blocks) {
-  const clips = blocks.flatMap((block) => block?.videos ?? []).filter((clip) => clip.id);
-  await Promise.all(clips.map(async (clip) => {
-    const found = await stills(clip.id);
+  const groups = blocks.map((block) => block?.videos ?? []).filter((videos) => videos.length);
+  await Promise.all(groups.flatMap((videos) => videos.map(async (clip, i) => {
+    const [found, title] = clip.id ? await Promise.all([stills(clip.id), titleOf(clip.id)]) : [[], null];
+    clip.title = title ?? (videos.length > 1 ? `Video highlight ${i + 1} of ${videos.length}` : 'Video highlight');
     if (!found.length) return;
     clip.thumbnail = (found.find(([, width]) => width === 480) ?? found[0])[0];
     clip.srcset = found.map(([url, width]) => `${url} ${width}w`).join(', ');
-  }));
+  })));
   return blocks;
 }
 
@@ -216,7 +243,9 @@ function shape(block, { context, assets, first }) {
       : null;
   }
   if (type === 'photo_downloads') {
-    return { type, photos: block.photos.map((key) => photo(key, assets)) };
+    // Numbered, so each photo's two download links have names of their own:
+    // eighteen links shared two names between them.
+    return { type, photos: block.photos.map((key, i) => ({ ...photo(key, assets), number: i + 1 })) };
   }
   if (type === 'composer_performer_biographies') {
     // A composer with no biography and no portrait is only a name, and a block

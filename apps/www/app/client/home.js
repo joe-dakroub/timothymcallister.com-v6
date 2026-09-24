@@ -1,6 +1,8 @@
 // Home page — rotating "Latest news" panels.
-// Respects prefers-reduced-motion, pauses when the tab is hidden,
-// cleans up on pagehide.
+// Respects prefers-reduced-motion, pauses when the tab is hidden or on its
+// Pause button, cleans up on pagehide.
+
+import { pauseButton } from "./rotator.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 // Overlay mode: at md+ the cards stack on top of each other and only
@@ -75,6 +77,7 @@ function toggleNews() {
 
   let index = 0;
   let timerId = null;
+  let paused = false;
 
   items[index].classList.add(activeClass);
   updateRotatorIndex(index);
@@ -92,7 +95,7 @@ function toggleNews() {
   }
 
   function step() {
-    if (document.hidden || focusIsInside()) {
+    if (paused || document.hidden || focusIsInside()) {
       timerId = null;
       return;
     }
@@ -105,19 +108,29 @@ function toggleNews() {
   }
   timerId = setTimeout(step, intervalMs);
 
+  const count = document.querySelector("[data-rotator-count]");
+  if (count) {
+    pauseButton(count, "news", (value) => {
+      paused = value;
+      if (!paused && !timerId && !document.hidden && !focusIsInside()) {
+        timerId = setTimeout(step, intervalMs);
+      }
+    });
+  }
+
   overlayQuery.addEventListener("change", () => syncInert(items));
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || timerId || focusIsInside()) return;
+    if (paused || document.hidden || timerId || focusIsInside()) return;
     timerId = setTimeout(step, intervalMs);
   });
 
   // Resume rotation when focus leaves the rotator.
   document.addEventListener("focusout", () => {
-    if (timerId || document.hidden) return;
+    if (paused || timerId || document.hidden) return;
     // Defer so the new activeElement is in place before checking.
     setTimeout(() => {
-      if (!focusIsInside() && !document.hidden && !timerId) {
+      if (!paused && !focusIsInside() && !document.hidden && !timerId) {
         timerId = setTimeout(step, intervalMs);
       }
     }, 0);

@@ -15,8 +15,13 @@ export default {
   // environment wins.
   port: 1961,
 
-  // Every page is a file, so the browser can be told to fetch the next one.
-  speculate: true,
+  // Off: the layout writes the rules. Every page is a file, so every page may
+  // be prerendered, but the framework matches the paths the build wrote —
+  // `/applause`, with no slash — and every link on the site is `/applause/`. A
+  // URL pattern matches the path exactly, so only `/` was ever prerendered and
+  // the rest fell through to a prefetch. The layout lists each page at the URL
+  // it publishes, from the snapshot, with `urlFor`.
+  speculate: false,
 
   // `ignore`, not `never`. This site has published `/biography/` with the slash
   // for years, and `never` answers every one of those with a 301 — a redirect on
