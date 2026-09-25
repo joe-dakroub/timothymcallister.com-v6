@@ -97,7 +97,8 @@
 
       <section if="news.length" class="recent-news">
         <h2>Recent News</h2>
-        <p class="count" data-rotator-count><span data-rotator-index>1</span> of ${news.length}</p>
+        <!-- A div, not a paragraph: the rotator's controls join this row. -->
+        <div class="count" data-rotator-count><span><span data-rotator-index>1</span> of ${news.length}</span></div>
         <div class="news-rotator" id="latest-news">
           <article each="item of news" key="item.slug" class="news-article">
             <header>

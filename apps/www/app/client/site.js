@@ -5,7 +5,7 @@ const $menu      = document.getElementById("menu")
 const $menuOpen  = document.getElementById("menu-open")
 const $menuClose = document.getElementById("menu-close")
 
-import { pauseButton } from "./rotator.js"
+import { rotator } from "./rotator.js"
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
@@ -197,53 +197,28 @@ function rotateHeroQuotes() {
 
   // The markup shows the first; this is for a page restored from the cache.
   quotes[0].classList.add("is-active")
-  // Nothing to rotate with a lone quote; WCAG 2.2.2 also pins it for
-  // reduced-motion users.
-  if (quotes.length === 1 || reduceMotion.matches) return
+  if (quotes.length === 1) return
 
-  const intervalMs = 8000
-  let timerId = null
-  // Held while the Pause button says so, and while focus is in the hero, so a
-  // keyboard user is not reading a quote as it goes. Not on hover: the hero
-  // fills the first screen, and a resting pointer would stop it for good.
-  let paused = false
-  let focused = false
-  const held = () => paused || focused || document.hidden
-
-  function step() {
-    timerId = null
-    if (held()) return
-    const next = (i + 1) % quotes.length
-    fit(quotes[next])
-    quotes[i].classList.remove("is-active")
-    i = next
-    quotes[i].classList.add("is-active")
-    timerId = setTimeout(step, intervalMs)
-  }
-  function resume() {
-    if (timerId || held()) return
-    timerId = setTimeout(step, intervalMs)
-  }
-  resume()
-
-  pauseButton(hero, "quotes", (value) => { paused = value; resume() })
-  hero.addEventListener("focusin", () => { focused = true })
-  hero.addEventListener("focusout", (e) => {
-    if (e.relatedTarget instanceof Node && hero.contains(e.relatedTarget)) return
-    focused = false
-    resume()
+  // Under the attribution, where the quotes' shared bottom edge keeps them
+  // still while the quotes above change height. `has-controls` lifts the
+  // quotes, and the band under them, to make the room.
+  rotator({
+    root: hero,
+    count: quotes.length,
+    intervalMs: 8000,
+    what: "quotes",
+    one: "Quote",
+    show(next) {
+      fit(quotes[next])
+      quotes[i].classList.remove("is-active")
+      i = next
+      quotes[i].classList.add("is-active")
+    },
+    mount(controls) {
+      hero.append(controls)
+      hero.classList.add("has-controls")
+    },
   })
-
-  // Resume when the user returns to the tab.
-  document.addEventListener("visibilitychange", resume)
-
-  // pagehide is the modern, reliable BFCache-compatible cleanup, and a page
-  // the cache gives back picks up where it was.
-  window.addEventListener("pagehide", () => {
-    if (timerId) clearTimeout(timerId)
-    timerId = null
-  })
-  window.addEventListener("pageshow", resume)
 }
 
 // ---------- Boot ----------

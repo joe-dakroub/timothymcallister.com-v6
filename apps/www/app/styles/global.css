@@ -4681,38 +4681,116 @@ html.hide-site-header .site-logo:focus-within {
   opacity: 1;
 }
 
-/* A rotator's Pause button, made by `app/client/rotator.js`. Text, in the
-   voice of what it sits beside, underlined as the control it is, and at
-   least 24px tall. */
-.rotator-toggle {
-  display: inline-flex;
+/* A rotator's controls, made by `app/client/rotator.js`: Pause, then a step
+   per item. Drawn in the colour of what they sit on — white on the hero,
+   the counter's grey in Recent News — so one set of rules serves both. Each
+   control is at least 24px square to press, however thin its bar. */
+.rotator-controls {
+  display: flex;
   align-items: center;
+  gap: var(--space-2);
+}
+.rotator-toggle,
+.rotator-step {
+  display: grid;
+  place-items: center;
   min-block-size: 1.5rem;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+  min-inline-size: 1.5rem;
+  padding: 0;
+  color: inherit;
 }
-/* On the hero, under the wordmark, where the top band already sets text off
-   the photograph. */
-.hero > .rotator-toggle {
+.rotator-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Exactly the 24px a target needs, so the bars are as short as they can be
+   and still easy to press. */
+.rotator-step {
+  inline-size: 1.5rem;
+}
+/* The bar: a track in the text colour at a third, and the fill in the text
+   colour itself. The fill grows across the step's time; its end is what
+   moves the rotator on. */
+.rotator-bar {
+  display: block;
+  inline-size: calc(100% - 0.375rem);
+  block-size: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, currentColor 35%, transparent);
+  overflow: hidden;
+}
+.rotator-fill {
+  display: block;
+  block-size: 100%;
+  background: currentColor;
+  transform-origin: left;
+  scale: 0 1;
+}
+.rotator-step[aria-current] .rotator-fill {
+  scale: 1 1;
+}
+.rotator-controls.is-auto .rotator-step[aria-current] .rotator-fill {
+  animation: rotator-fill var(--rotator-ms) linear both;
+}
+/* As specific as the rule above and after it: the `animation` shorthand
+   resets the play state, so a weaker rule here paused nothing. */
+.rotator-controls.is-auto.is-held .rotator-step[aria-current] .rotator-fill {
+  animation-play-state: paused;
+}
+@keyframes rotator-fill {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+.rotator-step:hover .rotator-bar {
+  background: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+/* On the hero, under the attribution. The quotes share one bottom edge, so
+   the controls hang from it and stay still while a quote above changes
+   height; `--quote-lift` moves the quotes, and the band under them, up by
+   the controls' row. */
+.hero.has-controls {
+  --quote-lift: 1.25rem;
+}
+.hero .quote {
+  bottom: calc(var(--space-12) + var(--quote-lift, 0rem));
+}
+.hero::after {
+  --solid: calc(var(--quote-h) + var(--space-12) + var(--quote-lift, 0rem));
+}
+.hero > .rotator-controls {
   position: absolute;
-  inset-block-start: calc(var(--header-height) + env(safe-area-inset-top));
-  inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+  inset-block-end: calc(var(--space-12) + 0.25rem);
+  /* The quote's own inline padding, less the half-step of space a control
+     carries around its glyph, so the ⏸ lines up with the attribution. */
+  inset-inline-start: calc(max(var(--space-8), env(safe-area-inset-left)) - 0.375rem);
   z-index: 2;
-  padding-inline: var(--space-2);
-  margin-inline-start: calc(-1 * var(--space-2));
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  gap: var(--space-1);
   color: var(--color-white);
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.6));
 }
-.recent-news > .count > .rotator-toggle {
-  margin-inline-start: var(--space-3);
+
+/* In Recent News, after "1 of 5" in the counter's row. */
+.recent-news > .count {
+  align-items: center;
+  gap: var(--space-4);
+
+  @media (min-width: 48em) {
+    display: flex;
+  }
+}
+
+@media (forced-colors: active) {
+  .rotator-bar {
+    background: none;
+    outline: 1px solid ButtonText;
+  }
+  .rotator-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 /* A concerto page's block headings are h2, as Booking Information is, and
