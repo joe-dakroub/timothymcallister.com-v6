@@ -4,9 +4,18 @@
   // Light DOM: the stylesheet already targets `.theme-toggle button`, and there
   // is nothing here worth hiding behind a shadow root.
   //
+  // Two states, not three: the system's scheme, or the other one, pinned. A
+  // Light, Auto and Dark picker always had two buttons that looked the same,
+  // and a switch is a comfort adjustment — "too bright right now" — not a
+  // setting for a problem nobody has yet (the dark-mode guide). The second
+  // button offers whichever scheme the system is not using; once chosen, that
+  // exact scheme is pinned, so a system that changes later does not change the
+  // CMS under the editor.
+  //
   // The choice is applied to <html> rather than kept in here, because the
   // stylesheet keys off `[data-theme]` at the root. An inline script in the head
-  // reads the same key before first paint, so there is no flash.
+  // reads the same key before first paint, so there is no flash. A `light` or
+  // `dark` stored by the old three-button picker is a pin, and still works.
   const KEY = 'theme';
 
   export const prototype = {
@@ -15,11 +24,42 @@
       // server imports it to render the element. A `document` at the top level
       // is a build that fails with `document is not defined`.
       const root = document.documentElement;
+      const system = window.matchMedia('(prefers-color-scheme: dark)');
+      const other = /** @type {HTMLElement|null} */ (this.querySelector('[data-theme-other]'));
 
-      /** @param {string} value */
-      const apply = (value) => {
+      /** @returns {'light'|'dark'|null} */
+      const pinned = () => {
+        const value = localStorage.getItem(KEY);
+        return value === 'light' || value === 'dark' ? value : null;
+      };
+
+      const paint = () => {
+        const pin = pinned();
+        const value = pin ?? 'auto';
+
         if (value === 'auto') delete root.dataset.theme;
         else root.dataset.theme = value;
+
+        // The browser's own controls read the colour scheme, not `data-theme`:
+        // with only the attribute, a select's pop-up, the date picker and the
+        // scrollbars stayed light in the dark theme. The layout's head script
+        // may have added a second meta for a pinned theme, so every one is set.
+        for (const meta of document.querySelectorAll('meta[name="color-scheme"]')) {
+          meta.setAttribute('content', value === 'auto' ? 'light dark' : value);
+        }
+
+        // The second button is the pinned scheme, or the one the system is
+        // not showing.
+        if (other) {
+          const offer = pin ?? (system.matches ? 'light' : 'dark');
+          other.dataset.themeValue = offer;
+          const name = offer === 'dark' ? 'Dark' : 'Light';
+          other.setAttribute('aria-label', name);
+          other.title = name;
+          for (const icon of other.querySelectorAll('svg[data-icon]')) {
+            icon.toggleAttribute('hidden', icon.getAttribute('data-icon') !== offer);
+          }
+        }
 
         for (const button of this.querySelectorAll('button')) {
           const on = button.dataset.themeValue === value;
@@ -37,34 +77,39 @@
           const button = closest(event, 'button[data-theme-value]');
           if (!button) return;
 
+          // The pinned scheme's button, pressed again, goes back to the system.
           const value = button.dataset.themeValue ?? 'auto';
-          if (value === 'auto') localStorage.removeItem(KEY);
+          if (value === 'auto' || value === pinned()) localStorage.removeItem(KEY);
           else localStorage.setItem(KEY, value);
-          apply(value);
+          paint();
         },
         { signal },
       );
 
-      apply(localStorage.getItem(KEY) ?? 'auto');
+      // With nothing pinned, the second button follows the system: when the
+      // system turns dark, what it offers is light.
+      system.addEventListener('change', paint, { signal });
+
+      paint();
     },
   };
 </script>
 
 <div class="theme-toggle" role="group" aria-label="Theme">
-  <button type="button" data-theme-value="light" aria-label="Light" title="Light" aria-pressed="false">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </svg>
-  </button>
-  <button type="button" data-theme-value="auto" aria-label="Auto" title="Auto" aria-pressed="false">
+  <button type="button" data-theme-value="auto" aria-label="Match system" title="Match system" aria-pressed="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
     </svg>
   </button>
-  <button type="button" data-theme-value="dark" aria-label="Dark" title="Dark" aria-pressed="false">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <!-- Dark until the script knows the system's scheme: most systems are light,
+       and without a script there is no choice to make. -->
+  <button type="button" data-theme-other data-theme-value="dark" aria-label="Dark" title="Dark" aria-pressed="false">
+    <svg data-icon="light" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+    <svg data-icon="dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
     </svg>
   </button>

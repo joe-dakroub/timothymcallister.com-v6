@@ -26,6 +26,9 @@
     <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
   </svg>`;
 
+  /** One id prefix per picker on the page, for the ids its rows point at. */
+  let serial = 0;
+
   export const prototype = {
     // The reference picker, in the shape the stylesheet already knows: a
     // `.slug-multi` holding an add-select and a `.slug-multi-list` of chips,
@@ -43,6 +46,7 @@
     // server rendered are still in the form: worse to use, but nothing is lost.
     connected({ signal }) {
       const select = /** @type {HTMLSelectElement} */ (this.querySelector('select'));
+      const uid = `slug-picker-${++serial}`;
 
       // The server's pull inputs are the JavaScript-off form. Read once, then
       // removed: from here the switches are the state, and two sources would
@@ -62,74 +66,146 @@
 
       const add = document.createElement('select');
       add.className = 'slug-multi-add';
-      add.setAttribute('aria-label', `Add ${this.label}`);
+      add.id = `${uid}-add`;
+
+      // The field's `<label for>` names the select this hides, which leaves the
+      // control that replaces it with no name and the label pointing at nothing
+      // anyone can reach. It names the add-select instead while this is here.
+      const labels = [...select.labels];
+      for (const label of labels) label.htmlFor = add.id;
+      if (!labels.length) add.setAttribute('aria-label', `Add ${this.label}`);
 
       const list = document.createElement('ul');
       list.className = 'slug-multi-list';
+      list.setAttribute('aria-label', this.label);
 
-      widget.append(add, list);
+      // What a screen reader hears on each grip after its name, and where a
+      // move from the keyboard is said out loud.
+      const keys = document.createElement('span');
+      keys.id = `${uid}-keys`;
+      keys.hidden = true;
+      keys.textContent = 'Use the up and down arrow keys to move.';
+
+      const status = document.createElement('span');
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+
+      widget.append(add, list, keys, status);
       select.after(widget);
       select.hidden = true;
 
       const options = [...select.options];
       /** @param {string|undefined} value */
       const optionFor = (value) => options.find((o) => o.value === value);
+      /** @param {HTMLOptionElement} option */
+      const titleOf = (option) => option.dataset.title || option.textContent || this.label;
+      const chosen = () => [...select.options].filter((o) => o.selected);
+      const chips = () => /** @type {HTMLLIElement[]} */ ([...list.children]);
 
       const draw = () => {
         // Read live rather than from the snapshot: reordering moves an option in
         // the select, and the submitted order is its document order.
-        const chosen = [...select.options].filter((o) => o.selected);
+        const picked = chosen();
         // A one-item list has nothing to reorder, so it gets no handle — the
         // same rule the old widget used.
-        const reorderable = chosen.length > 1;
+        const reorderable = picked.length > 1;
 
         add.replaceChildren(
           new Option('+ Add…', ''),
           ...options.filter((o) => !o.selected).map((o) => new Option(o.textContent, o.value)),
         );
-        add.disabled = chosen.length === options.length;
+        add.disabled = picked.length === options.length;
 
-        list.replaceChildren(...chosen.map((option) => {
+        list.replaceChildren(...picked.map((option, index) => {
           const li = document.createElement('li');
           li.dataset.value = option.value;
 
           const on = pulled.has(option.value);
           li.innerHTML =
-            `${reorderable ? `<span class="slug-multi-grip" aria-hidden="true">${GRIP}</span>` : ''}
+            `${reorderable ? `<button type="button" class="slug-multi-grip">${GRIP}</button>` : ''}
              <span class="slug-multi-label"></span>
              ${this.pullname ? `<label class="slug-multi-pull" title="${this.pulllabel}">
-               <input type="checkbox" class="slug-multi-pull-input"${on ? ' checked' : ''} aria-label="${this.pulllabel}">
+               <input type="checkbox" class="slug-multi-pull-input"${on ? ' checked' : ''}>
                <span class="slug-multi-pull-track" aria-hidden="true"></span>
              </label>` : ''}
              ${this.editbase ? `<a class="slug-multi-edit" href="${this.editbase}${encodeURIComponent(option.value)}"
-               target="_blank" rel="noopener" aria-label="Edit">${PENCIL}</a>` : ''}
-             <button type="button" class="slug-multi-remove" aria-label="Remove">${CROSS}</button>`;
+               target="_blank" rel="noopener">${PENCIL}</a>` : ''}
+             <button type="button" class="slug-multi-remove">${CROSS}</button>`;
 
           // The option's own text is the label a dropdown needs — `Anne Midgette
           // — “…”`. A chosen row has the width for two lines, so it draws the
           // parts the option carries and falls back to the text for the pickers
           // whose options have no hint.
+          const title = titleOf(option);
           const label = /** @type {HTMLElement} */ (li.querySelector('.slug-multi-label'));
-          label.textContent = option.dataset.title || option.textContent;
+          label.textContent = title;
           if (option.dataset.hint) {
             const hint = document.createElement('span');
             hint.className = 'slug-multi-hint';
+            hint.id = `${uid}-hint-${index}`;
             hint.textContent = option.dataset.hint;
             label.append(hint);
           }
 
+          // Every row has the same three controls, so each carries its row's
+          // name — "Remove Anne Midgette", not "Remove" eight times. Set as
+          // attributes rather than written into the markup above, so a title
+          // with a quote in it cannot end the attribute. Two quotes can share a
+          // source, so the start of the quote is each control's description.
+          /**
+           * @param {string} selector
+           * @param {string} text
+           */
+          const nameControl = (selector, text) => {
+            const control = li.querySelector(selector);
+            if (!control) return;
+            control.setAttribute('aria-label', text);
+            if (option.dataset.hint) control.setAttribute('aria-describedby', `${uid}-hint-${index}`);
+          };
+          nameControl('.slug-multi-remove', `Remove ${title}`);
+          nameControl('.slug-multi-edit', `Edit ${title} (opens in a new tab)`);
+          nameControl('.slug-multi-pull-input', `${this.pulllabel}: ${title}`);
+          const grip = li.querySelector('.slug-multi-grip');
+          grip?.setAttribute('aria-label', `Move ${title}`);
+          grip?.setAttribute('aria-describedby', keys.id);
+
           // The flag rides in the row it belongs to, so removing the row removes
           // it.
-          if (this.pullname && on) {
-            const flag = document.createElement('input');
-            flag.type = 'hidden';
-            flag.name = this.pullname;
-            flag.value = option.value;
-            li.append(flag);
-          }
+          if (this.pullname && on) li.append(flag(option.value));
 
           return li;
         }));
+      };
+
+      /** @param {string} value */
+      const flag = (value) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = this.pullname;
+        input.value = value;
+        return input;
+      };
+
+      /**
+       * Move a chip beside another and its option beside that one's option,
+       * which is the order that submits. `moveBefore` keeps the focus on a grip
+       * that moves; the fallback drops it, and the caller puts it back.
+       *
+       * @param {HTMLElement} li
+       * @param {HTMLElement} other
+       * @param {boolean} after
+       */
+      const place = (li, other, after) => {
+        const moved = optionFor(li.dataset.value);
+        const beside = optionFor(other.dataset.value);
+        if (!moved || !beside) return;
+        if (after) beside.after(moved);
+        else beside.before(moved);
+
+        const ref = after ? other.nextElementSibling : other;
+        const host = /** @type {any} */ (list);
+        if (typeof host.moveBefore === 'function') host.moveBefore(li, ref);
+        else list.insertBefore(li, ref);
       };
 
       add.addEventListener(
@@ -156,42 +232,91 @@
           const li = button?.closest('li');
           if (!li) return;
 
+          const at = chips().indexOf(li);
           const option = optionFor(li.dataset.value);
           if (option) option.selected = false;
           draw();
+
+          // The row and the button that had the focus are gone. The next row's
+          // Remove takes it, else the one before, else the add-select — never
+          // the body, which would send a keyboard back to the top of the page.
+          const rest = chips();
+          const next = /** @type {HTMLElement|null} */ ((rest[at] ?? rest[at - 1])?.querySelector('.slug-multi-remove') ?? null);
+          (next ?? add).focus();
+          status.textContent = `${option ? titleOf(option) : this.label} removed.`;
         },
         { signal },
       );
 
+      // The switch changes one hidden input in its own row. Nothing else on
+      // screen depends on it, so nothing is redrawn and the focus stays on the
+      // switch.
       widget.addEventListener(
         'change',
         (event) => {
           const input = /** @type {HTMLInputElement} */ (target(event));
           if (!input.matches('.slug-multi-pull-input')) return;
-          const value = input.closest('li')?.dataset.value;
-          if (!value) return;
+          const li = input.closest('li');
+          const value = li?.dataset.value;
+          if (!li || !value) return;
 
-          if (input.checked) pulled.add(value);
-          else pulled.delete(value);
-          draw();
+          if (input.checked) {
+            pulled.add(value);
+            if (!li.querySelector('input[type="hidden"]')) li.append(flag(value));
+          } else {
+            pulled.delete(value);
+            li.querySelector('input[type="hidden"]')?.remove();
+          }
         },
         { signal },
       );
 
-      // Drag to reorder, which moves the `<option>` rather than the row: the
-      // option order is the submitted order, and redrawing from it keeps the two
-      // the same.
+      // The grip's keyboard: up and down move the row one place, and the focus
+      // stays on the grip it moved with.
+      list.addEventListener(
+        'keydown',
+        (event) => {
+          const grip = closest(event, '.slug-multi-grip');
+          const li = grip?.closest('li');
+          if (!grip || !li || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+
+          const up = event.key === 'ArrowUp';
+          const other = /** @type {HTMLElement|null} */ (up ? li.previousElementSibling : li.nextElementSibling);
+          const option = optionFor(li.dataset.value);
+          const title = option ? titleOf(option) : this.label;
+          if (!other) {
+            status.textContent = `${title} is already ${up ? 'first' : 'last'}.`;
+            return;
+          }
+
+          place(li, other, !up);
+          grip.focus();
+          const all = chips();
+          status.textContent = `${title} moved to position ${all.indexOf(li) + 1} of ${all.length}.`;
+        },
+        { signal },
+      );
+
+      // Drag to reorder, which moves the `<option>` as well as the row: the
+      // option order is the submitted order.
       // Pointer events, not HTML5 drag and drop: that API does nothing on a
       // touch screen, so hero quotes could not be reordered on a tablet — the
       // same reason the page tree and the block list moved off it. The grip
       // takes the pointer, and a drop lands before or after the row under it.
-      /** @type {{ li: HTMLElement, over: HTMLElement|null, after: boolean }|null} */
+      /** @type {{ li: HTMLElement, grip: HTMLElement, pointer: number, over: HTMLElement|null, after: boolean }|null} */
       let drag = null;
 
-      const clearMarks = () => {
-        for (const el of list.querySelectorAll('.dragging, .drop-before, .drop-after')) {
-          el.classList.remove('dragging', 'drop-before', 'drop-after');
-        }
+      /** Ends a drag and takes its marks off. */
+      const stop = () => {
+        if (!drag) return null;
+        const ended = drag;
+        drag = null;
+        ended.li.classList.remove('dragging');
+        ended.over?.classList.remove('drop-before', 'drop-after');
+        if (ended.grip.hasPointerCapture?.(ended.pointer)) ended.grip.releasePointerCapture(ended.pointer);
+        return ended;
       };
 
       list.addEventListener(
@@ -199,13 +324,15 @@
         (event) => {
           const grip = closest(event, '.slug-multi-grip');
           const li = grip?.closest('li');
-          if (!grip || !(li instanceof HTMLElement)) return;
+          if (!grip || !(li instanceof HTMLElement) || event.button !== 0) return;
           event.preventDefault();
-          drag = { li, over: null, after: false };
+          drag = { li, grip, pointer: event.pointerId, over: null, after: false };
           li.classList.add('dragging');
           // After the state is set: capture throws for a pointer the browser
           // is not tracking, and a throw before it would leave no drag at all.
-          grip.setPointerCapture(event.pointerId);
+          try {
+            grip.setPointerCapture(event.pointerId);
+          } catch {}
         },
         { signal },
       );
@@ -214,16 +341,25 @@
         'pointermove',
         (event) => {
           if (!drag) return;
+
+          // Reads first, then a write only when the mark moves: a class taken
+          // off before `elementFromPoint` makes the browser lay the page out
+          // again on every move of the pointer.
           const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
-          for (const el of list.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
-          if (!(under instanceof HTMLElement) || under === drag.li || under.parentElement !== list) {
-            drag.over = null;
-            return;
+          /** @type {HTMLElement|null} */
+          let over = null;
+          let after = false;
+          if (under instanceof HTMLElement && under !== drag.li && under.parentElement === list) {
+            const box = under.getBoundingClientRect();
+            over = under;
+            after = event.clientY > box.top + box.height / 2;
           }
-          const box = under.getBoundingClientRect();
-          drag.over = under;
-          drag.after = event.clientY > box.top + box.height / 2;
-          under.classList.add(drag.after ? 'drop-after' : 'drop-before');
+
+          if (over === drag.over && after === drag.after) return;
+          drag.over?.classList.remove('drop-before', 'drop-after');
+          over?.classList.add(after ? 'drop-after' : 'drop-before');
+          drag.over = over;
+          drag.after = after;
         },
         { signal },
       );
@@ -231,28 +367,23 @@
       list.addEventListener(
         'pointerup',
         () => {
-          if (!drag) return;
-          const { li, over, after } = drag;
-          drag = null;
-          clearMarks();
-          if (!over) return;
-
-          // The option moves, not the row: its order is the submitted order.
-          const moved = optionFor(li.dataset.value);
-          const target = optionFor(over.dataset.value);
-          if (!moved || !target) return;
-          if (after) target.after(moved);
-          else target.before(moved);
-          draw();
+          const ended = stop();
+          if (!ended?.over) return;
+          place(ended.li, ended.over, ended.after);
         },
         { signal },
       );
 
-      list.addEventListener(
-        'pointercancel',
-        () => {
-          drag = null;
-          clearMarks();
+      list.addEventListener('pointercancel', () => stop(), { signal });
+
+      // Escape drops the drag where it started. The focus is not on the grip
+      // during a pointer drag, so this listens on the document.
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !drag) return;
+          event.preventDefault();
+          stop();
         },
         { signal },
       );
@@ -264,6 +395,7 @@
       // would otherwise grow a second one.
       return () => {
         widget.remove();
+        for (const label of labels) label.htmlFor = select.id;
         select.hidden = false;
       };
     },

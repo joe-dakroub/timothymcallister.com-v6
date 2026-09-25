@@ -13,81 +13,38 @@
     // that disagreed with the real one on anything neither author had thought
     // about.
     connected({ signal }) {
-      // One modal for the page, however many editors are on it. A `<dialog>` would
-      // be the modern answer, but `.md-modal` is `display: flex` unconditionally —
-      // it would show through a closed dialog — and the point here is that the
-      // stylesheet ports untouched.
-      //
-      // One modal, but the Escape listener is this element's: it goes on
-      // `document`, so it needs the `signal` that only `connected` is handed.
-      function openCheatsheet() {
-        let modal = document.getElementById('md-cheatsheet-modal');
+      // The cheatsheet is a modal `<dialog>`: `showModal()` moves focus into it,
+      // makes the page behind it inert, closes on Escape, and gives focus back
+      // to the button that opened it — four things the `div role="dialog"` it
+      // replaces claimed and did none of. `closedby="any"` closes it from the
+      // backdrop too, and the click check below does the same where the
+      // attribute is not supported yet. The card inside is the ported
+      // `.md-modal-card`, so its rules apply as they were written.
+      const dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog.md-cheatsheet-dialog'));
 
-        if (!modal) {
-          modal = document.createElement('div');
-          modal.id = 'md-cheatsheet-modal';
-          modal.className = 'md-modal';
-          modal.innerHTML = `
-            <div class="md-modal-card" role="dialog" aria-modal="true" aria-label="Markdown Cheatsheet">
-              <button type="button" class="md-modal-close" aria-label="Close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>
-                </svg>
-              </button>
-              <h2>Markdown Cheatsheet</h2>
-              <p>Markdown is a text-to-HTML markup syntax. Write using a plain, easy-to-read format that converts to valid HTML.</p>
-              <h3>Headers</h3>
-              <pre><code># Heading 1
-    ## Heading 2
-    ### Heading 3</code></pre>
-              <h3>Bold &amp; Italic</h3>
-              <pre><code>You can make things *emphasized*, **bold**, or _**both**_.</code></pre>
-              <h3>Links</h3>
-              <pre><code>This is an [example link](http://example.com).</code></pre>
-              <h3>Lists</h3>
-              <pre><code>- An unordered list item
-    - Another item
-
-    1. An ordered list
-    2. Another step</code></pre>
-              <h3>Quotes</h3>
-              <pre><code>&gt; A blockquote line.</code></pre>
-              <h3>Horizontal rule</h3>
-              <pre><code>---</code></pre>
-            </div>`;
-
-          document.body.append(modal);
-          modal.addEventListener('click', (event) => {
-            if (event.target === modal || closest(event, '.md-modal-close')) close();
-          });
-        }
-
-        modal.hidden = false;
-        document.body.classList.add('md-modal-open');
-        document.addEventListener('keydown', escape, { signal });
-      }
-
-      function close() {
-        const modal = document.getElementById('md-cheatsheet-modal');
-        if (modal) modal.hidden = true;
-        document.body.classList.remove('md-modal-open');
-        document.removeEventListener('keydown', escape);
-      }
-
-      /** @param {KeyboardEvent} event */
-      function escape(event) {
-        if (event.key === 'Escape') close();
-      }
+      dialog.addEventListener(
+        'click',
+        (event) => {
+          // The card fills the dialog, so a click on the dialog itself is a
+          // click on the backdrop.
+          if (event.target === dialog) dialog.close();
+        },
+        { signal },
+      );
+      // `md-modal-open` stops the page scrolling under the card, as the ported
+      // rule has always said. Cleared on every close, however it closed.
+      dialog.addEventListener('close', () => document.body.classList.remove('md-modal-open'), { signal });
 
       const textarea = /** @type {HTMLTextAreaElement} */ (this.querySelector('textarea'));
       const editor = /** @type {HTMLElement} */ (this.querySelector('.md-editor'));
       const preview = /** @type {HTMLElement} */ (this.querySelector('.md-preview'));
 
-      // Before the cheatsheet link, not at the end: the old editor's order is
+      // Before the cheatsheet button, not at the end: the old editor's order is
       // toolbar, textarea, preview, cheatsheet, and the stylesheet counts on it.
       /** @type {HTMLElement} */ (this.querySelector('.md-cheatsheet')).before(textarea, preview);
 
       const tabs = [...this.querySelectorAll('.md-tab')];
+      const fullscreen = /** @type {HTMLElement} */ (this.querySelector('[data-md-action="fullscreen"]'));
       /** @type {AbortController|null} */
       let inflight = null;
 
@@ -131,6 +88,7 @@
           // nothing was setting it.
           const full = editor.classList.toggle('md-fullscreen');
           document.body.classList.toggle('md-fullscreen-open', full);
+          fullscreen.setAttribute('aria-pressed', String(full));
           return;
         }
 
@@ -146,7 +104,12 @@
           const tab = closest(event, '.md-tab');
           if (tab) {
             const previewing = tab.dataset.mdMode === 'preview';
-            for (const other of tabs) other.classList.toggle('active', other === tab);
+            // The class is what the stylesheet draws; `aria-pressed` is what a
+            // screen reader hears, and the two say the same thing.
+            for (const other of tabs) {
+              other.classList.toggle('active', other === tab);
+              other.setAttribute('aria-pressed', String(other === tab));
+            }
             textarea.hidden = previewing;
             preview.hidden = !previewing;
             if (previewing) await render();
@@ -154,8 +117,13 @@
           }
 
           if (closest(event, '.md-cheatsheet')) {
-            event.preventDefault();
-            openCheatsheet();
+            dialog.showModal();
+            document.body.classList.add('md-modal-open');
+            return;
+          }
+
+          if (closest(event, '.md-modal-close')) {
+            dialog.close();
             return;
           }
 
@@ -178,9 +146,13 @@
         { signal },
       );
 
-      // `md-fullscreen-open` is on `<body>`, which outlives this element. If the
-      // editor leaves while it is set, the page is left unable to scroll.
-      return () => document.body.classList.remove('md-fullscreen-open');
+      // `md-fullscreen-open` and `md-modal-open` are on `<body>`, which outlives
+      // this element. If the editor leaves while either is set, the page is
+      // left unable to scroll.
+      return () => {
+        if (dialog.open) dialog.close();
+        document.body.classList.remove('md-fullscreen-open', 'md-modal-open');
+      };
     },
   };
 </script>
@@ -188,8 +160,8 @@
 <div class="md-editor" data-md>
   <div class="md-toolbar">
     <div class="md-tabs">
-      <button type="button" class="md-tab active" data-md-mode="write">Write</button>
-      <button type="button" class="md-tab" data-md-mode="preview">Preview</button>
+      <button type="button" class="md-tab active" data-md-mode="write" aria-pressed="true">Write</button>
+      <button type="button" class="md-tab" data-md-mode="preview" aria-pressed="false">Preview</button>
     </div>
     <div class="md-actions">
       <button type="button" class="md-btn" data-md-action="bold" title="Bold (⌘B)" aria-label="Bold">B</button>
@@ -200,7 +172,7 @@
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
         </svg>
       </button>
-      <button type="button" class="md-btn" data-md-action="fullscreen" title="Fullscreen" aria-label="Fullscreen">
+      <button type="button" class="md-btn" data-md-action="fullscreen" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="4 9 4 4 9 4" /><polyline points="20 9 20 4 15 4" />
           <polyline points="4 15 4 20 9 20" /><polyline points="20 15 20 20 15 20" />
@@ -211,13 +183,47 @@
 
   <div class="md-preview" hidden></div>
 
-  <a class="md-cheatsheet" href="#">
+  <!-- A button: it opens something on this page and goes nowhere. -->
+  <button type="button" class="md-cheatsheet">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M22.27 19.385H1.73A1.73 1.73 0 0 1 0 17.655V6.345a1.73 1.73 0 0 1 1.73-1.73h20.54A1.73 1.73 0 0 1 24 6.345v11.31a1.73 1.73 0 0 1-1.73 1.73zM5.769 15.923v-4.5l2.308 2.885 2.307-2.885v4.5h2.308V8.077h-2.308L8.077 10.961 5.769 8.077H3.462v7.846zM17.232 13.038V8.077h-2.308v4.961h-2.307L16.077 16.5l3.461-3.462z" />
     </svg>
     Markdown Cheatsheet
-  </a>
+  </button>
 </div>
+
+<!-- One per editor, beside the button that opens it. Its buttons are
+     `type="button"`: the editor stands in the entry's form, and a
+     `<form method="dialog">` here would be a form inside a form. -->
+<dialog class="md-cheatsheet-dialog" closedby="any" aria-label="Markdown cheatsheet">
+  <div class="md-modal-card">
+    <button type="button" class="md-modal-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="6" y1="6" x2="18" y2="18" /><line x1="6" y1="18" x2="18" y2="6" />
+      </svg>
+    </button>
+    <h2>Markdown Cheatsheet</h2>
+    <p>Markdown is a text-to-HTML markup syntax. Write using a plain, easy-to-read format that converts to valid HTML.</p>
+    <h3>Headers</h3>
+    <pre><code># Heading 1
+## Heading 2
+### Heading 3</code></pre>
+    <h3>Bold &amp; Italic</h3>
+    <pre><code>You can make things *emphasized*, **bold**, or _**both**_.</code></pre>
+    <h3>Links</h3>
+    <pre><code>This is an [example link](http://example.com).</code></pre>
+    <h3>Lists</h3>
+    <pre><code>- An unordered list item
+- Another item
+
+1. An ordered list
+2. Another step</code></pre>
+    <h3>Quotes</h3>
+    <pre><code>&gt; A blockquote line.</code></pre>
+    <h3>Horizontal rule</h3>
+    <pre><code>---</code></pre>
+  </div>
+</dialog>
 
 <!-- The textarea arrives here and is moved into `.md-editor` above, so the page
      owns the field and this owns only its chrome. -->

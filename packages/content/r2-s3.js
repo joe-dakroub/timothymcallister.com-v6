@@ -62,9 +62,13 @@ export function r2OverS3({ accountId, accessKeyId, secretAccessKey, bucket }) {
       await send(`${origin}/${encodePath(key)}`, {
         method: 'PUT',
         body,
-        headers: options.httpMetadata?.contentType
-          ? { 'content-type': options.httpMetadata.contentType }
-          : undefined,
+        // The binding's `httpMetadata`, as the headers S3 stores it from. The
+        // disposition matters for an SVG, which the media host must hand out
+        // as a download rather than as a page that can run script.
+        headers: Object.fromEntries(Object.entries({
+          'content-type': options.httpMetadata?.contentType,
+          'content-disposition': options.httpMetadata?.contentDisposition,
+        }).filter(([, value]) => value)),
       });
     },
 

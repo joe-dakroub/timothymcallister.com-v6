@@ -60,6 +60,12 @@
 
     return {
       folder,
+      // Where the table is: the caption says which folder it lists.
+      where: folder || 'all folders',
+      // In a field's gallery a file is chosen, not visited: its tile is a
+      // toggle button and its list row has a selection button. On the page
+      // itself both are links to the asset page.
+      picker,
       folders: all,
       q: params.get('q') ?? '',
       view,
@@ -109,13 +115,19 @@
   function describe(object, meta, view, selected) {
     const info = meta.get(object.key) ?? {};
 
+    const name = object.key.split('/').pop() ?? object.key;
+
     return {
       key: object.key,
-      name: object.key.split('/').pop() ?? object.key,
+      name,
       // A string, not a boolean: an attribute interpolated with `false` is
       // dropped the way `checked` is, and `[aria-pressed="true"]` is what the
-      // stylesheet selects on.
+      // stylesheet selects on. Only a picker's controls carry it.
       pressed: object.key === selected ? 'true' : 'false',
+      // Every tile has a ⋯ and every row a selection button, so each is named
+      // after its file: a column of "More actions" says nothing about which.
+      menuLabel: `More actions for ${name}`,
+      selectLabel: `Select ${name}`,
       href: `/media/${object.key}`,
       // 256 in the grid, 128 in the table — the two sizes the old gallery asked
       // for, so the edge keeps caching the same two variants.
@@ -207,20 +219,24 @@
 <title>Media - CMS</title>
 
 <div class="toolbar">
-  <h2>Media</h2>
+  <h1>Media</h1>
 </div>
 
-<p if="error" class="flash err">${error}</p>
-<p if="uploaded" class="flash ok">Uploaded ${uploaded}</p>
-<p if="deleted" class="flash ok">File deleted.</p>
+<p if="error" class="flash err" role="alert" tabindex="-1">${error}</p>
+<p if="uploaded" class="flash ok" role="status">Uploaded ${uploaded}</p>
+<p if="deleted" class="flash ok" role="status">File deleted.</p>
+<!-- What a tile's Delete says, written by `wireTileMenus`. Empty until then. -->
+<div data-tile-status></div>
 
 <div class="media-gallery-card">
 <div class="media-gallery-toolbar">
-  <form method="get" role="search" aria-label="Media">
-    <input type="hidden" name="folder" value="${folder}" />
-    <input type="hidden" name="view" value="${view}" />
-    <input type="search" name="q" value="${q}" placeholder="Search…" aria-label="Search media" autocomplete="off" />
-  </form>
+  <search aria-label="Media">
+    <form method="get">
+      <input type="hidden" name="folder" value="${folder}" />
+      <input type="hidden" name="view" value="${view}" />
+      <input type="search" name="q" value="${q}" placeholder="Search…" aria-label="Search media" autocomplete="off" />
+    </form>
+  </search>
 
   <!-- Picking a folder is the whole of this form, so picking one submits it.
        Show is still here for a browser running no JavaScript; `auto-submit`
@@ -249,7 +265,9 @@
         <line x1="12" y1="3" x2="12" y2="15" />
       </svg>
       Upload
-      <input type="file" name="file" multiple hidden />
+      <!-- Clipped, not `hidden`, so the keyboard can reach it: a hidden input
+           is out of the Tab order and leaves the label unreachable. -->
+      <input type="file" class="upload-input" name="file" multiple />
     </label>
     <button class="btn ghost" type="submit">Send</button>
   </form>
@@ -281,21 +299,30 @@
          player *beside* the link instead of inside it — controls in an anchor
          would choose the file rather than play it. -->
     <div each="item of items" key="item.key" class="media-gallery-cell">
-      <a class="media-gallery-tile" href="${item.href}" data-key="${item.key}" aria-pressed="${item.pressed}">
+      <!-- On the page a tile goes to the file's own page; in a field's gallery
+           it is a toggle, and its state is the one thing it carries. -->
+      <a if="!picker" class="media-gallery-tile" href="${item.href}" data-key="${item.key}">
         <span class="media-gallery-thumb">
           <img if="item.image" src="${item.thumbnail}" alt="${item.alt}" loading="lazy" width="256" height="256" />
           <span else class="media-widget-glyph" data-kind="${item.kind}">${html(item.glyph)}</span>
         </span>
         <span class="media-gallery-name" title="${item.key}">${item.name}</span>
       </a>
-      <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}"></audio>
+      <button else type="button" class="media-gallery-tile" data-key="${item.key}" aria-pressed="${item.pressed}">
+        <span class="media-gallery-thumb">
+          <img if="item.image" src="${item.thumbnail}" alt="${item.alt}" loading="lazy" width="256" height="256" />
+          <span else class="media-widget-glyph" data-kind="${item.kind}">${html(item.glyph)}</span>
+        </span>
+        <span class="media-gallery-name" title="${item.key}">${item.name}</span>
+      </button>
+      <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}" aria-label="${item.name}"></audio>
       <!-- The old tile menu: Edit, Copy URL, Download, Delete. A `<details>`
            opens it with no script; copying and deleting need one, and
            `wireTileMenus` does both. Inside a field's gallery, Edit opens
            in a new tab — navigating away would drop the entry being
            edited. -->
       <details class="media-tile-menu-wrap">
-        <summary class="media-tile-menu-btn" aria-label="More actions">
+        <summary class="media-tile-menu-btn" aria-label="${item.menuLabel}">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
           </svg>
@@ -311,23 +338,31 @@
   </div>
 
   <table else class="entries media-gallery-table">
+    <caption class="sr-only">Files in ${where}</caption>
     <thead>
       <tr>
-        <th></th>
-        <th></th>
-        <th>Name</th>
-        <th if="audible" class="col-audio"><span class="sr-only">Preview</span></th>
-        <th class="col-size">Size</th>
-        <th class="col-uploaded">Uploaded</th>
-        <th></th>
+        <th scope="col"><span class="sr-only">Select</span></th>
+        <th scope="col"><span class="sr-only">Thumbnail</span></th>
+        <th scope="col">Name</th>
+        <th scope="col" if="audible" class="col-audio"><span class="sr-only">Listen</span></th>
+        <th scope="col" class="col-size">Size</th>
+        <th scope="col" class="col-uploaded">Uploaded</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
       </tr>
     </thead>
     <tbody>
-      <tr each="item of items" key="item.key" data-key="${item.key}" aria-pressed="${item.pressed}">
-        <!-- The old list's selection box. It follows the row's `aria-pressed`, so
-             a click in a field's gallery ticks it with nothing redrawn. -->
+      <tr each="item of items" key="item.key" data-key="${item.key}">
+        <!-- The old list's selection box. In a field's gallery it is a real
+             toggle button, and a click anywhere on the row presses it; on the
+             page, where nothing is chosen, it is only the box. -->
         <td class="media-gallery-check-cell">
-          <span class="media-tile-check" aria-hidden="true">
+          <button if="picker" type="button" class="media-gallery-check" aria-pressed="${item.pressed}">
+            <span class="media-tile-check" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 6 5 9 10 3" /></svg>
+            </span>
+            <span class="sr-only">${item.selectLabel}</span>
+          </button>
+          <span else class="media-tile-check" aria-hidden="true">
             <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 6 5 9 10 3" /></svg>
           </span>
         </td>
@@ -335,12 +370,14 @@
           <img if="item.image" src="${item.thumbnail}" alt="${item.alt}" loading="lazy" width="128" height="128" />
           <span else class="media-widget-glyph" data-kind="${item.kind}">${html(item.glyph)}</span>
         </td>
-        <td title="${item.key}"><a href="${item.href}">${item.name}</a></td>
+        <!-- A link on the page. In a gallery the row chooses the file, so a link
+             here would be a control that did something other than it says. -->
+        <td title="${item.key}"><a if="!picker" href="${item.href}">${item.name}</a><span else>${item.name}</span></td>
         <!-- Its own cell, so the players line up down the column rather than
              sitting under names of every length — and outside the anchor, so the
              controls play the file rather than choose it. -->
         <td if="audible" class="col-audio">
-          <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}"></audio>
+          <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}" aria-label="${item.name}"></audio>
         </td>
         <td class="muted col-size">${item.size}</td>
         <td class="muted col-uploaded">${item.when}</td>
@@ -351,7 +388,7 @@
                in a new tab — navigating away would drop the entry being
                edited. -->
           <details class="media-tile-menu-wrap">
-            <summary class="media-tile-menu-btn" aria-label="More actions">
+            <summary class="media-tile-menu-btn" aria-label="${item.menuLabel}">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
               </svg>
@@ -377,9 +414,12 @@
   <div class="pagination" if="paging.show">
     <div class="pagination-info muted">${paging.from}–${paging.to} of ${paging.total}</div>
 
-    <div class="pagination-pages">
+    <!-- The same pager the collection lists draw: a disabled arrow is a
+         disabled button, which a screen reader calls unavailable, where a
+         span with `aria-disabled` and no role was read as a bare arrow. -->
+    <nav class="pagination-pages" aria-label="Pages">
       <a if="paging.previous" class="page-btn" href="${paging.previous}" aria-label="Previous page">←</a>
-      <span else class="page-btn" aria-disabled="true">←</span>
+      <button else class="page-btn" type="button" disabled aria-label="Previous page">←</button>
 
       <span each="p of paging.numbers" key="p.n">
         <span if="p.gap" class="page-gap">…</span>
@@ -388,13 +428,14 @@
           class="page-btn ${p.active ? 'active' : ''}"
           href="${p.href}"
           aria-current="${p.active ? 'page' : 'false'}"
+          aria-label="Page ${p.n}"
           >${p.n}</a
         >
       </span>
 
       <a if="paging.next" class="page-btn" href="${paging.next}" aria-label="Next page">→</a>
-      <span else class="page-btn" aria-disabled="true">→</span>
-    </div>
+      <button else class="page-btn" type="button" disabled aria-label="Next page">→</button>
+    </nav>
 
     <!-- A select, which is what the ported `.pagination-size select` is written
          for, and `auto-submit` makes choosing one the whole interaction. -->

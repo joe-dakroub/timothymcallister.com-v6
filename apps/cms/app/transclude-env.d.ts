@@ -76,7 +76,7 @@ export type FileRowsMembers = {
     signal
   }: {
     signal: any;
-  }): (() => void) | undefined;
+  }): () => void;
 };
 
 /** Properties of `<focal-point>`, from its <script element> block. */
@@ -207,7 +207,7 @@ export type PlaceAutocompleteMembers = {
     signal
   }: {
     signal: any;
-  }): void;
+  }): () => void;
 };
 
 /** Properties of `<row-links>`, from its <script element> block. */
@@ -347,6 +347,7 @@ export type DashboardData = {
   total: any;
   canDeploy: boolean;
   deployed: string;
+  title: string;
 };
 
 /** The `ctx` argument of `media-index`'s <script server> loader. */
@@ -383,6 +384,8 @@ export type MediaIndexContext = {
 /** Data returned by `media-index`'s <script server> block. */
 export type MediaIndexData = {
   folder: string;
+  where: string;
+  picker: boolean;
   folders: any;
   q: string;
   view: string;
@@ -618,6 +621,7 @@ export type CollectionsNameData = {
     }[];
   };
   empty: string;
+  caption: string;
 };
 
 /** Route params for `/collections/:name/:id`. */
@@ -664,7 +668,9 @@ export type CollectionsNameIdData = __Shape<{
   collection: string;
   label: string;
   heading: any;
+  title: string;
   entry: any;
+  slug: any;
   editor: {
     fields: any[];
     venue: any[];
@@ -685,12 +691,14 @@ export type CollectionsNameIdData = __Shape<{
   incoming: any;
   saved: boolean;
   error: string;
+  errorField: string;
 }> | __Shape<{
   found: boolean;
   creating: boolean;
   collection: any;
   label: any;
   heading: string;
+  title: string;
   entry: {
     id: number;
     title: string;
@@ -698,6 +706,7 @@ export type CollectionsNameIdData = __Shape<{
     filename: string;
     published: number;
   };
+  slug: string;
   editor: {
     fields: never[];
     venue: never[];
@@ -714,6 +723,7 @@ export type CollectionsNameIdData = __Shape<{
   incoming: never[];
   saved: boolean;
   error: string;
+  errorField: string;
 }>;
 
 /** Route params for `/media/:key{.+}`. */

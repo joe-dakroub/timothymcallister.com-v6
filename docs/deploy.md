@@ -105,6 +105,16 @@ the version this replaces trusted an unverified header.
 `workers_dev` is `false`. Access is bound to the custom domain, so a
 `*.workers.dev` hostname would be a way past it.
 
+**One path bypasses Access: `POST /reports`.** The CMS sends a report-only
+script policy, and browsers send its violation reports with no credentials, so
+Access refuses them at the edge unless the path is exempt. In Zero Trust →
+Access → Applications, add an application for `cms.timothymcallister.com/reports`
+(and `cms-staging.timothymcallister.com/reports`) with a single **Bypass** policy
+for Everyone. The worker lets that one path through its own guard too; it only
+writes a log line. Once the reports show nothing the CMS needs, the
+`Content-Security-Policy-Report-Only` header in `apps/cms/app/server.js` can
+become `Content-Security-Policy`.
+
 ## Migrations
 
 ```sh

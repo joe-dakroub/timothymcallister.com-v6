@@ -52,7 +52,13 @@ export async function upload(file, folder) {
   // Miniflare's local R2 ("must have a known length") and `fetch` over the S3
   // API, which wants `duplex` for a streamed body. A File is a Blob, which all
   // three take with its size.
-  await (await media()).put(key, file, { httpMetadata: { contentType } });
+  //
+  // An SVG is a document that can run script. Opened on its own at the media
+  // domain — a sibling of the site — it would run there, so it is stored as an
+  // attachment: a browser asked to navigate to one downloads it instead. An
+  // `<img>` ignores the header and draws it as before.
+  const httpMetadata = ext === 'svg' ? { contentType, contentDisposition: 'attachment' } : { contentType };
+  await (await media()).put(key, file, { httpMetadata });
 
   return { key, url: publicUrl(key) };
 }
@@ -106,6 +112,25 @@ export function thumbnailUrl(key, size, focal) {
   const gravity = focalToGravity(focal);
   if (gravity) options.push(`gravity=${gravity}`);
 
+  return `${base.replace(/\/+$/, '')}/${options.join(',')}/${key}`;
+}
+
+/**
+ * The whole image, resized but not cropped: what the focal point is chosen on.
+ * A `thumbnailUrl` is a square already centred on the saved point, so a click on
+ * it was measured against a crop that moved every time the point did. No height
+ * and no gravity, so the picture is the one the site crops from.
+ *
+ * @param {string} key
+ * @param {number} [width]
+ */
+export function previewUrl(key, width = 1280) {
+  if (key.endsWith('.svg')) return publicUrl(key);
+
+  const base = envVar('IMAGE_RESIZE_BASE');
+  if (!base) return publicUrl(key);
+
+  const options = ['fit=scale-down', 'format=auto', 'quality=85', `width=${width}`];
   return `${base.replace(/\/+$/, '')}/${options.join(',')}/${key}`;
 }
 

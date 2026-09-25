@@ -33,9 +33,9 @@
   };
 
   /**
-   * Move one page among its siblings. The drag-and-drop tree comes later; this is
-   * the same operation with buttons, and it is what keeps the page working with
-   * no JavaScript at all.
+   * Save the whole tree's order and nesting, as `page-tree` sends it after a
+   * drag or a move from the keyboard. With no JavaScript the tree is a list of
+   * links and nothing posts here.
    */
   export const POST = async ({ request, after }) => {
     const form = await request.formData();
@@ -65,18 +65,27 @@
 <title>Pages - CMS</title>
 
 <div class="toolbar">
-  <h2>Pages</h2>
-  <!-- What a drag did, said out loud. The buttons reload the page and report
-       through the flash below; a drag never leaves the page, so this is the only
-       place it can say anything. -->
-  <span id="tree-status" class="tree-status muted" aria-live="polite"></span>
+  <h1>Pages</h1>
+  <!-- What a move did, said out loud. A drag or a move from the keyboard never
+       leaves the page, so this is the only place it can say anything — and a
+       failed save leaves its message here rather than reloading it away. -->
+  <span id="tree-status" class="tree-status muted" role="status"></span>
   <a class="btn primary" href="/collections/pages/new">+ New page</a>
 </div>
 
-<p if="error" class="flash err">${error}</p>
+<p if="error" class="flash err" role="alert" tabindex="-1">${error}</p>
+
+<!-- What a screen reader hears on every handle, after its name. Hidden, and
+     still read: a description may point at hidden text. -->
+<p id="tree-hint" hidden>
+  Use the arrow keys to move this page: up and down among its siblings, right to
+  put it inside the page above, left to move it out one level.
+</p>
 
 <page-tree>
-<ul id="tree" fragment class="page-tree">
+<!-- `data-error` is how a refused save reaches the script: the action answers
+     200 with the tree as it was, and the flash above is outside this fragment. -->
+<ul id="tree" fragment class="page-tree" data-error="${error}">
   <li
     each="page of pages"
     key="page.id"
@@ -86,29 +95,39 @@
     data-parent="${page.parent}"
     data-depth="${page.depth}"
     data-home="${page.home}"
-    aria-expanded="${page.children ? 'true' : 'false'}"
   >
     <!-- Home is the root: a placeholder where the handle would be, so its icon
-         lines up with the grips below, and nothing to drag. -->
+         lines up with the grips below, and nothing to move. Every other handle
+         is a button: a pointer drags it, and the arrow keys move the page. -->
     <span if="page.home" class="drag-handle drag-handle-placeholder" aria-hidden="true"></span>
-    <span else class="drag-handle" title="Drag to reorder">
+    <button
+      else
+      type="button"
+      class="drag-handle"
+      aria-label="Move ${page.title}"
+      aria-describedby="tree-hint"
+      title="Drag, or use the arrow keys"
+    >
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         <circle cx="6" cy="4" r="1" /><circle cx="10" cy="4" r="1" />
         <circle cx="6" cy="8" r="1" /><circle cx="10" cy="8" r="1" />
         <circle cx="6" cy="12" r="1" /><circle cx="10" cy="12" r="1" />
       </svg>
-    </span>
+    </button>
     <span if="page.home" class="page-tree-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 11.5 12 4l9 7.5" />
         <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
       </svg>
     </span>
+    <!-- Only a row with children has a state to report, so only its toggle
+         carries `aria-expanded`. -->
     <button
       else-if="page.children"
       type="button"
       class="page-tree-toggle"
-      aria-label="Toggle children"
+      aria-label="Pages under ${page.title}"
+      aria-expanded="true"
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="6 4 10 8 6 12" />

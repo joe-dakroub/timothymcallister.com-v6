@@ -216,6 +216,7 @@ aside.sidebar .sidebar-head h1 {
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
@@ -678,19 +679,6 @@ aside.sidebar h1 a:hover {
 .datetime-field input[type="time"] {
   flex: 0 0 10rem;
 }
-/* Recolour the native date/time picker indicators so they read on the
-   dark surface. Inverts the system glyphs in dark mode. */
-@media (prefers-color-scheme: dark) {
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(1) opacity(0.6);
-  }
-}
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) opacity(0.6);
-}
-
 /* Replace Chrome's native (orange/yellow) focus ring on the calendar
    and clock indicator buttons with our accent. The UA rule is high
    priority so the override carries !important. */
@@ -731,12 +719,6 @@ input[type="time"]::-webkit-datetime-edit-ampm-field:focus {
   line-height: 1.35;
   max-width: 16rem;
 }
-/* Tighten Google's default InfoWindow chrome: the bubble ships with
-   ~12px container padding above the close-button row, which leaves
-   a big gap above the venue label. Trim the container only; the
-   header row (which holds the close button) stays at its natural
-   height so the X doesn't escape the bubble on short content. */
-.gm-style-iw-c { padding-top: 0 !important; }
 main {
   padding: 2rem 2.5rem;
   max-width: 68.75rem;
@@ -790,7 +772,6 @@ h2 {
   -webkit-appearance: none;
 }
 .list-search::-webkit-search-cancel-button {
-  -webkit-appearance: none;
   appearance: none;
   width: 1em;
   height: 1em;
@@ -798,14 +779,10 @@ h2 {
   cursor: pointer;
   opacity: 0.55;
   background: currentColor;
-  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='6' y1='6' x2='18' y2='18'/><line x1='6' y1='18' x2='18' y2='6'/></svg>");
-          mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='6' y1='6' x2='18' y2='18'/><line x1='6' y1='18' x2='18' y2='6'/></svg>");
-  -webkit-mask-repeat: no-repeat;
-          mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-          mask-position: center;
-  -webkit-mask-size: contain;
-          mask-size: contain;
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><line x1='6' y1='6' x2='18' y2='18'/><line x1='6' y1='18' x2='18' y2='6'/></svg>");
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
 }
 .list-search::-webkit-search-cancel-button:hover {
   opacity: 1;
@@ -825,7 +802,6 @@ h2 {
 
 .table-wrap {
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 table.entries {
@@ -1096,7 +1072,6 @@ select {
    opens on tap; the calendar/clock indicator just isn't drawn. */
 input[type="date"],
 input[type="time"] {
-  -webkit-appearance: none;
   appearance: none;
   -webkit-min-logical-width: 0;
 }
@@ -1376,15 +1351,11 @@ body.md-modal-open {
 select,
 .parent-select {
   appearance: none;
-  -webkit-appearance: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
   background-repeat: no-repeat;
   background-position: right 0.875rem center;
   background-size: 0.75rem;
   padding-right: 2.25rem;
-}
-select::-ms-expand {
-  display: none;
 }
 
 /* Unified focus indicator across every interactive control. Browser
@@ -2750,10 +2721,13 @@ form.editor .col-side .actions-row {
 /* ------------------------------------------------------------------------
    v6
 
-   The stylesheet above is the one the old admin shipped, unchanged. Everything
-   below is for markup this version emits and that one did not — mostly because
-   pages are server-rendered now and several things that were JavaScript are
-   links and forms instead.
+   The stylesheet above is the one the old admin shipped, unchanged but for the
+   September 2026 audit's removals: the inverted date-picker glyphs, which
+   `color-scheme` below makes wrong, and prefixes every browser has dropped
+   (`-ms-expand`, `-webkit-overflow-scrolling`, the `-webkit-` twins of
+   `appearance` and `mask`). Everything below is for markup this version emits
+   and that one did not — mostly because pages are server-rendered now and
+   several things that were JavaScript are links and forms instead.
    ------------------------------------------------------------------------ */
 
 /* A link in prose — inside a flash message, an asset page — takes the accent.
@@ -3053,13 +3027,6 @@ menu-drawer {
    inside it is what `fieldset#blocks` lays out. */
 block-list {
   display: contents;
-}
-
-/* The old tree nested a `<ul role="group">` per branch and rotated the chevron
-   from `li[aria-expanded="true"] > .page-tree-row > .page-tree-toggle`. This one
-   is flat and the row *is* the `<li>`, so the same rule needs one fewer step. */
-.page-tree > .page-tree-row[aria-expanded='true'] > .page-tree-toggle svg {
-  transform: rotate(90deg);
 }
 
 /* Every field in the CMS, inside the editor's form and outside it. The ported
@@ -3366,32 +3333,6 @@ auto-submit {
   align-items: center;
   display: flex;
   gap: 0.375rem;
-}
-
-/* The players are the browser's own controls, and a UA widget reads
-   `color-scheme` rather than any of the custom properties this sheet sets — so
-   on the dark theme they came out as a pale bar sitting on a dark panel.
-   Declared on the players and not on `:root`, because the root would also
-   re-render the date and time pickers, and the sheet above already darkens
-   those by inverting their glyphs: the two would cancel and leave them light.
-
-   Light last, the way the theme blocks at the top of this file are ordered — an
-   explicit choice has to beat the system preference. */
-@media (prefers-color-scheme: dark) {
-  audio,
-  video {
-    color-scheme: dark;
-  }
-}
-
-[data-theme='dark'] audio,
-[data-theme='dark'] video {
-  color-scheme: dark;
-}
-
-[data-theme='light'] audio,
-[data-theme='light'] video {
-  color-scheme: light;
 }
 
 /* Back, title, Save. `.toolbar` is `justify-content: space-between`, which with
@@ -3707,4 +3648,625 @@ aside.sidebar a.current,
 .media-gallery-cell .media-tile-menu-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------
+   Audit, September 2026 — the Modern Web Guidance guides
+   ------------------------------------------------------------------------ */
+
+/* The theme is custom properties, which no browser-drawn part reads: select
+   pop-ups, date and time pickers, scrollbars, autofill and the players stayed
+   light on the dark theme. `color-scheme` is what they read. Auto follows the
+   system; an explicit choice pins it, in the order the theme blocks at the top
+   use, so the choice beats the system. It replaces two workarounds: the
+   date-picker glyphs inverted by hand, and the players' own `color-scheme`. */
+:root {
+  color-scheme: light dark;
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The select's chevron was one mid-grey stroke on both themes. It takes the
+   muted text colour of each, and in forced colours the native arrow comes
+   back, since a background image is not a colour the system can map. */
+select,
+.parent-select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
+}
+@media (prefers-color-scheme: dark) {
+  select,
+  .parent-select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23cbcbd2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
+  }
+}
+[data-theme="light"] :is(select, .parent-select) {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
+}
+[data-theme="dark"] :is(select, .parent-select) {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23cbcbd2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 4.5 6 7.5 9 4.5'/></svg>");
+}
+
+/* A switch's knob moved by animating `left`, which lays the page out again on
+   every frame. `translate` moves it on the compositor to exactly where `left`
+   put it: the old checked `left` (the track's inside width less 1.3125rem, or
+   0.9375rem on a pull switch) less the resting 0.125rem. */
+.toggle-track::after {
+  transition: translate 150ms ease;
+}
+.toggle input[type="checkbox"]:checked ~ .toggle-track::after {
+  left: 0.125rem;
+  translate: calc(2.75rem - 2px - 1.4375rem) 0;
+}
+.slug-multi-pull-track::after {
+  transition: translate 150ms ease;
+}
+.slug-multi-pull-input:checked ~ .slug-multi-pull-track::after {
+  left: 0.125rem;
+  translate: calc(2rem - 2px - 1.0625rem) 0;
+}
+
+/* The block picker's focus looked exactly like its hover, and took the
+   outline away to do it. Keyboard focus gets the ring every other control
+   has. */
+.block-picker-grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The page tree's toggle carries `aria-expanded` itself now, only on a row
+   with children, so the chevron turns from the button's own state. The old
+   tree nested a `<ul role="group">` per branch and put the state on the
+   `<li>`; the ported rules for that reach nothing. */
+.page-tree-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* The four grips are buttons now, so the arrow keys can move a row: the page
+   tree's `.drag-handle` and the slug picker's `.slug-multi-grip` in the markup,
+   and `file-rows` swaps the server's `<span class="file-list-grip">` for one.
+   A button brings the UA's background, border, padding and font, which the
+   grip rules written for a `<span>` never had to take off. `.block-grip` is
+   still a span; it is here for when it becomes one. */
+button.drag-handle,
+button.slug-multi-grip,
+button.file-list-grip,
+button.block-grip {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--text-muted);
+  border-radius: 0.25rem;
+}
+
+/* A grip is drawn at half strength until its row is hovered. With the focus
+   on it, the keyboard user needs to see it at full strength, and the ring. */
+.drag-handle:focus-visible,
+.slug-multi-grip:focus-visible,
+.file-list-grip:focus-visible,
+.block-grip:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Every grip takes a pointer drag. Without this, a touch that starts on one
+   scrolls the page instead of moving the row. `.slug-multi-grip` already has
+   it in the v6 section; the other three did not. */
+.drag-handle,
+.file-list-grip,
+.block-grip {
+  touch-action: none;
+}
+
+/* The file input inside an Upload `<label class="btn">` (media library toolbar
+   and every field's gallery). Clipped rather than `hidden`, so it stays in the
+   Tab order. `.sr-only`'s recipe, under its own name so that the rule is about
+   this input and nothing else leans on it. */
+.upload-input {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+/* The label is what is seen, so the label shows the ring when the input has
+   keyboard focus. */
+label:has(> .upload-input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A gallery tile is a `<button>` in a field's gallery (it is an `<a>` on the
+   library page). The ported tile rules were written for a button, but a button
+   in block flow shrinks to its content, and `button:hover` outranks
+   `.media-gallery-tile` for the background. */
+button.media-gallery-tile {
+  width: 100%;
+}
+button.media-gallery-tile:hover {
+  background: var(--bg);
+}
+
+/* The list view's selection button in a field's gallery: `<button
+   class="media-gallery-check" aria-pressed>` around the old `.media-tile-check`
+   box. The box and the row tint used to follow `tr[aria-pressed]`; they follow
+   the button now. */
+.media-gallery-check,
+.media-gallery-check:hover {
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+  display: inline-flex;
+  padding: 0.125rem;
+}
+.media-gallery-check[aria-pressed='true'] .media-tile-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.media-gallery-check[aria-pressed='true'] .media-tile-check svg {
+  visibility: visible;
+}
+.media-gallery-table tbody tr:has(.media-gallery-check[aria-pressed='true']) td {
+  background: var(--info-bg);
+}
+
+/* What the gallery's slot holds while its files load or an upload is sent:
+   `<div class="media-gallery-body media-gallery-loading"><progress
+   class="loading-spinner" aria-label="Loading"></div>`. */
+.media-gallery-loading {
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+}
+
+/* The indeterminate `<progress>` drawn as a ring (spinner guide). */
+@property --arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --progress-dash-animation {
+  syntax: '*';
+  inherits: false;
+  initial-value: , progress-dash 3s ease-in-out infinite;
+}
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 2.5rem;
+  --thickness: 3px;
+  --_duration: 1.5s;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(from var(--_from), var(--accent) calc(var(--_to) - var(--_from)), transparent 0) var(--border);
+  border: 0;
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - var(--thickness)), black calc(100% - var(--thickness)));
+  animation: progress-spin var(--_duration) linear infinite var(--progress-dash-animation, );
+}
+@supports (background-clip: border-area) {
+  progress.loading-spinner:indeterminate {
+    mask-image: none;
+    background-clip: border-area;
+    background-origin: border-box;
+    border: var(--thickness) solid transparent;
+  }
+}
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes progress-dash {
+  from { --arc-start: 0deg; --arc-end: 3deg; }
+  50% { --arc-start: 100deg; --arc-end: 358deg; }
+  to { --arc-start: 360deg; --arc-end: 363deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_duration: 6s;
+  }
+}
+
+/* A media field's upload note, `<p class="media-widget-note" data-note>`: what
+   an upload from the field is doing, under the hint (which no longer has its
+   text replaced, so the Upload control keeps its place and its focus). An
+   error takes the text colour with the danger edge, as `.flash.err` does. */
+.media-widget-note {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+.media-widget-note.is-error {
+  color: var(--text);
+  border-inline-start: 3px solid var(--danger);
+  padding-inline-start: 0.5rem;
+}
+.media-widget-note[hidden] {
+  display: none;
+}
+
+/* The asset page's focal point is chosen on the whole picture now, not a crop,
+   so the picker takes the image's own shape: the ported `.focal-picker` is a
+   3:2 box with the image `object-fit: cover` inside it, which crops it again
+   and measures clicks against the box rather than the picture. */
+focal-point .focal-picker {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  aspect-ratio: auto;
+  margin-inline: auto;
+}
+/* A small image is drawn at least 24rem wide, so a point can still be picked
+   on it: a replaced element with both sizes `auto` keeps its proportions
+   when a minimum or maximum moves it, so nothing is stretched. The minimum is
+   against the viewport, not the picker: the picker is as wide as its image,
+   so a percentage of it is a percentage of itself and resolves to nothing. */
+focal-point .focal-picker img {
+  width: auto;
+  height: auto;
+  min-width: min(24rem, 100vw - 3rem);
+  max-width: 100%;
+  max-height: 32rem;
+  object-fit: fill;
+}
+@media (max-width: 50rem) {
+  focal-point .focal-picker img {
+    max-height: 18rem;
+  }
+}
+
+/* The marker is focusable once the script runs (`role="slider"`, moved by the
+   arrow keys). A ring in the text colour, since the marker itself is accent.
+   `[data-unset]`: no point saved yet, so it sits at the centre, dimmed. */
+focal-point .focal-marker:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+focal-point .focal-marker[data-unset] {
+  opacity: 0.55;
+}
+focal-point .focal-marker[hidden] {
+  display: none;
+}
+
+/* The asset page's "Used by" heading is an `<h2>` now that the page title is
+   the `<h1>`; it keeps the size it had as an `<h3>`. */
+.asset-used-by > h2 {
+  font-size: 1.17em;
+  margin: 1em 0;
+}
+
+/* A page's heading is its `<h1>` now, where it was an `<h2>` under a brand
+   that was the only h1 on every page. It keeps the look the h2 had, in each
+   place the ported sheet sized one: the base heading, a toolbar's, a phone
+   toolbar's, and the editor's, which truncates. */
+main h1 {
+  margin: 0 0 1.5rem;
+  font-size: 1.5rem;
+}
+.toolbar h1 {
+  margin: 0;
+}
+.entry-toolbar h1 {
+  margin-inline-end: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 50rem) {
+  .toolbar h1 {
+    font-size: 1.25rem;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* `_layout.html`: `<a class="skip-link" href="#main">`, the first child of
+   `<body>`. Hidden until it has focus, then drawn over the top-left corner.
+   Positioned in both states, so it never takes a cell in `<body>`'s two-column
+   grid. */
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link:focus {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+/* `_layout.html`: `<main id="main" tabindex="-1">` is the skip link's target.
+   It takes focus so the next Tab starts inside the page; it is not a control,
+   and a ring around the whole page says nothing. */
+#main:focus-visible {
+  outline: none;
+}
+
+/* `_layout.html`: the brand is `<p class="sidebar-brand">` now, not an `<h1>`.
+   These restate `aside.sidebar h1`, `aside.sidebar .sidebar-head h1` and
+   `aside.sidebar h1 a`, so it looks exactly as it did. Those three ported
+   rules now reach nothing. */
+aside.sidebar .sidebar-brand {
+  flex: 1;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+aside.sidebar .sidebar-brand a {
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+aside.sidebar .sidebar-brand a:hover {
+  background: transparent;
+}
+/* The brand clipped what overflowed it, which is how a long name ends in an
+   ellipsis — and it clipped the link's focus ring with it, so a keyboard user
+   saw a sliver of the ring's edges and nothing else. The link does the
+   clipping now: an element's `overflow` clips what is inside it, never its
+   own outline. */
+aside.sidebar .sidebar-brand {
+  overflow: visible;
+  min-width: 0;
+}
+aside.sidebar .sidebar-brand a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 0.25rem;
+}
+
+/* `[id].html`: `<p class="form-note muted">` at the top of the editor's main
+   column, which says once what the red asterisk means. */
+form.editor .form-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* `[id].html`: `<p class="field-error">` under a control with a constraint.
+   Shown only once the field is `:user-invalid` — left with a bad value, or a
+   save tried — so an untouched required field says nothing. The words say it
+   is an error, and the border says it again; the colour is not the only sign.
+   The text takes the text colour, as an error flash does: in the red it fails
+   APCA's Lc 60 in the dark theme. */
+.field-error {
+  display: none;
+  margin: 0;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 3px solid var(--danger);
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+.field:has(:user-invalid) .field-error {
+  display: block;
+}
+
+/* A control the browser refuses, or the one a refused save names (the server
+   sets `aria-invalid="true"` on it and describes it with the flash). */
+form.editor :is(input, textarea, select):user-invalid,
+form.editor [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* `[id].html`: a performance's Event URL and Ticket URL are
+   `<textarea class="prose-field" rows="2">`, because most of them are text and
+   one has a line break. The ported `textarea` rule is for a markdown body —
+   22.5rem tall and monospaced — and this is a two-line field. */
+textarea.prose-field {
+  /* Two lines and its padding and border, the way a text box's one line is
+     written, and taller as the text needs it where `field-sizing` exists. */
+  min-height: calc(3em + 1.25rem + 2px);
+  field-sizing: content;
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* `[id].html`: "Referenced by" is an `<h2 class="ref-heading">` (it was an
+   `<h3>` under an `<h2>`; the toolbar heading is the `<h1>` now). Sized as the
+   `<h3>` was, rather than as the ported sheet's 1.5rem `h2`. */
+.ref-heading {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.17em;
+}
+
+/* `markdown-editor.html`: the cheatsheet opener is `<button class="md-cheatsheet">`
+   now, not `<a href="#">`. The ported rule styles it as a link; this takes off
+   the box a button brings. */
+button.md-cheatsheet {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+button.md-cheatsheet:hover {
+  text-decoration: underline;
+}
+
+/* `markdown-editor.html`: the cheatsheet is `<dialog class="md-cheatsheet-dialog">`
+   holding the ported `.md-modal-card`. The browser centres the dialog and puts
+   it in the top layer; `.md-modal` did both by hand for a `<div>` and reaches
+   nothing now. The dialog's own box — background, border, padding, UA size —
+   comes off so the card is the only box, the dim goes on `::backdrop`, and
+   `color` is said once because a dialog's UA style is `CanvasText`, which stays
+   black in the dark theme. */
+dialog.md-cheatsheet-dialog {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  width: min(36rem, 100% - 3rem);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+dialog.md-cheatsheet-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+/* `showModal()` focuses the dialog itself when nothing in it asks for focus,
+   and the accent ring then circles the whole card. The dialog is not a control;
+   the close button, the first Tab stop, carries the ring. */
+dialog.md-cheatsheet-dialog:focus-visible {
+  outline: none;
+}
+
+/* `place-autocomplete.html`: the element suppresses every focus ring inside the
+   venue box — the input's, Google's `::part(focus-ring)`, and its host outline —
+   because they doubled up with the box's border. The box itself shows focus
+   instead, whichever of the two controls in it has it. */
+.venue-shell:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The theme picker's second button carries both a sun and a moon and shows
+   the one it offers; the sheet sets `display` on its icons, which outranks the
+   UA's `[hidden]`. */
+.theme-toggle svg[hidden] {
+  display: none;
+}
+
+/* The sidebar's list scrolls, and a scroll box clips: the first link's ring
+   lost its top edge, and the last one its bottom. The ported sheet gave the
+   list a quarter rem of room at the sides for the same reason; this gives it
+   the same above and below, and takes it back with a margin so nothing moves. */
+aside.sidebar nav {
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
+}
+
+/* A date or time field never matches `:focus-visible` in Chrome — the focus
+   is in one of its segments — so it drew no ring and kept its grey border,
+   and only the segment's highlight showed where the keyboard was. It takes
+   the ring and the accent border every other field has, on any focus —
+   `:focus-within` too, because with the calendar button focused the field
+   itself no longer matches `:focus`. */
+input:is([type="date"], [type="time"]):is(:focus, :focus-within) {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Forced colours (Windows High Contrast) keep text and borders and throw away
+   backgrounds and shadows — and several states here are nothing else. A
+   switch is a background and a knob, so it draws itself in system colours; a
+   chosen tile, the current sidebar item and the theme's current choice take an
+   outline; a drop marker is a border rather than a shadow. */
+@media (forced-colors: active) {
+  :is(.toggle-track, .slug-multi-pull-track) {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  :is(.toggle-track, .slug-multi-pull-track)::after {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .toggle input[type="checkbox"]:checked ~ .toggle-track,
+  .slug-multi-pull-input:checked ~ .slug-multi-pull-track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .toggle input[type="checkbox"]:checked ~ .toggle-track::after,
+  .slug-multi-pull-input:checked ~ .slug-multi-pull-track::after {
+    background: HighlightText;
+  }
+  .toggle input[type="checkbox"]:focus-visible ~ .toggle-track,
+  .slug-multi-pull-input:focus-visible ~ .slug-multi-pull-track {
+    outline-color: CanvasText;
+  }
+  [aria-pressed="true"]:is(.media-gallery-tile, tr),
+  aside.sidebar a.current,
+  .theme-toggle button.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :is(.page-tree li > .page-tree-row, .page-tree-row, .slug-multi-list li, .block-item, .file-list > ul > li):is(.drop-before, .drop-after),
+  .page-tree li:is(.drop-before, .drop-after) > .page-tree-row {
+    box-shadow: none;
+  }
+  :is(.page-tree-row, .slug-multi-list li, .block-item, .file-list > ul > li).drop-before,
+  .page-tree li.drop-before > .page-tree-row {
+    border-block-start: 2px solid Highlight;
+  }
+  :is(.page-tree-row, .slug-multi-list li, .block-item, .file-list > ul > li).drop-after,
+  .page-tree li.drop-after > .page-tree-row {
+    border-block-end: 2px solid Highlight;
+  }
+  .page-tree-row.drop-into {
+    outline: 2px dashed Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Reduced motion: the phone drawer appears rather than sliding, and the
+   switches, chevrons and knobs change without moving. */
+@media (prefers-reduced-motion: reduce) {
+  aside.sidebar,
+  body.menu-open aside.sidebar {
+    transition: none;
+  }
+  .toggle-track,
+  .toggle-track::after,
+  .slug-multi-pull-track,
+  .slug-multi-pull-track::after,
+  .page-tree-toggle svg,
+  .block-expand svg.chevron {
+    transition: none;
+  }
 }

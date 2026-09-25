@@ -5,8 +5,9 @@
   export const prototype = {
     // The media library's own grid. A thumbnail that will not load becomes the
     // glyph rather than a browser's broken-image icon — see `fallbackThumbnails`
-    // for what makes one fail — and each file's ⋯ menu gets its Copy URL and
-    // Delete.
+    // for what makes one fail — and each file's ⋯ menu gets its Copy URL,
+    // Delete and keyboard. What a delete says goes to the page's status line,
+    // `[data-tile-status]`, which sits in here outside the fragment.
     connected({ signal }) {
       fallbackThumbnails(this, signal);
       wireTileMenus(this, signal);

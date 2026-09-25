@@ -72,7 +72,9 @@ test('the search box shows results as you type, and Escape closes them', async (
   await input.fill('saxophone');
   const results = page.locator('search-box .global-search-results');
   await results.locator('a.global-search-row').first().waitFor();
-  assert.equal(await input.getAttribute('aria-expanded'), 'true');
+  // Said, not flagged: a plain searchbox has no `aria-expanded`, and the count
+  // arrives in a status line once typing stops.
+  await page.locator('search-box [role="status"]').filter({ hasText: /result/ }).waitFor();
   await page.keyboard.press('Escape');
   assert.equal(await results.isVisible(), false);
 
@@ -81,7 +83,10 @@ test('the search box shows results as you type, and Escape closes them', async (
   await results.locator('a.global-search-row').first().waitFor();
   const href = await results.locator('a.global-search-row').first().getAttribute('href');
   await Promise.all([page.waitForURL(BASE + href), results.locator('a.global-search-row').first().click()]);
-  assert.deepEqual(b.errors(), []);
+  // Settled, so a thumbnail the result's editor asks for is counted here and
+  // not in the next test; a 404 on /thumb/ is a file this bucket never had.
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual(b.errors().filter((e) => !/^404 .*\/thumb\//.test(e)), []);
 });
 
 test('a long list pages, and a row is a link anywhere on it', async () => {

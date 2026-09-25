@@ -85,11 +85,14 @@
           li.innerHTML =
             `<span class="media-widget-thumb"></span>
              <span class="media-widget-name"></span>
-             <button type="button" class="slug-multi-remove" data-remove aria-label="Remove">${CROSS}</button>`;
+             <button type="button" class="slug-multi-remove" data-remove>${CROSS}</button>`;
           /** @type {HTMLElement} */ (li.querySelector('.media-widget-thumb')).append(thumbFor(key));
           const name = /** @type {HTMLElement} */ (li.querySelector('.media-widget-name'));
           name.textContent = key.split('/').pop() ?? key;
           name.title = key;
+          // Each ✕ names its photo, or the list is a column of identical
+          // "Remove" buttons. An attribute, because the key is typed text.
+          /** @type {HTMLElement} */ (li.querySelector('[data-remove]')).setAttribute('aria-label', `Remove ${name.textContent}`);
           return li;
         }));
       };
@@ -111,13 +114,21 @@
         signal,
       });
 
+      const browse = /** @type {HTMLElement} */ (this.querySelector('button[command="show-modal"]'));
+
       items.addEventListener(
         'click',
         (event) => {
           const remove = closest(event, '[data-remove]');
           if (remove) {
             const key = /** @type {HTMLElement|null} */ (remove.closest('[data-key]'))?.dataset.key;
+            const at = keys.indexOf(key ?? '');
             set(keys.filter((k) => k !== key));
+            // The pressed button went with its card, and the list was redrawn:
+            // the focus goes to the ✕ that took its place, or the one before
+            // it, or Browse once the list is empty.
+            const left = /** @type {HTMLElement[]} */ ([...items.querySelectorAll('[data-remove]')]);
+            (left[at] ?? left[at - 1] ?? browse).focus();
             return;
           }
           dialog.showModal();
@@ -127,27 +138,70 @@
 
       // Upload or drop several at once: each lands at the end, in order.
       const picker = /** @type {HTMLInputElement} */ (this.querySelector('[data-upload-input]'));
-      const hint = /** @type {HTMLElement} */ (this.querySelector('.media-widget-hint'));
-      const hintHtml = hint.innerHTML;
+      const link = /** @type {HTMLElement} */ (this.querySelector('[data-upload]'));
+      const note = /** @type {HTMLElement} */ (this.querySelector('[data-note]'));
+      const status = /** @type {HTMLElement} */ (this.querySelector('[data-status]'));
+
+      // Said on screen under the hint and in a hidden status line — see
+      // `media-picker`. An error stays until the next thing done in the field.
+      const say = (/** @type {string} */ text, error = false) => {
+        note.textContent = text;
+        note.hidden = !text;
+        note.classList.toggle('is-error', error);
+        status.textContent = text;
+      };
+      const clear = () => {
+        if (note.classList.contains('is-error')) say('');
+      };
+      widget.addEventListener('click', clear, { signal, capture: true });
+      dialog.addEventListener('toggle', clear, { signal });
 
       const send = async (/** @type {File[]} */ files) => {
+        clear();
+        let done = 0;
         for (const file of files) {
-          hint.textContent = `Uploading ${file.name}…`;
+          say(`Uploading ${file.name}…`);
           const body = new FormData();
           body.append('file', file);
           body.append('folder', this.folder);
-          const res = await fetch('/api/upload', { method: 'POST', body });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            hint.textContent = data.error || `The upload failed (${res.status}).`;
-            setTimeout(() => { hint.innerHTML = hintHtml; }, 6000);
+          /** @type {Response|undefined} */
+          let res;
+          /** @type {any} */
+          let data = {};
+          try {
+            res = await fetch('/api/upload', { method: 'POST', body });
+            data = await res.json().catch(() => ({}));
+          } catch {}
+          if (!res?.ok) {
+            if (done) gallery.invalidate();
+            say(data.error || `The upload of ${file.name} failed${res ? ` (${res.status})` : ''}.`, true);
             return;
           }
           set([...keys, data.key]);
+          done++;
         }
         gallery.invalidate();
-        hint.innerHTML = hintHtml;
+        say(done === 1 ? `Uploaded ${files[0].name}.` : `Uploaded ${done} files.`);
       };
+
+      // A button once this runs — see `media-picker`.
+      link.setAttribute('role', 'button');
+      link.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === ' ') event.preventDefault();
+        },
+        { signal },
+      );
+      link.addEventListener(
+        'keyup',
+        (event) => {
+          if (event.key !== ' ') return;
+          event.preventDefault();
+          picker.click();
+        },
+        { signal },
+      );
 
       widget.addEventListener(
         'click',
@@ -201,6 +255,8 @@
       <a href="/media" class="btn-link" data-upload>Upload file</a> or drag &amp; drop here to replace.
     </span>
   </div>
+  <p class="media-widget-note" data-note aria-hidden="true" hidden></p>
+  <span class="sr-only" role="status" data-status></span>
 
   <ul class="media-widget-items"></ul>
 
@@ -210,10 +266,10 @@
 </div>
 
 <!-- The same dialog `media-picker` carries; see there. -->
-<dialog id="pick-${name}" class="media-gallery-modal">
+<dialog id="pick-${name}" class="media-gallery-modal" closedby="any" aria-labelledby="pick-${name}-title">
   <div class="media-gallery-card">
     <div class="media-gallery-toolbar media-gallery-titlebar">
-      <h2>Choose from ${folder}</h2>
+      <h2 id="pick-${name}-title">Choose from ${folder}</h2>
       <button type="button" class="btn ghost" command="close" commandfor="pick-${name}">Close</button>
     </div>
     <div class="media-gallery-toolbar">
@@ -223,7 +279,7 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
         </svg>
         Upload
-        <input type="file" data-gallery-upload hidden multiple accept="${accept}" />
+        <input type="file" class="upload-input" data-gallery-upload multiple accept="${accept}" />
       </label>
       <div class="view-toggle" role="group" aria-label="View">
         <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
@@ -240,7 +296,7 @@
     </div>
     <div class="media-gallery-slot"></div>
     <div class="media-gallery-footer">
-      <span class="muted" data-count></span>
+      <span class="muted" data-count aria-live="polite"></span>
       <div>
         <button type="button" class="ghost" command="close" commandfor="pick-${name}">Cancel</button>
         <button type="button" class="primary" data-select>Select</button>

@@ -72,12 +72,15 @@
         li.innerHTML =
           `<span class="media-widget-thumb"></span>
            <span class="media-widget-name"></span>
-           <button type="button" class="slug-multi-remove" data-remove aria-label="Remove">${CROSS}</button>`;
+           <button type="button" class="slug-multi-remove" data-remove>${CROSS}</button>`;
         /** @type {HTMLElement} */ (li.querySelector('.media-widget-thumb')).append(thumbFor(key));
 
         const name = /** @type {HTMLElement} */ (li.querySelector('.media-widget-name'));
         name.textContent = key.split('/').pop() ?? key;
         name.title = key;
+        // Set as an attribute, not written into the markup above: the name is a
+        // key, and a key is text an editor can type.
+        /** @type {HTMLElement} */ (li.querySelector('[data-remove]')).setAttribute('aria-label', `Remove ${name.textContent}`);
 
         items.replaceChildren(li);
       };
@@ -103,10 +106,19 @@
         signal,
       });
 
+      const browse = /** @type {HTMLElement} */ (this.querySelector('button[command="show-modal"]'));
+
       items.addEventListener(
         'click',
         (event) => {
-          if (closest(event, '[data-remove]')) return set('');
+          if (closest(event, '[data-remove]')) {
+            set('');
+            // The button that was pressed is gone with its row. The field holds
+            // one file, so there is no next one to go to: Browse is where the
+            // editor goes from here.
+            browse.focus();
+            return;
+          }
           // Clicking the file that is chosen is how you choose a different one.
           dialog.showModal();
         },
@@ -117,22 +129,31 @@
       // file dropped on it. Without this running the link goes to the media
       // library, which is where an upload happens with no script.
       const picker = /** @type {HTMLInputElement} */ (this.querySelector('[data-upload-input]'));
-      const hint = /** @type {HTMLElement} */ (this.querySelector('.media-widget-hint'));
-      const hintHtml = hint.innerHTML;
-      /** @type {ReturnType<typeof setTimeout>|undefined} */
-      let restore;
+      const link = /** @type {HTMLElement} */ (this.querySelector('[data-upload]'));
+      const note = /** @type {HTMLElement} */ (this.querySelector('[data-note]'));
+      const status = /** @type {HTMLElement} */ (this.querySelector('[data-status]'));
 
-      const say = (/** @type {string} */ text, /** @type {boolean} */ transient) => {
-        clearTimeout(restore);
-        hint.textContent = text;
-        if (transient) restore = setTimeout(() => { hint.innerHTML = hintHtml; }, 6000);
+      // What the upload is doing, said twice: once on screen under the hint,
+      // which stays where it is so the Upload control and its focus survive,
+      // and once in a hidden status line a screen reader announces. An error
+      // stays until the next thing the editor does in the field.
+      const say = (/** @type {string} */ text, error = false) => {
+        note.textContent = text;
+        note.hidden = !text;
+        note.classList.toggle('is-error', error);
+        status.textContent = text;
       };
+      const clear = () => {
+        if (note.classList.contains('is-error')) say('');
+      };
+      widget.addEventListener('click', clear, { signal, capture: true });
+      dialog.addEventListener('toggle', clear, { signal });
 
       // One file: the field holds one key, and uploading the rest of a
       // multi-file drop would only leave files nothing points at.
       const send = async (/** @type {File|undefined} */ file) => {
         if (!file) return;
-        say(`Uploading ${file.name}…`, false);
+        say(`Uploading ${file.name}…`);
 
         const body = new FormData();
         body.append('file', file);
@@ -141,16 +162,36 @@
         try {
           const res = await fetch('/api/upload', { method: 'POST', body });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || `The upload failed (${res.status}).`);
+          if (!res.ok) throw new Error(data.error || `The upload of ${file.name} failed (${res.status}).`);
 
           set(data.key);
           gallery.invalidate();
-          clearTimeout(restore);
-          hint.innerHTML = hintHtml;
+          say(`Uploaded ${file.name}.`);
         } catch (err) {
-          say(/** @type {Error} */ (err).message, true);
+          say(/** @type {Error} */ (err).message || `The upload of ${file.name} failed.`, true);
         }
       };
+
+      // The link is a button once this runs: it opens the file chooser rather
+      // than going anywhere. Enter already clicks a link; Space is a button's
+      // key, taken on release as a button takes it.
+      link.setAttribute('role', 'button');
+      link.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === ' ') event.preventDefault();
+        },
+        { signal },
+      );
+      link.addEventListener(
+        'keyup',
+        (event) => {
+          if (event.key !== ' ') return;
+          event.preventDefault();
+          picker.click();
+        },
+        { signal },
+      );
 
       widget.addEventListener(
         'click',
@@ -184,6 +225,7 @@
         (event) => {
           event.preventDefault();
           widget.classList.remove('is-dragover');
+          clear();
           send(event.dataTransfer?.files?.[0]);
         },
         { signal },
@@ -206,6 +248,10 @@
       <a href="/media" class="btn-link" data-upload>Upload file</a> or drag &amp; drop here to replace.
     </span>
   </div>
+  <!-- What an upload from the field is doing: on screen, and in a hidden status
+       line that a screen reader announces. -->
+  <p class="media-widget-note" data-note aria-hidden="true" hidden></p>
+  <span class="sr-only" role="status" data-status></span>
 
   <ul class="media-widget-items"></ul>
 
@@ -221,10 +267,12 @@
      with the count, Cancel and Select. The title bar above them is newer. The
      slot holds the `/media` grid fragment, which arrives carrying
      `.media-gallery-body` itself. -->
-<dialog id="pick-${name}" class="media-gallery-modal">
+<!-- `closedby="any"`: a click on the backdrop closes it, as the old modal's
+     did. `wireGallery` does the same where the browser has no `closedby`. -->
+<dialog id="pick-${name}" class="media-gallery-modal" closedby="any" aria-labelledby="pick-${name}-title">
   <div class="media-gallery-card">
     <div class="media-gallery-toolbar media-gallery-titlebar">
-      <h2>Choose from ${folder}</h2>
+      <h2 id="pick-${name}-title">Choose from ${folder}</h2>
       <button type="button" class="btn ghost" command="close" commandfor="pick-${name}">Close</button>
     </div>
     <div class="media-gallery-toolbar">
@@ -234,7 +282,9 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
         </svg>
         Upload
-        <input type="file" data-gallery-upload hidden multiple accept="${accept}" />
+        <!-- Clipped, not `hidden`: a hidden input is out of the Tab order, and
+             then the label is a control no keyboard can reach. -->
+        <input type="file" class="upload-input" data-gallery-upload multiple accept="${accept}" />
       </label>
       <div class="view-toggle" role="group" aria-label="View">
         <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
@@ -251,7 +301,7 @@
     </div>
     <div class="media-gallery-slot"></div>
     <div class="media-gallery-footer">
-      <span class="muted" data-count></span>
+      <span class="muted" data-count aria-live="polite"></span>
       <div>
         <button type="button" class="ghost" command="close" commandfor="pick-${name}">Cancel</button>
         <button type="button" class="primary" data-select>Select</button>

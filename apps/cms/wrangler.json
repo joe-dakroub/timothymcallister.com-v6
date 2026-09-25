@@ -12,6 +12,9 @@
     }
   ],
   "keep_vars": true,
+  "observability": {
+    "enabled": true
+  },
   "d1_databases": [
     {
       "binding": "DB",

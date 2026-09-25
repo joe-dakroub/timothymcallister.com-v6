@@ -21,6 +21,10 @@
 <title>CMS</title>
 <meta name="robots" content="noindex, nofollow" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Both themes are real, so the browser's own parts — a select's pop-up, the
+     date picker, scrollbars, autofill — follow the one in use rather than
+     staying light. The head script below pins it for a chosen theme. -->
+<meta name="color-scheme" content="light dark" />
 
 <!-- The site's own, copied: `apps/www/app/public/favicon.svg`. The two apps are
      two workers and neither serves the other's files, so this is a copy rather
@@ -32,22 +36,90 @@
      for the same reason: what only a script can undo — a collapsed block — is
      collapsed by CSS keyed on it, so a browser running none shows it open, and
      one that does never paints it open first. -->
+<!-- A chosen theme is also a colour scheme for the browser's own controls. The
+     framework writes this script ahead of the page's `<meta>` tags, so the one
+     above is not there yet to change: a pinned theme gets its own, and the first
+     `color-scheme` meta in the document is the one a browser reads. With no
+     choice the one above stands, and so it does with no JavaScript at all.
+     `theme-toggle` keeps every one of them in step after this. -->
 <script head>
   document.documentElement.dataset.js = '';
   const t = localStorage.getItem('theme');
-  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  if (t === 'dark' || t === 'light') {
+    document.documentElement.dataset.theme = t;
+    const scheme = document.createElement('meta');
+    scheme.name = 'color-scheme';
+    scheme.content = t;
+    document.head.append(scheme);
+  }
+</script>
+
+<!-- The page's own script, for two things every page shares.
+
+     A refused save is an alert with `tabindex="-1"`, and focus goes to it, so
+     the message is read and the next Tab starts from it rather than from the
+     top of the page.
+
+     `:user-invalid` is what the stylesheet shows a field's error by, and a
+     screen reader cannot see a pseudo-class. This keeps `aria-invalid` on the
+     control in step with it, and adds the field's error text to the control's
+     description while it applies. Checked when a control is left, when an
+     invalid one is typed into — so the error clears as soon as it is fixed —
+     and when a submit finds it invalid. -->
+<script>
+  const refusal = document.querySelector('.flash[tabindex="-1"]');
+  if (refusal instanceof HTMLElement) refusal.focus();
+
+  /**
+   * @param {EventTarget|null} target
+   * @param {boolean} [refused]  a submit found it invalid, which is interaction
+   */
+  const syncInvalid = (target, refused = false) => {
+    if (!(target instanceof HTMLElement) || !target.matches('input, textarea, select')) return;
+
+    const invalid = refused || target.matches(':user-invalid');
+    const message = target.getAttribute('aria-errormessage');
+    const described = new Set((target.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+
+    if (invalid) {
+      target.setAttribute('aria-invalid', 'true');
+      if (message) described.add(message);
+    } else {
+      target.removeAttribute('aria-invalid');
+      if (message) described.delete(message);
+      // The server's refusal was about this field's old value, not this one.
+      described.delete('save-error');
+    }
+
+    if (described.size) target.setAttribute('aria-describedby', [...described].join(' '));
+    else target.removeAttribute('aria-describedby');
+  };
+
+  // `blur` and `invalid` do not bubble, so both are caught on the way down.
+  document.addEventListener('blur', (event) => syncInvalid(event.target), true);
+  document.addEventListener('invalid', (event) => syncInvalid(event.target, true), true);
+  document.addEventListener('input', (event) => {
+    if (event.target instanceof HTMLElement && event.target.hasAttribute('aria-invalid')) syncInvalid(event.target);
+  });
 </script>
 
 <!-- The drawer's own chrome: the fallback trigger and the backdrop. Both are
      `display: none` above 50rem, and `menu-drawer` itself is `display: contents`,
      so `<body>`'s two-column grid still has exactly the sidebar and the main. -->
+<!-- The first thing Tab reaches, past the sidebar's search and its fourteen
+     links. Hidden until it has focus; the target takes focus because of
+     `tabindex="-1"`, so the next Tab starts inside the page. -->
+<a class="skip-link" href="#main">Skip to content</a>
+
 <menu-drawer></menu-drawer>
 
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-head">
-    <h1>
+    <!-- Not a heading: it is the same on every page, and the page's own `<h1>`
+         is in its toolbar. -->
+    <p class="sidebar-brand">
       <a href="/" class="brand">Timothy McAllister <span class="brand-version">v6</span></a>
-    </h1>
+    </p>
     <button type="button" class="menu-close" id="menu-close" aria-label="Close menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="6" y1="6" x2="18" y2="18" /><line x1="6" y1="18" x2="18" y2="6" />
@@ -59,7 +131,8 @@
     <!-- A real form, so search works with no JavaScript at all. `search-box`
          upgrades it in place to swap the results fragment. -->
     <search-box>
-      <form action="/search" method="get" role="search" aria-label="All collections">
+      <search aria-label="All collections">
+      <form action="/search" method="get">
         <input
           type="search"
           name="q"
@@ -70,6 +143,7 @@
           aria-label="Search all collections"
         />
       </form>
+      </search>
     </search-box>
   </div>
 
@@ -102,4 +176,4 @@
   </div>
 </aside>
 
-<main><slot></slot></main>
+<main id="main" tabindex="-1"><slot></slot></main>

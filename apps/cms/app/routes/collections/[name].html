@@ -67,6 +67,11 @@
         ...changes,
       })}`),
       empty: q ? `No matches for "${q}".` : 'No entries yet. Click + New entry to start.',
+      // The table's name, for a screen reader's list of tables: which collection,
+      // and which rows of it.
+      caption: rows.total
+        ? `${known ? collectionLabel(collection) : collection}${q ? `, matching “${q}”` : ''}: ${Math.min((rows.page - 1) * rows.size + 1, rows.total)} to ${Math.min(rows.page * rows.size, rows.total)} of ${rows.total}`
+        : '',
     };
   };
 
@@ -109,18 +114,25 @@
 
 <title>${label} - CMS</title>
 
-<div if="!known" class="empty-state">
-  <p>No collection called “${collection}”.</p>
+<div if="!known">
+  <div class="toolbar">
+    <h1>Not found</h1>
+  </div>
+  <div class="empty-state">
+    <p>No collection called “${collection}”.</p>
+  </div>
 </div>
 
 <div else>
   <div class="toolbar">
-    <h2>${label}</h2>
+    <h1>${label}</h1>
 
     <!-- Narrows this list in place. The sidebar's search finds an entry across
          every collection and caps at twenty; this one filters what is on screen,
          which is the thing a 817-row list needs. -->
-    <form class="list-search-form" method="get" role="search" aria-label="${label}">
+    <!-- Both are `display: contents`: the toolbar lays out the input. -->
+    <search class="list-search-form" aria-label="${label}">
+    <form class="list-search-form" method="get">
       <input
         type="search"
         name="q"
@@ -130,6 +142,7 @@
         aria-label="Search ${label}"
       />
     </form>
+    </search>
 
     <a class="btn primary" href="/collections/${collection}/new">+ New entry</a>
   </div>
@@ -146,9 +159,10 @@
       <div class="table-wrap">
         <row-links>
         <table class="entries">
+          <caption class="sr-only">${caption}</caption>
           <thead>
             <tr>
-              <th each="column of columns" key="column.key" class="col-${column.key}">${column.label}</th>
+              <th each="column of columns" key="column.key" class="col-${column.key}" scope="col">${column.label}</th>
             </tr>
           </thead>
           <tbody>
@@ -173,12 +187,15 @@
 
       <!-- Info, pages, size — the three groups the ported sheet styles, and the same
            three the media gallery draws from the same model. -->
+      <!-- The page links are a navigation of their own. An arrow with nowhere to
+           go is a disabled button, which is the control the ported
+           `.page-btn[disabled]` rule dims and a screen reader calls unavailable. -->
       <div class="pagination" if="paging.show">
         <div class="pagination-info muted">${paging.from}–${paging.to} of ${paging.total}</div>
 
-        <div class="pagination-pages">
+        <nav class="pagination-pages" aria-label="Pages">
           <a if="paging.previous" class="page-btn" href="${paging.previous}" aria-label="Previous page">←</a>
-          <span else class="page-btn" aria-disabled="true">←</span>
+          <button else class="page-btn" type="button" disabled aria-label="Previous page">←</button>
 
           <span each="p of paging.numbers" key="p.n">
             <span if="p.gap" class="page-gap">…</span>
@@ -187,13 +204,14 @@
               class="page-btn ${p.active ? 'active' : ''}"
               href="${p.href}"
               aria-current="${p.active ? 'page' : 'false'}"
+              aria-label="Page ${p.n}"
               >${p.n}</a
             >
           </span>
 
           <a if="paging.next" class="page-btn" href="${paging.next}" aria-label="Next page">→</a>
-          <span else class="page-btn" aria-disabled="true">→</span>
-        </div>
+          <button else class="page-btn" type="button" disabled aria-label="Next page">→</button>
+        </nav>
 
         <!-- A select, which is what the ported `.pagination-size select` is written
              for, and `auto-submit` makes choosing one the whole interaction. -->

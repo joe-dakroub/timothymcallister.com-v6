@@ -21,10 +21,16 @@ export const GET = async ({ params }) => {
   if (!envVar('R2_PUBLIC_URL')) {
     const object = await (await media()).get(params.key);
     if (!object) return new Response('Not found', { status: 404 });
+    // The stored disposition goes out with the bytes, as the media zone sends
+    // it: an SVG is kept as an attachment so that opening one on its own
+    // downloads it rather than running it. `nosniff` is the framework's, on
+    // every response.
+    const disposition = object.httpMetadata?.contentDisposition;
     return new Response(object.body, {
       headers: {
         'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream',
         'cache-control': 'private, max-age=60',
+        ...(disposition ? { 'content-disposition': disposition } : {}),
       },
     });
   }

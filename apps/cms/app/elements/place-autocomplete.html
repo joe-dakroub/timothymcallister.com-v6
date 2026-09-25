@@ -15,6 +15,38 @@
    */
   const sdk = () => /** @type {any} */ (globalThis).google.maps;
 
+  /**
+   * Google's bootstrap loader, as a promise, kept once per page. Loaded on first
+   * focus rather than with the page: an editor who is fixing a typo in the date
+   * should not fetch the Maps SDK to do it.
+   *
+   * On `globalThis` rather than in `connected`, because `connected` runs again
+   * every time the element is moved, and a promise held there was a second
+   * `<script>` for the SDK on each reconnect — which Google refuses to load
+   * twice.
+   *
+   * @param {string} key
+   * @returns {Promise<void>}
+   */
+  const loadSdk = (key) => {
+    const slot = /** @type {any} */ (globalThis);
+    const PLACES = Symbol.for('tmc.places');
+    slot[PLACES] ??= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://maps.googleapis.com/maps/api/js'
+        + `?key=${encodeURIComponent(key)}&libraries=places,marker&loading=async&callback=__venueReady`;
+      slot.__venueReady = resolve;
+      script.addEventListener('error', (error) => {
+        // Not kept: a network that was down may be back for the next try.
+        delete slot[PLACES];
+        reject(error);
+      });
+      document.head.append(script);
+    });
+    return slot[PLACES];
+  };
+
   export const prototype = {
     // Venue search for a performance.
     //
@@ -33,26 +65,7 @@
 
       const label = /** @type {HTMLElement} */ (this.querySelector('.venue-search'));
 
-      /** @type {Promise<void>|null} */
-      let loading = null;
-
-      /**
-       * Google's bootstrap loader, as a promise. Loaded on first focus rather
-       * than with the page: an editor who is fixing a typo in the date should
-       * not fetch the Maps SDK to do it.
-       */
-      const load = () => {
-        loading ??= new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.async = true;
-          script.src = 'https://maps.googleapis.com/maps/api/js'
-            + `?key=${encodeURIComponent(this.apikey)}&libraries=places,marker&loading=async&callback=__venueReady`;
-          /** @type {any} */ (globalThis).__venueReady = resolve;
-          script.addEventListener('error', reject);
-          document.head.append(script);
-        });
-        return loading;
-      };
+      const load = () => loadSdk(this.apikey);
 
       /** @type {any} */
       let map = null;
@@ -95,7 +108,9 @@
           pin.height = 45;
           pin.alt = '';
           marker = new AdvancedMarkerElement({ map, position, title, content: pin });
-          info = new (sdk().InfoWindow)({ disableAutoPan: true });
+          // No header row: the preview has nothing to close, and the X only
+          // hid the name until the next edit brought it back.
+          info = new (sdk().InfoWindow)({ disableAutoPan: true, headerDisabled: true });
         } else {
           map.setCenter(position);
           marker.position = position;
@@ -116,6 +131,8 @@
       };
 
       let wired = false;
+      /** Google's search box, once this connection has made one. @type {any} */
+      let box = null;
 
       const wire = async () => {
         if (wired || !this.apikey) return;
@@ -123,23 +140,41 @@
 
         try {
           await load();
+          // The loader's callback can run before the element is registered, and
+          // a `focus()` on an element that is not upgraded yet does nothing.
+          await customElements.whenDefined('gmp-place-autocomplete');
         } catch {
           // A bad key, or no network. The input is still the field, and typing a
           // venue name into it is still the thing to do — so this says nothing
           // and gets out of the way.
+          wired = false;
           return;
         }
+        // Taken away while the SDK was loading.
+        if (signal.aborted) return;
 
         const { PlaceAutocompleteElement } = sdk().places;
 
-        const box = new PlaceAutocompleteElement({ includedPrimaryTypes: ['establishment', 'geocode'] });
+        box = new PlaceAutocompleteElement({ includedPrimaryTypes: ['establishment', 'geocode'] });
         box.className = 'venue-input';
         box.value = location.value;
         // Appended, not swapped in: the input is what the form submits, and
         // `replaceChildren` would take it out of the document.
-        location.hidden = true;
         shell.append(box);
-        box.focus();
+
+        // The input goes quiet only once the box has the focus. Hiding a
+        // focused input first sent focus to `<body>`: a Tab into the venue
+        // landed nowhere, and the next Tab started from the top of the page.
+        // If the box will not take the focus, the input stays the control.
+        if (document.activeElement === location) {
+          box.focus();
+          if (!box.matches(':focus-within') && document.activeElement !== box) {
+            box.remove();
+            box = null;
+            return;
+          }
+        }
+        location.hidden = true;
 
         box.addEventListener(
           'gmp-select',
@@ -172,10 +207,22 @@
       if (latitude.value && longitude.value) {
         // Deferred: the map is worth loading for a venue that is already set,
         // but not before the rest of the editor is on screen.
-        const show = () => showAt(Number(latitude.value), Number(longitude.value), location.value);
+        const show = () => {
+          if (!signal.aborted) showAt(Number(latitude.value), Number(longitude.value), location.value);
+        };
         if (typeof requestIdleCallback === 'function') requestIdleCallback(show);
         else setTimeout(show, 500);
       }
+
+      // The box and the map were built by this connection, and a reconnect
+      // builds its own; without this a moved element had two search boxes and
+      // an input that stayed hidden with nothing in its place.
+      return () => {
+        box?.remove();
+        location.hidden = false;
+        canvas.replaceChildren();
+        canvas.hidden = true;
+      };
     },
   };
 </script>

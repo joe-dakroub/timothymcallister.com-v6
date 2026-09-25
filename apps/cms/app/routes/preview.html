@@ -27,4 +27,8 @@
      border and the padding twice, one inside the other. The rules that style
      the rendered markdown are descendants of that box and reach this either
      way. -->
+<!-- Only the fragment is ever asked for, but the page itself is a page and is
+     named like one. -->
+<h1 class="sr-only">Markdown preview</h1>
+
 <div id="out" fragment>${html(rendered)}</div>

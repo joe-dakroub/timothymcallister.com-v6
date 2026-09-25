@@ -17,7 +17,8 @@
     "./d1-node": "./d1-node.js",
     "./save": "./save.js",
     "./markdown": "./markdown.js",
-    "./r2-s3": "./r2-s3.js"
+    "./r2-s3": "./r2-s3.js",
+    "./reports": "./reports.js"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

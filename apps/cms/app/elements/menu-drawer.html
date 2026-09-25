@@ -20,6 +20,9 @@
     // replaces did, for the same reason.
     connected({ signal }) {
       const toolbar = /** @type {HTMLElement|null} */ (document.querySelector('main .toolbar'));
+      /** The trigger this connection put in the toolbar, which it takes out again. */
+      /** @type {HTMLButtonElement|null} */
+      let added = null;
       if (toolbar && !toolbar.dataset.menu) {
         toolbar.dataset.menu = '1';
         const button = document.createElement('button');
@@ -28,13 +31,51 @@
         button.setAttribute('aria-label', 'Open menu');
         button.setAttribute('aria-controls', 'sidebar');
         button.setAttribute('aria-expanded', 'false');
-        button.innerHTML = ICON;
+        button.setHTMLUnsafe(ICON);
         toolbar.prepend(button);
+        added = button;
       }
 
       /** The trigger that opened the drawer, which gets the focus back. */
       /** @type {HTMLElement|null} */
       let opener = null;
+
+      /**
+       * What the open drawer made inert, so closing it frees exactly those and
+       * nothing that was inert for a reason of its own.
+       *
+       * @type {HTMLElement[]}
+       */
+      let stilled = [];
+
+      /**
+       * The page behind the open drawer, out of reach: the drawer is drawn over
+       * it, and Tab went straight past the drawer's last link into the page
+       * under the backdrop. Every child of `<body>` but the sidebar, and this
+       * element's own fallback trigger — not this element, which holds the
+       * backdrop, and an inert backdrop cannot be clicked to close.
+       *
+       * @param {boolean} open
+       */
+      const still = (open) => {
+        for (const el of stilled) el.inert = false;
+        stilled = [];
+        if (!open) return;
+
+        const sidebar = document.getElementById('sidebar');
+        const behind = [...document.body.children].filter(
+          (el) => el !== sidebar && el !== this && !el.contains(sidebar),
+        );
+        const fallback = this.querySelector('#menu-open');
+        if (fallback) behind.push(fallback);
+
+        for (const el of behind) {
+          if (el instanceof HTMLElement && !el.inert) {
+            el.inert = true;
+            stilled.push(el);
+          }
+        }
+      };
 
       /** @param {boolean} open */
       const setOpen = (open) => {
@@ -43,6 +84,7 @@
         for (const trigger of document.querySelectorAll('.menu-trigger')) {
           trigger.setAttribute('aria-expanded', String(open));
         }
+        still(open);
         // Into the drawer on open and back to its trigger on close, so the
         // keyboard is where the eye is. The closed drawer is `visibility:
         // hidden` in the stylesheet, which takes its links out of the Tab order.
@@ -76,7 +118,21 @@
         { signal },
       );
 
-      return () => setOpen(false);
+      // Above the drawer breakpoint the sidebar is a column again and the page
+      // is in plain view, so a drawer left open by a phone turned sideways
+      // would leave the whole page inert behind nothing.
+      const wide = matchMedia('(width > 50rem)');
+      wide.addEventListener('change', () => { if (wide.matches) setOpen(false); }, { signal });
+
+      return () => {
+        setOpen(false);
+        // `connected` runs again on every reconnect, and the toolbar is the
+        // page's: without this each one added a second trigger beside the first.
+        if (added) {
+          added.remove();
+          if (toolbar) delete toolbar.dataset.menu;
+        }
+      };
     },
   };
 </script>

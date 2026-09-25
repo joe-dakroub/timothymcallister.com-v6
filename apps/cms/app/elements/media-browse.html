@@ -58,10 +58,10 @@
 </button>
 
 <!-- The same dialog `media-picker` carries; see there. -->
-<dialog id="pick-${target}" class="media-gallery-modal">
+<dialog id="pick-${target}" class="media-gallery-modal" closedby="any" aria-labelledby="pick-${target}-title">
   <div class="media-gallery-card">
     <div class="media-gallery-toolbar media-gallery-titlebar">
-      <h2>Choose from ${folder}</h2>
+      <h2 id="pick-${target}-title">Choose from ${folder}</h2>
       <button type="button" class="btn ghost" command="close" commandfor="pick-${target}">Close</button>
     </div>
     <div class="media-gallery-toolbar">
@@ -71,7 +71,7 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
         </svg>
         Upload
-        <input type="file" data-gallery-upload hidden multiple />
+        <input type="file" class="upload-input" data-gallery-upload multiple />
       </label>
       <div class="view-toggle" role="group" aria-label="View">
         <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="true">
@@ -88,7 +88,7 @@
     </div>
     <div class="media-gallery-slot"></div>
     <div class="media-gallery-footer">
-      <span class="muted" data-count></span>
+      <span class="muted" data-count aria-live="polite"></span>
       <div>
         <button type="button" class="ghost" command="close" commandfor="pick-${target}">Cancel</button>
         <button type="button" class="primary" data-select>Select</button>

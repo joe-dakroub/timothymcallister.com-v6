@@ -1,131 +1,242 @@
 <script element>
   import { closest } from '../lib/dom.js';
 
+  /** One id prefix per list on the page, for the hint its grips point at. */
+  let serial = 0;
+
   export const prototype = {
-    // Drag to reorder a block's file or photo rows, by the grip the old widget
-    // had.
+    // Reorder a block's file or photo rows by the grip the old widget had:
+    // dragged with a pointer, or moved with the arrow keys once it has the
+    // focus.
+    //
+    // Pointer events, not HTML5 drag and drop, for the reason the page tree
+    // gives: that API does nothing on a touch screen and nothing from a
+    // keyboard. The grip is a `<span>` in the server's markup, since with no
+    // JavaScript there is no reorder, and this turns it into a button.
     //
     // The rows are server-rendered and their names carry their position
     // (`blocks[2].rows[0].file`), so moving a row means renumbering the names —
     // that is what the server reads, and a row that looked moved but submitted
     // in its old place would be worse than no dragging at all.
     //
-    // With no JavaScript there is no reorder, the same as the old admin.
     // Clearing a path still removes a row, and ✕ is a real submit button.
     connected({ signal }) {
       const list = /** @type {HTMLUListElement} */ (this.querySelector('ul'));
+      const uid = `file-rows-${++serial}`;
+      const rowsOf = () => /** @type {HTMLElement[]} */ ([...list.children]);
 
-      /** @type {HTMLElement|null} */
-      let dragged = null;
-      let onGrip = false;
+      // What a screen reader hears on each grip after its name, and where a
+      // move is said out loud.
+      const keys = document.createElement('span');
+      keys.id = `${uid}-keys`;
+      keys.hidden = true;
+      keys.textContent = 'Use the up and down arrow keys to move.';
 
+      const status = document.createElement('span');
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+      list.after(keys, status);
+
+      /**
+       * The grip as a button, so it can take the focus and the arrow keys. The
+       * server's `<span>` is swapped once; a copied row may carry either.
+       *
+       * @param {HTMLElement} li
+       */
+      const gripOf = (li) => {
+        const grip = /** @type {HTMLElement|null} */ (li.querySelector('.file-list-grip'));
+        if (!grip) return null;
+        if (grip instanceof HTMLButtonElement) {
+          grip.setAttribute('aria-describedby', keys.id);
+          return grip;
+        }
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'file-list-grip';
+        button.setAttribute('aria-describedby', keys.id);
+        button.append(...grip.childNodes);
+        button.querySelector('svg')?.setAttribute('aria-hidden', 'true');
+        grip.replaceWith(button);
+        return button;
+      };
+
+      /**
+       * Each row's fields renamed for where it now is, and each control named
+       * for its row — "Title of file 2" rather than "Title" down the list.
+       */
       const renumber = () => {
-        [...list.children].forEach((li, index) => {
+        rowsOf().forEach((li, index) => {
           for (const field of /** @type {NodeListOf<HTMLInputElement>} */ (li.querySelectorAll('[name]'))) {
             // The row's own fields, and the ✕, whose intent is `block:row:2:0`.
             field.name = field.name.startsWith('block:row:')
               ? field.name.replace(/:\d+$/, `:${index}`)
               : field.name.replace(/rows\[\d+\]/, `rows[${index}]`);
           }
+
+          const n = index + 1;
+          gripOf(li)?.setAttribute('aria-label', `Move file ${n}`);
+          li.querySelector('.file-list-path')?.setAttribute('aria-label', `File ${n}`);
+          li.querySelector('.file-list-title')?.setAttribute('aria-label', `Title of file ${n}`);
+          li.querySelector('.file-list-remove')?.setAttribute('aria-label', `Remove file ${n}`);
         });
+      };
+
+      /**
+       * Put a row before `ref`, or last for null. `moveBefore` keeps the focus
+       * on a grip that moves and leaves the row's gallery element connected;
+       * the fallback does neither, and the caller puts the focus back.
+       *
+       * @param {HTMLElement} li
+       * @param {Element|null} ref
+       */
+      const insert = (li, ref) => {
+        const host = /** @type {any} */ (list);
+        if (typeof host.moveBefore === 'function') host.moveBefore(li, ref);
+        else list.insertBefore(li, ref);
+      };
+
+      /** @param {HTMLElement} li */
+      const moved = (li) => {
+        renumber();
+        const all = rowsOf();
+        status.textContent = `File moved to position ${all.indexOf(li) + 1} of ${all.length}.`;
+      };
+
+      // The grip's keyboard: up and down move the row one place, and the focus
+      // stays on the grip it moved with.
+      this.addEventListener(
+        'keydown',
+        (event) => {
+          const grip = closest(event, '.file-list-grip');
+          const li = /** @type {HTMLElement|null} */ (grip?.closest('li') ?? null);
+          if (!grip || !li || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+
+          const up = event.key === 'ArrowUp';
+          const other = up ? li.previousElementSibling : li.nextElementSibling;
+          if (!other) {
+            status.textContent = `File ${rowsOf().indexOf(li) + 1} is already ${up ? 'first' : 'last'}.`;
+            return;
+          }
+          insert(li, up ? other : other.nextElementSibling);
+          grip.focus();
+          moved(li);
+        },
+        { signal },
+      );
+
+      /** @type {{ li: HTMLElement, grip: HTMLElement, pointer: number, over: HTMLElement|null, after: boolean }|null} */
+      let drag = null;
+
+      /** Ends a drag and takes its marks off. */
+      const stop = () => {
+        if (!drag) return null;
+        const ended = drag;
+        drag = null;
+        ended.li.classList.remove('dragging');
+        ended.over?.classList.remove('drop-before', 'drop-after');
+        if (ended.grip.hasPointerCapture?.(ended.pointer)) ended.grip.releasePointerCapture(ended.pointer);
+        return ended;
       };
 
       this.addEventListener(
         'pointerdown',
         (event) => {
-          onGrip = Boolean(closest(event, '.file-list-grip'));
-          // The grip is on a span, so the row has to opt in for the drag to
-          // start at all — and opt out again, or the inputs stop taking a text
-          // selection.
-          const li = closest(event, 'li');
-          if (li) li.draggable = onGrip;
-        },
-        { signal },
-      );
+          const grip = closest(event, '.file-list-grip');
+          const li = /** @type {HTMLElement|null} */ (grip?.closest('li') ?? null);
+          if (!grip || !li || event.button !== 0) return;
+          event.preventDefault();
 
-      this.addEventListener(
-        'dragstart',
-        (event) => {
-          const li = closest(event, 'li');
-          if (!onGrip || !li) {
-            event.preventDefault();
-            return;
-          }
-          // The block list listens for dragstart too, and would cancel this one.
-          event.stopPropagation();
-          dragged = li;
+          drag = { li, grip, pointer: event.pointerId, over: null, after: false };
           li.classList.add('dragging');
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          // After the state is set: capture throws for a pointer the browser is
+          // not tracking, and a throw before it would leave no drag at all.
+          try {
+            grip.setPointerCapture(event.pointerId);
+          } catch {}
         },
         { signal },
       );
 
       this.addEventListener(
-        'dragover',
+        'pointermove',
         (event) => {
-          const li = closest(event, 'li');
-          if (!dragged || !li || li === dragged) return;
+          if (!drag) return;
 
-          event.preventDefault();
-          const box = li.getBoundingClientRect();
-          const after = event.clientY > box.top + box.height / 2;
-          li.classList.toggle('drop-before', !after);
-          li.classList.toggle('drop-after', after);
-        },
-        { signal },
-      );
-
-      this.addEventListener(
-        'dragleave',
-        (event) => {
-          closest(event, 'li')?.classList.remove('drop-before', 'drop-after');
-        },
-        { signal },
-      );
-
-      this.addEventListener(
-        'drop',
-        (event) => {
-          const li = closest(event, 'li');
-          if (!dragged || !li || li === dragged) return;
-
-          event.preventDefault();
-          if (li.classList.contains('drop-after')) li.after(dragged);
-          else li.before(dragged);
-
-          dragged = null;
-          renumber();
-        },
-        { signal },
-      );
-
-      this.addEventListener(
-        'dragend',
-        (event) => {
-          event.stopPropagation();
-          for (const el of this.querySelectorAll('.dragging, .drop-before, .drop-after')) {
-            el.classList.remove('dragging', 'drop-before', 'drop-after');
+          // Reads first, then a write only when the mark moves, so the page is
+          // not laid out again on every move of the pointer.
+          const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+          /** @type {HTMLElement|null} */
+          let over = null;
+          let after = false;
+          if (under instanceof HTMLElement && under !== drag.li && under.parentElement === list) {
+            const box = under.getBoundingClientRect();
+            over = under;
+            after = event.clientY > box.top + box.height / 2;
           }
-          for (const li of list.children) /** @type {HTMLElement} */ (li).draggable = false;
-          dragged = null;
+
+          if (over === drag.over && after === drag.after) return;
+          drag.over?.classList.remove('drop-before', 'drop-after');
+          over?.classList.add(after ? 'drop-after' : 'drop-before');
+          drag.over = over;
+          drag.after = after;
         },
         { signal },
       );
+
+      this.addEventListener(
+        'pointerup',
+        () => {
+          const ended = stop();
+          if (!ended?.over) return;
+          insert(ended.li, ended.after ? ended.over.nextElementSibling : ended.over);
+          moved(ended.li);
+        },
+        { signal },
+      );
+
+      this.addEventListener('pointercancel', () => stop(), { signal });
+
+      // Escape drops the drag where it started. The focus is not on the grip
+      // during a pointer drag, so this listens on the document.
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !drag) return;
+          event.preventDefault();
+          stop();
+        },
+        { signal },
+      );
+
+      /** @type {HTMLButtonElement|null} */
+      let add = null;
 
       // ✕ takes the row out where it is, as the old widget did, and the rest
-      // close up. With no script the same button submits `block:row`.
+      // close up. With no script the same button submits `block:row`. The focus
+      // goes to the next row's ✕, else the one before, else "+ Add file".
       this.addEventListener(
         'click',
         (event) => {
           const remove = closest(event, '.file-list-remove');
-          const li = remove?.closest('li');
+          const li = /** @type {HTMLElement|null} */ (remove?.closest('li') ?? null);
           if (!li) return;
           event.preventDefault();
+
+          const at = rowsOf().indexOf(li);
           li.remove();
           renumber();
+          const rest = rowsOf();
+          const next = /** @type {HTMLElement|null} */ ((rest[at] ?? rest[at - 1])?.querySelector('.file-list-remove') ?? null);
+          (next ?? add)?.focus();
+          status.textContent = 'File removed.';
         },
         { signal },
       );
+
+      renumber();
 
       // The old widget's "+ Add file": the gallery opens for a new row, and the
       // row stays only if a file is chosen. The page renders a trailing blank row
@@ -133,16 +244,22 @@
       // from, and the button stands where it was.
       const pathOf = (/** @type {Element} */ li) => /** @type {HTMLInputElement} */ (li.querySelector('.file-list-path'));
       const blank = /** @type {HTMLElement|null} */ (list.lastElementChild);
-      if (!blank || pathOf(blank).value.trim()) return undefined;
+      if (!blank || pathOf(blank).value.trim()) {
+        return () => {
+          keys.remove();
+          status.remove();
+        };
+      }
 
       blank.remove();
-      const add = document.createElement('button');
+      renumber();
+      add = document.createElement('button');
       add.type = 'button';
       add.className = 'btn-link';
       add.textContent = '+ Add file';
       list.after(add);
 
-      let serial = 0;
+      let copies = 0;
       add.addEventListener(
         'click',
         () => {
@@ -151,7 +268,7 @@
           // A copy has the pattern's ids, and the gallery is found by id — so
           // the copy gets its own before it is connected and upgraded.
           const was = pathOf(blank).id;
-          const id = `${was}-new${++serial}`;
+          const id = `${was}-new${++copies}`;
           pathOf(row).id = id;
           row.querySelector('media-browse')?.setAttribute('target', id);
           for (const el of row.querySelectorAll(`[id="pick-${was}"]`)) el.id = `pick-${id}`;
@@ -178,7 +295,9 @@
 
       // Run again on every reconnect, so put back what this took out.
       return () => {
-        add.remove();
+        add?.remove();
+        keys.remove();
+        status.remove();
         list.append(blank);
         renumber();
       };

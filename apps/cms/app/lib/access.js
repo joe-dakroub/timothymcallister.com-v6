@@ -49,7 +49,10 @@ export async function requireAccess(c, next) {
     const { payload } = await jwtVerify(token, jwks, { issuer: TEAM_DOMAIN, audience: POLICY_AUD, algorithms: ['RS256'] });
     c.set('email', String(payload.email ?? ''));
   } catch (err) {
-    return c.text(`Invalid Access token: ${err.message}`, 403);
+    // The reason goes to the log, not to a caller who is not signed in: which
+    // check a forged token failed is exactly what its author wants to know.
+    console.warn(`Access token refused: ${err.message}`);
+    return c.text('Invalid Access token.', 403);
   }
 
   return next();

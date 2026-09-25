@@ -11,6 +11,67 @@
 // as you type, the view toggles between the grid and the list, and Upload puts
 // files in the folder and selects them. The footer says how many are selected
 // out of how many are shown.
+//
+// Browser only in what it does, but imported by the elements' modules, which
+// the server also loads to render them — so nothing at module scope may touch
+// `document` unguarded.
+
+import { target } from './dom.js';
+
+// ---------------------------------------------------------------------------
+// Invoker commands, for a browser that has none.
+//
+// Browse opens the gallery with `command="show-modal"`, and Close and Cancel
+// shut it with `command="close"`: the platform's own invoker, which needs no
+// script at all. It is new — Safari 26.2 and Firefox 144 — and in a browser
+// older than that those buttons do nothing. One delegated click handler per
+// document stands in for the three commands a dialog here is given, and only
+// where the property the feature adds is missing. A symbol on the document
+// rather than a module variable, because every element that imports this
+// module may carry its own copy of it.
+
+const INVOKERS = Symbol.for('tmc.invoker-fallback');
+
+if (
+  typeof document !== 'undefined' &&
+  typeof HTMLButtonElement !== 'undefined' &&
+  !('commandForElement' in HTMLButtonElement.prototype) &&
+  !(/** @type {any} */ (document)[INVOKERS])
+) {
+  /** @type {any} */ (document)[INVOKERS] = true;
+  document.addEventListener('click', invoke);
+}
+
+/**
+ * What a `<button commandfor command>` does natively, for a `<dialog>` target.
+ *
+ * @param {MouseEvent} event
+ */
+function invoke(event) {
+  if (event.defaultPrevented) return;
+  const button = /** @type {HTMLButtonElement|undefined} */ (
+    event.composedPath().find((node) => node instanceof HTMLButtonElement && node.hasAttribute('commandfor'))
+  );
+  // A submit button in a form submits; the platform ignores its command.
+  if (!button || button.disabled || (button.form && button.type !== 'button')) return;
+
+  const root = /** @type {Document|ShadowRoot} */ (button.getRootNode());
+  const dialog = root.getElementById(button.getAttribute('commandfor') ?? '');
+  if (!(dialog instanceof HTMLDialogElement)) return;
+
+  const command = (button.getAttribute('command') ?? '').toLowerCase();
+  if (command === 'show-modal') {
+    if (!dialog.open) dialog.showModal();
+  } else if (command === 'close') {
+    if (dialog.open) dialog.close(button.hasAttribute('value') ? button.value : undefined);
+  } else if (command === 'request-close') {
+    if (!dialog.open) return;
+    const request = /** @type {any} */ (dialog).requestClose;
+    if (typeof request === 'function') request.call(dialog, button.hasAttribute('value') ? button.value : undefined);
+    else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  }
+}
+
 
 /**
  * @param {object} options
@@ -24,23 +85,59 @@
  */
 export function wireGallery({ dialog, folder, multiple, current, choose, signal }) {
   const slot = /** @type {HTMLElement} */ (dialog.querySelector('.media-gallery-slot'));
-  wireTileMenus(slot, signal);
   const count = /** @type {HTMLElement} */ (dialog.querySelector('[data-count]'));
   const search = /** @type {HTMLInputElement} */ (dialog.querySelector('[data-search]'));
   const upload = /** @type {HTMLInputElement} */ (dialog.querySelector('[data-gallery-upload]'));
   const views = /** @type {HTMLButtonElement[]} */ ([...dialog.querySelectorAll('[data-view]')]);
+
+  // The dialog is named by its heading. The page writes both ids, and they are
+  // said again here from the dialog's own: `file-rows` copies a row, gallery
+  // and all, and gives the copy's dialog a new id before it connects — the
+  // heading's would still be the original's.
+  const heading = dialog.querySelector('h2');
+  if (heading && dialog.id) {
+    heading.id = `${dialog.id}-title`;
+    dialog.setAttribute('aria-labelledby', heading.id);
+  }
+
+  // A click on the backdrop closes it, as the old modal's did. `closedby="any"`
+  // on the dialog is that, where the browser has it; where it does not, a
+  // click whose target is the dialog itself and whose point is outside its box
+  // landed on the backdrop.
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    dialog.addEventListener(
+      'click',
+      (event) => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        const inside =
+          box.top <= event.clientY && event.clientY <= box.bottom &&
+          box.left <= event.clientX && event.clientX <= box.right;
+        if (!inside) dialog.close();
+      },
+      { signal },
+    );
+  }
 
   /** @type {Set<string>} */
   let selected = new Set();
   let view = 'grid';
   let loaded = false;
 
-  /** Every row the fragment drew — a tile's cell in the grid, a row in the list. */
+  /** Every row the fragment drew — a tile in the grid, a row in the list. */
   const rows = () => /** @type {HTMLElement[]} */ ([...slot.querySelectorAll('[data-key]')]);
   const shown = () => rows().filter((row) => !(row.closest('.media-gallery-cell, tr') ?? row).hidden);
 
+  /**
+   * The control that carries a row's state: the tile, which is a button here,
+   * or the list row's selection button. A row itself is not a control, and
+   * `aria-pressed` on an `<a>` or a `<tr>` told a screen reader nothing.
+   */
+  const control = (/** @type {HTMLElement} */ row) =>
+    row.matches('button') ? row : /** @type {HTMLElement|null} */ (row.querySelector('.media-gallery-check'));
+
   const mark = () => {
-    for (const row of rows()) row.setAttribute('aria-pressed', String(selected.has(row.dataset.key ?? '')));
+    for (const row of rows()) control(row)?.setAttribute('aria-pressed', String(selected.has(row.dataset.key ?? '')));
     count.textContent = `${selected.size} selected · ${shown().length} files`;
     for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.view === view));
   };
@@ -54,16 +151,63 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     mark();
   };
 
+  // While the files load or an upload is sent, the slot holds a spinner. What
+  // it held before is kept, so a failure can put it back rather than leave the
+  // gallery empty.
+  /** @type {Node[]|null} */
+  let kept = null;
+  const wait = () => {
+    if (kept) return;
+    kept = [...slot.childNodes];
+    const box = document.createElement('div');
+    box.className = 'media-gallery-body media-gallery-loading';
+    const spinner = document.createElement('progress');
+    spinner.className = 'loading-spinner';
+    spinner.setAttribute('aria-label', 'Loading');
+    box.append(spinner);
+    slot.replaceChildren(box);
+  };
+  const unwait = () => {
+    if (kept) slot.replaceChildren(...kept);
+    kept = null;
+  };
+
   const load = async () => {
-    const res = await fetch(`/media?folder=${encodeURIComponent(folder())}&view=${view}&picker=1&fragment=grid`);
-    if (res.ok) slot.setHTMLUnsafe(await res.text());
+    wait();
+    let failed = '';
+    try {
+      const res = await fetch(`/media?folder=${encodeURIComponent(folder())}&view=${view}&picker=1&fragment=grid`);
+      if (!res.ok) throw new Error(`The files could not be loaded (${res.status}).`);
+      const markup = await res.text();
+      kept = null;
+      slot.setHTMLUnsafe(markup);
+    } catch (err) {
+      unwait();
+      loaded = false;
+      failed = /** @type {Error} */ (err).message || 'The files could not be loaded.';
+    }
     filter();
+    // After `filter`, which writes the count: the reason stays until the next
+    // thing the editor does.
+    if (failed) count.textContent = failed;
 
     // After a frame: the rows were inserted a moment ago and have not been laid
     // out, so scrolling now measures a box that is about to move.
     const first = slot.querySelector('[aria-pressed="true"]');
     if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'center' }));
   };
+
+  wireTileMenus(slot, signal, {
+    // The count is the gallery's live line, so a refusal is said there, and
+    // stays until the next click redraws it.
+    report: (text, error) => {
+      if (error) count.textContent = text;
+    },
+    removed: (key) => {
+      selected.delete(key);
+      mark();
+    },
+  });
 
   dialog.addEventListener(
     'toggle',
@@ -80,12 +224,13 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     { signal },
   );
 
-  // A click on a file selects it. Its links go to the asset page on the media
-  // page; here they mean "this one". The ⋯ menu on a tile keeps its own links.
+  // A click on a file selects it: a tile is a toggle button here, and a list
+  // row is chosen from its selection button or from anywhere on the row. The ⋯
+  // menu keeps its own links, and a player plays.
   slot.addEventListener(
     'click',
     (event) => {
-      const node = /** @type {Element} */ (event.target);
+      const node = target(event);
       if (node.closest('.media-tile-menu-wrap, audio')) return;
       const row = /** @type {HTMLElement|null} */ (node.closest('[data-key]'));
       if (!row) return;
@@ -131,14 +276,21 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
   // Upload into this folder; what arrives is selected, the way the old modal
   // did it, and the list is fetched again so it is there to see.
   const send = async (/** @type {FileList|File[]} */ files) => {
+    wait();
     for (const file of files) {
       const body = new FormData();
       body.append('file', file);
       body.append('folder', folder());
-      const res = await fetch('/api/upload', { method: 'POST', body });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        count.textContent = data.error || `The upload failed (${res.status}).`;
+      let res;
+      /** @type {any} */
+      let data = {};
+      try {
+        res = await fetch('/api/upload', { method: 'POST', body });
+        data = await res.json().catch(() => ({}));
+      } catch {}
+      if (!res?.ok) {
+        unwait();
+        count.textContent = data.error || `The upload of ${file.name} failed${res ? ` (${res.status})` : ''}.`;
         return;
       }
       if (multiple) selected.add(data.key);
@@ -174,17 +326,39 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
 /**
  * The old tile menu's two actions that need a script: Copy URL and Delete.
  * Edit and Download are links, and the menu itself is a `<details>`. This also
- * gives the menus what the old one had: one open at a time, Escape to close,
- * and a click elsewhere to close.
+ * gives the menus what the old one had — one open at a time, and a click
+ * elsewhere to close — and the keyboard a menu promises, the same one the block
+ * kebab has: opening one focuses its first action, the arrow keys, Home and End
+ * move between actions, Escape closes it and returns to ⋯, and Tab closes it and
+ * moves on.
  *
  * Used by the media library's grid and by every field's gallery, which load the
  * same fragment.
  *
  * @param {HTMLElement} root
  * @param {AbortSignal} signal
+ * @param {object} [hooks]
+ * @param {(text: string, error: boolean) => void} [hooks.report]
+ *   where a result is said; by default the page's `[data-tile-status]` line
+ * @param {(key: string) => void} [hooks.removed]  after a file's row is gone
  */
-export function wireTileMenus(root, signal) {
+export function wireTileMenus(root, signal, { report, removed } = {}) {
   const open = () => /** @type {HTMLDetailsElement[]} */ ([...root.querySelectorAll('.media-tile-menu-wrap[open]')]);
+  const actions = (/** @type {HTMLDetailsElement} */ details) =>
+    /** @type {HTMLElement[]} */ ([...details.querySelectorAll('.media-tile-menu :is(a[href], button:not(:disabled))')]);
+
+  // The page's status line, under its flashes: a result is a new paragraph in
+  // it, so an error is an alert and stays until the next thing the editor does.
+  const say = report ?? ((text, error) => {
+    const line = root.querySelector('[data-tile-status]') ?? document.querySelector('[data-tile-status]');
+    if (!line) return;
+    if (!text) return line.replaceChildren();
+    const p = document.createElement('p');
+    p.className = error ? 'flash err' : 'flash ok';
+    p.setAttribute('role', error ? 'alert' : 'status');
+    p.textContent = text;
+    line.replaceChildren(p);
+  });
 
   root.addEventListener(
     'toggle',
@@ -192,6 +366,8 @@ export function wireTileMenus(root, signal) {
       const details = /** @type {HTMLDetailsElement} */ (event.target);
       if (!details.matches?.('.media-tile-menu-wrap') || !details.open) return;
       for (const other of open()) if (other !== details) other.open = false;
+      if (!report) say('', false);
+      actions(details)[0]?.focus();
     },
     { signal, capture: true },
   );
@@ -199,14 +375,30 @@ export function wireTileMenus(root, signal) {
   root.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape') return;
-      const details = /** @type {HTMLDetailsElement|null} */ (/** @type {Element} */ (event.target).closest?.('.media-tile-menu-wrap[open]'));
+      const details = /** @type {HTMLDetailsElement|null} */ (target(event).closest?.('.media-tile-menu-wrap[open]'));
       if (!details) return;
-      // Stopped here, or Escape would also close the dialog the menu is in.
-      event.preventDefault();
-      event.stopPropagation();
-      details.open = false;
-      /** @type {HTMLElement|null} */ (details.querySelector('summary'))?.focus();
+
+      const items = actions(details);
+      const at = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+      const focus = (/** @type {number} */ i) => items[(i + items.length) % items.length]?.focus();
+
+      if (event.key === 'ArrowDown') { event.preventDefault(); focus(at + 1); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); focus(at < 0 ? -1 : at - 1); }
+      else if (event.key === 'Home') { event.preventDefault(); focus(0); }
+      else if (event.key === 'End') { event.preventDefault(); focus(-1); }
+      else if (event.key === 'Escape') {
+        // Stopped here, or Escape would also close the dialog the menu is in.
+        event.preventDefault();
+        event.stopPropagation();
+        details.open = false;
+        /** @type {HTMLElement|null} */ (details.querySelector('summary'))?.focus();
+      } else if (event.key === 'Tab') {
+        details.open = false;
+      } else if (event.key === ' ' && at >= 0 && items[at].matches('a')) {
+        // A menu item takes Space as well as Enter; a link on its own does not.
+        event.preventDefault();
+        items[at].click();
+      }
     },
     { signal },
   );
@@ -222,7 +414,7 @@ export function wireTileMenus(root, signal) {
   root.addEventListener(
     'click',
     async (event) => {
-      const node = /** @type {Element} */ (event.target);
+      const node = target(event);
 
       const copy = /** @type {HTMLElement|null} */ (node.closest('[data-copy]'));
       if (copy) {
@@ -244,15 +436,36 @@ export function wireTileMenus(root, signal) {
       event.preventDefault();
 
       const key = remove.dataset.delete ?? '';
+      const name = key.split('/').pop() ?? key;
       if (!confirm(`Delete ${key}? This cannot be undone.`)) return;
 
-      const res = await fetch(`/api/media/${key.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        alert(`Delete failed: ${data.error || res.status}`);
+      /** @type {Response|undefined} */
+      let res;
+      try {
+        res = await fetch(`/api/media/${key.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' });
+      } catch {}
+      if (!res?.ok) {
+        const data = await res?.json().catch(() => ({}));
+        say(`${name} was not deleted: ${data?.error || (res ? res.status : 'the request failed')}`, true);
         return;
       }
-      remove.closest('.media-gallery-cell, tr')?.remove();
+
+      // Where the focus goes once the row it was in is gone: the next file
+      // still shown, or the one before it, or the search box when there are
+      // none left.
+      const box = /** @type {HTMLElement|null} */ (remove.closest('.media-gallery-cell, tr'));
+      const boxes = /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.media-gallery-cell, tbody tr')]).filter((b) => !b.hidden);
+      const at = box ? boxes.indexOf(box) : -1;
+      const next = boxes[at + 1] ?? boxes[at - 1];
+
+      box?.remove();
+      removed?.(key);
+      say(`Deleted ${name}.`, false);
+
+      const focus =
+        /** @type {HTMLElement|null} */ (next?.querySelector('.media-gallery-tile, .media-gallery-check, td a[href]') ?? null) ??
+        /** @type {HTMLElement|null} */ (root.closest('.media-gallery-card')?.querySelector('[data-search], input[type="search"]') ?? null);
+      focus?.focus();
     },
     { signal },
   );

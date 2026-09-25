@@ -6,6 +6,7 @@
 // here — the same property that gives thirteen collections one save path.
 
 import { BLOCK_TYPES, collectionOf } from '@tmc/content/schema';
+import { toRows } from '@tmc/content/rows';
 import { fieldLabel } from './labels.js';
 import { BLOCK_ICONS } from './block-icons.js';
 
@@ -103,6 +104,21 @@ const acceptFor = (path) =>
 /** Fields that are a URL rather than any old text. */
 const URLS = /(^|\.)(url|link_url|event_url|ticket_url|producer_url|legacy_url)$/;
 
+/**
+ * Named like URLs and holding prose. 77 of a performance's ticket links and 30
+ * of its event links are sentences — "Free and open to the public", a line of
+ * markup with a real link inside it, one with a line break — because the old
+ * site put the value into `href` and the text landed in the page by accident.
+ * As `<input type="url">` the browser refused the whole form, so none of those
+ * concerts could be saved at all; and an `<input>` drops a newline. A two-row
+ * textarea takes any text and keeps its lines. Every other column the pattern
+ * above matches holds only absolute URLs, and keeps the URL control.
+ */
+const PROSE = new Set(['performances.event_url', 'performances.ticket_url']);
+
+/** A required text box must hold more than spaces, which `required` alone lets through. */
+const NOT_BLANK = '.*\\S.*';
+
 /** Which control a field gets. Only `date` needs the collection to decide. */
 function controlFor(path, field, collection) {
   if (HIDDEN.has(`${collection}.${path}`)) return 'hidden';
@@ -116,17 +132,37 @@ function controlFor(path, field, collection) {
   if (path === 'parent') return 'parent';
   if (path === 'background_color') return 'color';
   if (path === 'email') return 'email';
+  if (PROSE.has(`${collection}.${path}`)) return 'prose';
   if (URLS.test(path)) return 'url';
   if (path.endsWith('biography') || path === 'content') return 'textarea';
   return 'text';
 }
 
 /**
+ * What a field says when the browser refuses its value, shown under it once the
+ * editor has left it or tried to save. One sentence per control, written for the
+ * constraint the control carries; a field with none says nothing.
+ *
+ * @param {string} control
+ * @param {any} field
+ * @param {string} label
+ */
+function messageFor(control, field, label) {
+  if (control === 'url') return 'Enter a full web address, starting with https://.';
+  if (control === 'email') return 'Enter an email address, like name@example.com.';
+  if (field.kind === 'int') return 'Enter a whole number, like 3.';
+  if (!field.required) return '';
+  if (control === 'text') return `${label} is required. Spaces alone do not count.`;
+  return `${label} is required.`;
+}
+
+/**
  * @param {any} db
  * @param {string} collection
  * @param {{ entry: any, detail: any, heroQuotes: number[], blocks: any[] } | null} rows
+ * @param {{ invalid?: string }} [options]  the field a refused save was about
  */
-export async function editorModel(db, collection, rows) {
+export async function editorModel(db, collection, rows, { invalid = '' } = {}) {
   const c = collectionOf(collection);
   const fields = [];
   const needed = new Set();
@@ -140,13 +176,17 @@ export async function editorModel(db, collection, rows) {
       ? (rows?.heroQuotes ?? [])
       : table === 'entries' ? rows?.entry?.[column] : rows?.detail?.[column];
 
+    const label = field.label ?? fieldLabel(path);
+    const control = controlFor(path, field, collection);
+    const message = messageFor(control, field, label);
+
     fields.push({
       path,
       name: path,
       // The registry's own label where it has one — the old CMS named several
       // of these by hand, and deriving them gave "Hero image image".
-      label: field.label ?? fieldLabel(path),
-      control: controlFor(path, field, collection),
+      label,
+      control,
       venue: collection === 'performances' && VENUE.has(path),
       refCollection: field.ref ?? '',
       folder: folderFor(path, collection),
@@ -157,6 +197,16 @@ export async function editorModel(db, collection, rows) {
       // refuses anything else: the column is an INTEGER, and "first" in a
       // social link's order was saved as nothing, with no word said.
       numeric: field.kind === 'int',
+      // The pattern a text box carries: a whole number, or — on a required
+      // field — anything that is not only spaces. Those passed `required` and
+      // were refused by the save, which cost the editor everything they typed.
+      pattern: field.kind === 'int' ? '-?[0-9]+' : field.required && control === 'text' ? NOT_BLANK : '',
+      // The text under the field when the browser refuses it, and its id for
+      // `aria-errormessage`. Empty for a field with no constraint.
+      message,
+      errorId: message ? `e-${path}` : '',
+      // The save was refused over this field, and the flash says why.
+      invalid: invalid === path,
       value: value ?? (field.child ? [] : ''),
       // A datetime is two controls over one column.
       date: String(value ?? '').slice(0, 10),
@@ -224,8 +274,28 @@ export async function editorModel(db, collection, rows) {
 /** Every key a field carries, empty — so a slot is the same shape as a field. */
 const BLANK = {
   venue: false, refCollection: '', folder: '', accept: '', required: false, placeholder: '', numeric: false,
+  pattern: '', message: '', errorId: '', invalid: false,
   value: '', date: '', time: '', checked: false, options: [], selected: new Set(),
 };
+
+/**
+ * A refused save's submission, as the rows the editor renders from.
+ *
+ * A save that fails writes nothing, so the loader has only the database to draw
+ * from — and a new entry came back blank, an existing one as it was before the
+ * edit. This is the same mapping the save itself runs, so the form comes back
+ * holding exactly what was sent. The stored entry supplies what a form does not
+ * carry: its id and its filename.
+ *
+ * @param {string} collection
+ * @param {{ attrs: Record<string, any>, body: string }} posted
+ * @param {{ entry: any } | null} stored
+ */
+export function postedRows(collection, posted, stored) {
+  const filename = stored?.entry?.filename ?? '';
+  const rows = toRows(collection, { filename, format: 'md', attrs: posted.attrs, body: posted.body }, (_c, value) => Number(value));
+  return { ...rows, entry: { ...stored?.entry, ...rows.entry, id: stored?.entry?.id ?? 0 } };
+}
 
 /**
  * The editor's order: the registry's `form` list where it has one, then anything
@@ -266,7 +336,12 @@ export async function blockModel(db, blocks) {
   const model = (blocks ?? []).map((block, index) => describeBlock(block, index, options));
   // Known only once the list is, so the last block's move-down is disabled
   // rather than being a button that quietly does nothing.
-  for (const block of model) block.last = block.index === model.length - 1;
+  for (const block of model) {
+    block.last = block.index === model.length - 1;
+    // Move down, as a drop one place lower. Named here because `each` gives
+    // the block and not its neighbours.
+    block.moveDown = block.last ? '' : `block:move:${block.index}:${block.index + 1}`;
+  }
 
   return {
     blocks: model,
@@ -299,6 +374,13 @@ function describeBlock(block, index, options) {
     enabled: block.enabled !== 0,
     legacyId: block.legacy_id ?? '',
     first: index === 0,
+    // Counted from one, for the names of the controls on its row: every block
+    // of a type has the same label, so "Video" alone would name three buttons.
+    number: index + 1,
+    // Move up, as a drop one place higher — the same intent a drag submits.
+    moveUp: index === 0 ? '' : `block:move:${index}:${index - 1}`,
+    moveDown: '',
+    last: false,
 
     scalars: type.payload
       .filter((key) => type.cols?.[key])
@@ -340,12 +422,12 @@ function describeBlock(block, index, options) {
     // position, and these names have to be indexed to come back as a list.
     files: type.rows?.table === 'block_files'
       ? [...(block.files ?? []).map((f) => ({ file: f.file, title: f.title ?? '' })), { file: '', title: '' }]
-        .map((row, index) => ({ ...row, index, folder: BLOCK_FOLDERS.file }))
+        .map((row, index) => ({ ...row, index, number: index + 1, folder: BLOCK_FOLDERS.file }))
       : null,
 
     photos: type.rows?.table === 'block_photos'
       ? [...(block.photos ?? []).map((p) => p.asset), ''].map((asset, index) => ({
-        asset, index, folder: BLOCK_FOLDERS.asset,
+        asset, index, number: index + 1, folder: BLOCK_FOLDERS.asset,
       }))
       : null,
   };

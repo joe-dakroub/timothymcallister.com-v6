@@ -11,11 +11,22 @@
     return match ? { x: Number(match[1]), y: Number(match[2]) } : { x: 50, y: 50 };
   };
 
+  const clamp = (/** @type {number} */ n) => Math.min(100, Math.max(0, n));
+
+  /** What a screen reader says for a position: both coordinates, in words. */
+  const words = (/** @type {{ x: number, y: number }} */ at) => `${at.x}% from the left, ${at.y}% from the top`;
+
   export const prototype = {
     // The old file viewer's focal point: click the preview to set it, read it
     // back as X and Y, and Reset to center. The value is a real named input, so
     // with no script it is the field and takes "50% 50%" typed by hand; here it
     // is hidden and the coordinates say what it holds.
+    //
+    // The marker is the keyboard's way in, since the input it replaces is
+    // hidden: a slider that the arrow keys move by 1%, or 10% with Shift. Left
+    // and right move it across, up and down move it down the picture, and its
+    // value text says both, which is what a screen reader reads out on each
+    // move.
     connected({ signal }) {
       const input = /** @type {HTMLInputElement} */ (this.querySelector('input[type="text"], input[type="hidden"]'));
       const image = /** @type {HTMLImageElement} */ (this.querySelector('img'));
@@ -28,13 +39,19 @@
         const at = parse(input.value);
         marker.style.left = `${at.x}%`;
         marker.style.top = `${at.y}%`;
-        marker.hidden = !input.value;
+        // Always there once this runs, so the keyboard has something to move.
+        // With no point saved it sits at the centre, dimmed: the centre is
+        // what a crop with no gravity uses anyway.
+        marker.hidden = false;
+        marker.toggleAttribute('data-unset', !input.value);
+        marker.setAttribute('aria-valuenow', String(at.x));
+        marker.setAttribute('aria-valuetext', input.value ? words(at) : `Not set; ${words(at)}`);
         x.textContent = `${at.x}%`;
         y.textContent = `${at.y}%`;
       };
 
       const set = (/** @type {number} */ left, /** @type {number} */ top) => {
-        input.value = `${left}% ${top}%`;
+        input.value = `${clamp(left)}% ${clamp(top)}%`;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         place();
       };
@@ -51,21 +68,54 @@
         { signal },
       );
 
+      marker.addEventListener(
+        'keydown',
+        (event) => {
+          const step = event.shiftKey ? 10 : 1;
+          const at = parse(input.value);
+          const move = /** @type {Record<string, [number, number]|undefined>} */ ({
+            ArrowLeft: [-step, 0],
+            ArrowRight: [step, 0],
+            ArrowUp: [0, -step],
+            ArrowDown: [0, step],
+          })[event.key];
+          if (event.key === 'Home') set(0, at.y);
+          else if (event.key === 'End') set(100, at.y);
+          else if (move) set(at.x + move[0], at.y + move[1]);
+          else return;
+          event.preventDefault();
+        },
+        { signal },
+      );
+
       /** @type {HTMLElement} */ (this.querySelector('[data-reset]')).addEventListener('click', () => set(50, 50), { signal });
 
       input.addEventListener('input', place, { signal });
       input.type = 'hidden';
       coords.hidden = false;
+      marker.tabIndex = 0;
       place();
     },
   };
 </script>
 
-<p class="field-hint">Click the preview to set where dynamic crops stay anchored.</p>
+<p class="field-hint" id="${name}-hint">Click the preview, or focus the marker and use the arrow keys, to set where dynamic crops stay anchored.</p>
 
 <div class="focal-picker">
   <img src="${src}" alt="${alt}" />
-  <span class="focal-marker" hidden></span>
+  <!-- A slider in all but its second axis: ARIA has no two-dimensional one, so
+       the value is across, the value text is both, and up and down move it
+       too. Focusable only once the script runs; until then it is a picture. -->
+  <span
+    class="focal-marker"
+    role="slider"
+    aria-label="Focal point"
+    aria-describedby="${name}-hint"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow="50"
+    hidden
+  ></span>
 </div>
 
 <!-- The old viewer's read-out. Shown once the script runs: with no script the

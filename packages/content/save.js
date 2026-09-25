@@ -23,7 +23,7 @@ const asId = (_collection, value) => Number(value);
 export async function saveEntry(db, { id = null, collection, attrs, body = '' }) {
   const c = collectionOf(collection);
   const title = String(attrs.title ?? '').trim();
-  if (!title) throw new SaveError('A title is required.');
+  if (!title) throw new SaveError('A title is required.', 'title');
 
   const existing = id
     ? await db.prepare('SELECT id, slug, filename, format FROM entries WHERE id = ?').bind(id).first()
@@ -87,7 +87,7 @@ async function uniqueSlug(db, collection, base, id) {
   for (let n = 2; n <= 1000; n++) {
     if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
   }
-  throw new SaveError(`Could not find a free slug for “${base}”.`);
+  throw new SaveError(`Could not find a free slug for “${base}”.`, 'slug');
 }
 
 /**
@@ -235,7 +235,20 @@ function assertNoCycles(updates) {
   }
 }
 
-/** Something the editor did that cannot be done, phrased for the editor. */
-export class SaveError extends Error {}
+/**
+ * Something the editor did that cannot be done, phrased for the editor, and
+ * the field it is about when there is one — so the editor can mark that field
+ * without reading the sentence.
+ */
+export class SaveError extends Error {
+  /**
+   * @param {string} message
+   * @param {string} [field] the form field at fault, or '' for none
+   */
+  constructor(message, field = '') {
+    super(message);
+    this.field = field;
+  }
+}
 
 export { COLLECTIONS };

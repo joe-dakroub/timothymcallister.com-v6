@@ -1,9 +1,16 @@
 <script element>
   import { closest, target } from '../lib/dom.js';
 
+  /**
+   * Every action in a block's ⋯ menu, however many the page renders: the menu's
+   * keys walk whatever is there.
+   */
+  const MENU_ITEMS = '.block-menu :is(button, [role="menuitem"]):not(:disabled)';
+
   export const prototype = {
     // The block editor's behaviour: collapse and expand, the kebab menu, drag to
-    // reorder, and putting the block an operation just touched back on screen.
+    // reorder (Escape cancels a drag), and putting the block an operation just
+    // touched back on screen.
     //
     // Every operation that changes the list — duplicate, move, delete, and the
     // drop at the end of a drag — is a submit button on the page's own form, so
@@ -60,7 +67,7 @@
           const details = /** @type {HTMLDetailsElement} */ (event.target);
           if (!details.matches?.('.block-menu-wrap') || !details.open) return;
           for (const other of menus()) if (other !== details) other.open = false;
-          /** @type {HTMLElement|null} */ (details.querySelector('.block-menu button:not(:disabled)'))?.focus();
+          /** @type {HTMLElement|null} */ (details.querySelector(MENU_ITEMS))?.focus();
         },
         { signal, capture: true },
       );
@@ -73,7 +80,7 @@
           const details = /** @type {HTMLDetailsElement|null} */ (target(event).closest('.block-menu-wrap[open]'));
           if (!details) return;
 
-          const items = /** @type {HTMLElement[]} */ ([...details.querySelectorAll('.block-menu button:not(:disabled)')]);
+          const items = /** @type {HTMLElement[]} */ ([...details.querySelectorAll(MENU_ITEMS)]);
           const at = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
           const focus = (/** @type {number} */ i) => items[(i + items.length) % items.length]?.focus();
 
@@ -104,12 +111,8 @@
       // page tree made. Nothing moves until the drop: the dragged block becomes
       // the dashed placeholder the stylesheet draws, a line marks where it will
       // land, and letting go submits `block:move:from:to`.
-      /** @type {{ item: HTMLElement, from: number, over: HTMLElement|null, after: boolean }|null} */
+      /** @type {{ item: HTMLElement, grip: HTMLElement, pointer: number, from: number, over: HTMLElement|null, after: boolean }|null} */
       let drag = null;
-
-      const unmark = () => {
-        for (const el of this.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
-      };
 
       this.addEventListener(
         'pointerdown',
@@ -119,11 +122,13 @@
           if (!grip || !item || event.button !== 0) return;
 
           event.preventDefault();
-          drag = { item, from: Number(item.dataset.index), over: null, after: false };
+          drag = { item, grip, pointer: event.pointerId, from: Number(item.dataset.index), over: null, after: false };
           item.classList.add('dragging');
           // After the state is set: this throws for a pointer the browser is not
           // tracking, and a throw before it would leave no drag at all.
-          grip.setPointerCapture(event.pointerId);
+          try {
+            grip.setPointerCapture(event.pointerId);
+          } catch {}
         },
         { signal },
       );
@@ -132,33 +137,43 @@
         'pointermove',
         (event) => {
           if (!drag) return;
-          unmark();
 
+          // Reads first, then a write only when the mark moves: a class taken
+          // off before `elementFromPoint` makes the browser lay the page out
+          // again on every move of the pointer.
           const under = document.elementFromPoint(event.clientX, event.clientY);
-          const over = /** @type {HTMLElement|null} */ (under?.closest('.block-item') ?? null);
-          if (!over || over === drag.item || !this.contains(over)) {
-            drag.over = null;
-            return;
+          const block = /** @type {HTMLElement|null} */ (under?.closest('.block-item') ?? null);
+          /** @type {HTMLElement|null} */
+          let over = null;
+          let after = false;
+          if (block && block !== drag.item && this.contains(block)) {
+            const box = block.getBoundingClientRect();
+            over = block;
+            after = event.clientY > box.top + box.height / 2;
           }
 
-          const box = over.getBoundingClientRect();
+          if (over === drag.over && after === drag.after) return;
+          drag.over?.classList.remove('drop-before', 'drop-after');
+          over?.classList.add(after ? 'drop-after' : 'drop-before');
           drag.over = over;
-          drag.after = event.clientY > box.top + box.height / 2;
-          over.classList.add(drag.after ? 'drop-after' : 'drop-before');
+          drag.after = after;
         },
         { signal },
       );
 
       const end = (/** @type {boolean} */ commit) => {
         if (!drag) return;
-        const { item, from, over, after } = drag;
+        const { item, grip, pointer, from, over, after } = drag;
         drag = null;
         item.classList.remove('dragging');
-        unmark();
+        over?.classList.remove('drop-before', 'drop-after');
+        if (grip.hasPointerCapture?.(pointer)) grip.releasePointerCapture(pointer);
         if (!commit || !over) return;
 
         // Where it lands once it has left where it was: every block after the
-        // one being moved shifts up by one.
+        // one being moved shifts up by one. Any target is fine: the server
+        // takes `block:move:from:to` for any two positions, which is also what
+        // the menu's Move up and Move down press.
         let to = Number(over.dataset.index) + (after ? 1 : 0);
         if (from < to) to -= 1;
         if (to !== from) submit(`block:move:${from}:${to}`);
@@ -166,6 +181,19 @@
 
       this.addEventListener('pointerup', () => end(true), { signal });
       this.addEventListener('pointercancel', () => end(false), { signal });
+
+      // Escape during a drag puts the block back where it was and ends the
+      // drag. The focus is not on the grip while a pointer drags it, so this
+      // listens on the document.
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !drag) return;
+          event.preventDefault();
+          end(false);
+        },
+        { signal },
+      );
 
       // The block an operation just touched comes back open; put it on screen.
       // A new one also gets the cursor, in its first field.

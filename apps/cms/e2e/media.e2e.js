@@ -115,6 +115,9 @@ test('the asset page: alt text, credit and focal point are saved; Reset to cente
   await page.locator('input[name="alt"]').fill('An e2e test image');
   await page.locator('input[name="attribution"]').fill('E2E Photographer');
   const image = page.locator('focal-point img');
+  // The picker takes the picture's own shape now, so it has none until the
+  // picture arrives.
+  await image.evaluate((img) => img.complete || new Promise((done) => img.addEventListener('load', done, { once: true })));
   const box = await image.boundingBox();
   await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);
   assert.equal(await page.locator('focal-point input').inputValue(), '25% 75%');
@@ -196,7 +199,11 @@ test('a media field: Browse, choose, Cancel, Select, remove — and a file in us
     await cell.locator('.media-tile-menu-btn').click();
     await cell.locator('[data-delete]').click();
     await page.waitForTimeout(500);
-    assert.ok(d.said.some((s) => /use/i.test(s)), `the refusal is said: ${JSON.stringify(d.said)}`);
+    // In the status line under the flashes, not an alert: an alert took focus
+    // away and left nothing on the page to read again.
+    const refusal = page.locator('[data-tile-status] .flash.err');
+    await refusal.waitFor();
+    assert.match(await refusal.innerText(), /use/i, 'the refusal is said');
     assert.equal(await cell.count(), 1, 'and the file stays');
   } finally {
     d.off();

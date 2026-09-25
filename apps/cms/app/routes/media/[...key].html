@@ -1,7 +1,7 @@
 <script server>
   import { assetUses } from '@tmc/content/query';
   import { db, media } from '../../lib/db.js';
-  import { publicUrl, remove, thumbnailUrl } from '../../lib/media.js';
+  import { previewUrl, publicUrl, remove } from '../../lib/media.js';
 
   export const prerender = false;
 
@@ -33,7 +33,12 @@
       key,
       name: key.split('/').pop(),
       url: publicUrl(key),
-      preview: thumbnailUrl(key, 640, meta?.focal_point),
+      // The whole picture, not a crop. A thumbnail is a square already centred
+      // on the saved point, so a click on it was measured against a crop that
+      // moved with the point — the old viewer used the uncropped image. The
+      // bucket keeps no dimensions, so the preview takes its own shape when it
+      // loads rather than being given one.
+      preview: previewUrl(key, 1280),
       isImage: /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(key),
       isAudio: /\.(mp3|wav|m4a|ogg)$/i.test(key),
       isVideo: /\.(mp4|mov)$/i.test(key),
@@ -85,13 +90,13 @@
 <title>${name} - CMS</title>
 
 <div class="toolbar">
-  <h2>${name}</h2>
+  <h1>${name}</h1>
   <a class="btn ghost" href="/media">Back to media</a>
 </div>
 
-<p if="saved" class="flash ok">Saved.</p>
-<p if="error" class="flash err">${error}</p>
-<p if="missing" class="flash err">There is no file at this address in the bucket.</p>
+<p if="saved" class="flash ok" role="status">Saved.</p>
+<p if="error" class="flash err" role="alert" tabindex="-1">${error}</p>
+<p if="missing" class="flash err" role="alert" tabindex="-1">There is no file at this address in the bucket.</p>
 
 <div if="!missing" class="asset">
   <!-- One preview and one link. A PDF used to get an "Open …" button *and* the
@@ -133,8 +138,8 @@
   </form>
 </div>
 
-<section if="usage.length">
-  <h3>Used by</h3>
+<section if="usage.length" class="asset-used-by">
+  <h2>Used by</h2>
   <ul class="ref-list">
     <li each="u of usage" key="u.id">
       <a href="/collections/${u.collection}/${u.id}">${u.title}</a>

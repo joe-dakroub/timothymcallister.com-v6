@@ -21,6 +21,29 @@
       panel.hidden = true;
       this.append(panel);
 
+      // The results appear under the box and focus stays in it, so nothing
+      // says they arrived. One status line does, and says only the count: the
+      // rows are links, reached with Tab like every other link, and reading
+      // them out as they land would talk over the typing. It is not a combobox
+      // — no arrow keys, no active option — so the input carries no
+      // `aria-expanded` promising one.
+      const status = document.createElement('p');
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+      this.append(status);
+
+      /** @type {ReturnType<typeof setTimeout>|undefined} */
+      let announcing;
+      /**
+       * After the typing settles, so a fast typist hears one count, not five.
+       *
+       * @param {string} text
+       */
+      const announce = (text) => {
+        clearTimeout(announcing);
+        announcing = setTimeout(() => { status.textContent = text; }, 500);
+      };
+
       /** @type {ReturnType<typeof setTimeout>|undefined} */
       let timer;
       /** @type {AbortController|null} */
@@ -30,7 +53,8 @@
       const close = () => {
         panel.hidden = true;
         panel.replaceChildren();
-        input.setAttribute('aria-expanded', 'false');
+        clearTimeout(announcing);
+        status.textContent = '';
       };
 
       const run = async (query) => {
@@ -50,7 +74,8 @@
           if (!res.ok || ticket !== latest) return;
           panel.setHTMLUnsafe(await res.text());
           panel.hidden = false;
-          input.setAttribute('aria-expanded', 'true');
+          const found = panel.querySelectorAll('a.global-search-row').length;
+          announce(found === 0 ? 'No matches' : found === 1 ? '1 result' : `${found} results`);
         } catch (err) {
           if (/** @type {Error} */ (err).name !== 'AbortError') throw err;
         }
@@ -96,7 +121,11 @@
       // The panel was appended by this connection, so this connection takes it
       // away again — `connected` runs on every connect, and a moved element
       // would otherwise grow a second one.
-      return () => panel.remove();
+      return () => {
+        clearTimeout(announcing);
+        panel.remove();
+        status.remove();
+      };
     },
   };
 </script>

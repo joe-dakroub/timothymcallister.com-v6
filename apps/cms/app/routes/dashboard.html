@@ -27,19 +27,26 @@
       // rebuild — but the button should say so rather than fail silently.
       canDeploy: Boolean(envVar('DEPLOY_HOOK')),
       deployed: action?.deployed ?? '',
+      // The page reloads on the POST, and its title is the first thing a screen
+      // reader reads — so a rebuild that started says so there as well.
+      title: action?.triggered ? 'Build triggered · Content - CMS' : 'Content - CMS',
     };
   };
 
   // The old dashboard's "Trigger build", which was a fetch and a status line. A
   // form and a flash, because that is what it always was.
-  export const POST = async ({ after }) => ({
-    deployed: publish(after)
-      ? 'Build triggered. The site should be live in about 30 seconds.'
-      : 'No deploy hook is configured, so there is nothing to rebuild.',
-  });
+  export const POST = async ({ after }) => {
+    const triggered = publish(after);
+    return {
+      triggered,
+      deployed: triggered
+        ? 'Build triggered. The site should be live in about 30 seconds.'
+        : 'No deploy hook is configured, so there is nothing to rebuild.',
+    };
+  };
 </script>
 
-<title>Content - CMS</title>
+<title>${title}</title>
 
 <h1>Content</h1>
 <p class="muted">${total} entries</p>
@@ -59,7 +66,7 @@
     changing anything — busting an asset cache, say.
   </p>
 
-  <p if="deployed" class="flash ok">${deployed}</p>
+  <p if="deployed" class="flash ok" role="status">${deployed}</p>
 
   <form method="post">
     <button class="primary" type="submit" disabled="${!canDeploy}">Trigger build</button>

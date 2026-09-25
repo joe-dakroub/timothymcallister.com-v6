@@ -1,15 +1,16 @@
 // Where browsers send what the security headers refuse: CSP violations from the
 // enforced policy and the report-only one, and deprecation and intervention
-// reports, all through `Reporting-Endpoints` in `app/server.js`.
+// reports, through `Reporting-Endpoints`. Both apps mount it from their
+// `app/server.js`.
 //
 // Each report is one log line, which Workers Logs keeps and `wrangler tail`
 // shows. Nothing is stored. A page URL loses its query and fragment first, so a
 // report cannot carry anything a visitor typed into one.
 //
-// Mounted in `app/server.js`, not as a route file. The catch-all page answers
-// every path, and the framework registers a page's POST handler before any
-// endpoint's, so `routes/reports.js` was never reached: every report was a 405
-// from `[...path].html`.
+// Mounted with `app.post` in middleware, not as a route file. The site's
+// catch-all page answers every path, and the framework registers a page's POST
+// handler before any endpoint's, so `routes/reports.js` was never reached:
+// every report was a 405 from `[...path].html`.
 
 const MAX_BYTES = 64 * 1024;
 

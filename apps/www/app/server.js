@@ -3,7 +3,7 @@
 // the time anything asks.
 
 import { hold } from './lib/bindings.js';
-import { acceptReports } from './lib/reports.js';
+import { acceptReports } from '@tmc/content/reports';
 
 // Which paths the build must not write to a file because only middleware holds
 // them back. The site is public, so there are none — declared rather than left
