@@ -60,9 +60,20 @@
   </div>
 
   <div class="performances-map" id="performances-map">
-    <ol class="performance-list" id="performance-list">
-      <li each="event of performances" key="event.slug" class="performance-item">
+    <!-- Every other year is written hidden, so the browser lays out one year's
+         rows and not 814. `until-found` keeps them reachable by find in page,
+         which switches the year (`beforematch` in performances-map.js).
+         `data-year` says which year the build showed, so the script only
+         re-filters when the address asks for another. -->
+    <ol class="performance-list" id="performance-list" data-year="${currentYear}">
+      <li
+        each="event of performances"
+        key="event.slug"
+        class="performance-item"
+        hidden="${event.year === currentYear ? null : 'until-found'}"
+      >
         <article
+          hidden="${event.year === currentYear ? null : 'until-found'}"
           class="h-event"
           data-upcoming="${event.upcoming ? 'true' : ''}"
           data-slug="${event.slug}"
@@ -101,6 +112,9 @@
         </article>
       </li>
     </ol>
+    <!-- What a year chip changed, for a screen reader: the list is replaced in
+         place and nothing else would say so. Written by the map script. -->
+    <p class="visually-hidden" role="status" id="year-status"></p>
     <div class="map-canvas" id="map-canvas"></div>
   </div>
 </section>

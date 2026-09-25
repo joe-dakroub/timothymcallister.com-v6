@@ -13,6 +13,7 @@ import { endpoints, middleware, pages } from './dist/server/entry.js';
 import manifestText from './dist/routes.json';
 import sitemapXml from './dist/static/sitemap.xml';
 import config from './transclude.config.js';
+import { SECURITY_HEADERS } from './app/lib/headers.js';
 
 // There is no JSON module type in Workers, so `wrangler.json` brings the manifest
 // in as Text and it is parsed here. Importing it as an object gives a route table
@@ -49,9 +50,19 @@ export default {
     // snapshot, reached from the config through imports only Node resolves — so
     // the framework's own `/sitemap.xml` route, run here per request, was a 500,
     // and with that route off the file is not among the pages it serves.
+    //
+    // It carries the headers the app gives everything else, since it never
+    // reaches the app's middleware, and an hour's lifetime.
     const response = new URL(request.url).pathname === '/sitemap.xml'
-      ? new Response(sitemapXml, { headers: { 'content-type': 'application/xml; charset=utf-8' } })
-      : await appFor(env).fetch(request, env, ctx);
+      ? new Response(sitemapXml, {
+        headers: [
+          ...SECURITY_HEADERS,
+          ['Content-Type', 'application/xml; charset=utf-8'],
+          ['Cache-Control', 'public, max-age=3600'],
+        ],
+      })
+      : await appFor(env).fetch(revalidating(request), env, ctx);
+    if (unchanged(request, response)) return new Response(null, { status: 304, headers: response.headers });
     if (!env.NOINDEX) return response;
 
     // The staging copy is the whole site on a second hostname, and a search
@@ -62,3 +73,40 @@ export default {
     return copy;
   },
 };
+
+/**
+ * Whether the browser already holds this response. The framework answers 304
+ * for a page and a hashed asset, but the worker's handler for public/ never
+ * does, so `/icons.svg` and the fonts downloaded in full on every
+ * revalidation. The same comparison, made on whatever the app answered.
+ *
+ * @param {Request} request
+ * @param {Response} response
+ */
+function unchanged(request, response) {
+  const etag = response.headers.get('etag');
+  const tags = request.headers.get('if-none-match');
+  if (response.status !== 200 || !etag || !tags) return false;
+  const strong = (tag) => tag.trim().replace(/^W\//, '');
+  return tags.split(',').some((tag) => tag.trim() === '*' || strong(tag) === strong(etag));
+}
+
+/**
+ * The request with its validators made strong again.
+ *
+ * The worker sends a strong ETag and Cloudflare, compressing the response on
+ * the way out, marks it weak (`W/"…"`). The browser sends the weak one back in
+ * `If-None-Match`, and the framework compares it strictly, so it never matched:
+ * every revisit of a page, a script or an icon downloaded the whole body again
+ * instead of getting a 304. `If-None-Match` is compared weakly by definition
+ * (RFC 9110 §13.1.2), so dropping the `W/` is the comparison it should make.
+ *
+ * @param {Request} request
+ */
+function revalidating(request) {
+  const tags = request.headers.get('if-none-match');
+  if (!tags?.includes('W/')) return request;
+  const headers = new Headers(request.headers);
+  headers.set('if-none-match', tags.replace(/W\//g, ''));
+  return new Request(request, { headers });
+}

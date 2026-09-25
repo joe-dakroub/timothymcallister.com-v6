@@ -9,9 +9,6 @@ import { rotator as startRotator } from "./rotator.js";
 // and remain focusable — so `inert` only applies in overlay mode.
 const overlayQuery = window.matchMedia("(min-width: 48em)");
 
-// Selector matching every focusable element inside a rotator article.
-const FOCUSABLE_SEL = 'a[href], button, [tabindex]:not([tabindex="-2"])';
-
 // Rotator body is a preview clipped by CSS line-clamp — full content
 // (with all links) lives on /news/. Drop every body link out of the
 // tab order so keyboard users tab between the heading and the "More"
@@ -23,30 +20,15 @@ function muteProseLinks() {
   for (const a of links) a.setAttribute("tabindex", "-1");
 }
 
+// `inert` alone takes a hidden article out of the Tab order and away from a
+// screen reader. It used to stamp `tabindex="-1"` on every link as well and
+// take it off again when an article came back, which took off the one
+// `muteProseLinks` had set: the showing article's body links, clamped out of
+// sight, were back in the Tab order.
 function syncInert(items) {
   const overlay = overlayQuery.matches;
   for (const el of items) {
-    const hidden = overlay && !el.classList.contains("is-active");
-    if (hidden) {
-      el.setAttribute("inert", "");
-      // Belt-and-suspenders: stamp tabindex=-1 on every focusable
-      // child so keyboard nav can't enter the article even on
-      // browsers that under-honor inert + visibility: hidden.
-      for (const f of el.querySelectorAll(FOCUSABLE_SEL)) {
-        if (f.dataset.origTabindex === undefined) {
-          f.dataset.origTabindex = f.getAttribute("tabindex") ?? "";
-        }
-        f.setAttribute("tabindex", "-1");
-      }
-    } else {
-      el.removeAttribute("inert");
-      // Restore original tabindex (usually absent → just remove the attr).
-      for (const f of el.querySelectorAll(FOCUSABLE_SEL)) {
-        const orig = f.dataset.origTabindex;
-        if (orig === "" || orig === undefined) f.removeAttribute("tabindex");
-        else f.setAttribute("tabindex", orig);
-      }
-    }
+    el.inert = overlay && !el.classList.contains("is-active");
   }
 }
 
@@ -79,6 +61,7 @@ function toggleNews() {
     intervalMs: 7000,
     what: "news",
     one: "Article",
+    describe: (n) => items[n].querySelector("h3")?.textContent?.trim() ?? "",
     show(next) {
       items[index].classList.remove(activeClass);
       index = next;

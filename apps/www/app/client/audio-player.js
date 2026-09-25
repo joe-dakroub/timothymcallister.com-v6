@@ -17,12 +17,27 @@ let currentButton = null
 
 // ---------- Durations ----------
 
-function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return ""
+// A length is shown as "3:25", which a screen reader can read as a time of
+// day. Each slot is a `<time>` carrying the ISO duration, with the clock form
+// for the eye and the words for the ear.
+const spoken = typeof Intl.DurationFormat === "function"
+  ? (m, s) => new Intl.DurationFormat("en", { style: "long" }).format({ minutes: m, seconds: s })
+  : (m, s) => [m && `${m} minute${m === 1 ? "" : "s"}`, `${s} second${s === 1 ? "" : "s"}`].filter(Boolean).join(", ")
+
+/** Writes `seconds` into a length slot. @param {HTMLTimeElement} slot @param {number} seconds */
+function writeLength(slot, seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return
   const total = Math.round(seconds)
   const m = Math.floor(total / 60)
   const s = total % 60
-  return `${m}:${String(s).padStart(2, "0")}`
+  slot.dateTime = `PT${m ? `${m}M` : ""}${s}S`
+  const clock = document.createElement("span")
+  clock.setAttribute("aria-hidden", "true")
+  clock.textContent = `${m}:${String(s).padStart(2, "0")}`
+  const words = document.createElement("span")
+  words.className = "visually-hidden"
+  words.textContent = spoken(m, s)
+  slot.replaceChildren(clock, words)
 }
 
 /** The row's length slot, for a trigger inside a live-excerpt row. */
@@ -33,7 +48,7 @@ function slotFor(button) {
 /** Put a row's slot back to the full length, once a sample stops being the one playing. */
 function showTotal(button) {
   const slot = slotFor(button)
-  if (slot?.dataset.total) slot.textContent = slot.dataset.total
+  if (slot?.dataset.total) writeLength(slot, Number(slot.dataset.total))
 }
 
 // Fills each row's `.duration` span by reading audio metadata. Uses
@@ -51,9 +66,10 @@ function probeDuration(row) {
   probe.addEventListener(
     "loadedmetadata",
     () => {
-      slot.dataset.total = formatDuration(probe.duration)
+      if (!Number.isFinite(probe.duration)) return
+      slot.dataset.total = String(probe.duration)
       // Not while this row is the one counting down.
-      if (!row.classList.contains("is-playing")) slot.textContent = slot.dataset.total
+      if (!row.classList.contains("is-playing")) writeLength(slot, probe.duration)
     },
     { once: true },
   )
@@ -96,8 +112,8 @@ else window.addEventListener("load", bootDurationProbes, { once: true })
 audio.addEventListener("timeupdate", () => {
   const slot = slotFor(currentButton)
   if (!slot || !Number.isFinite(audio.duration)) return
-  slot.dataset.total ||= formatDuration(audio.duration)
-  slot.textContent = formatDuration(audio.duration - audio.currentTime)
+  slot.dataset.total ||= String(audio.duration)
+  writeLength(slot, audio.duration - audio.currentTime)
 })
 
 // ---------- Playback ----------
@@ -139,7 +155,12 @@ audio.addEventListener("error", () => {
 })
 
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-url]")
+  // A click anywhere on a live-excerpt row plays it, and the row carries the
+  // URL too; the button in it is what holds the state. Taking the row itself
+  // put `aria-pressed` on the `<li>` and left the button saying "not pressed"
+  // while its stop icon showed.
+  let target = event.target.closest("[data-url]")
+  if (target?.matches("li")) target = target.querySelector("button[data-url]") ?? target
   if (!target) return
 
   if (!sameSource(target)) {

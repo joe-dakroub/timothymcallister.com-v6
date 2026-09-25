@@ -61,6 +61,11 @@ export type RootLayoutData = {
   site: any;
   title: any;
   canonical: string;
+  description: any;
+  share: {
+    image: any;
+    alt: any;
+  };
   slug: any;
   background: any;
   hero: {
@@ -119,6 +124,11 @@ export type ApplauseContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -195,6 +205,11 @@ export type BiographyContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -272,6 +287,11 @@ export type ConcertoOfferingsIndexContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -351,6 +371,11 @@ export type ContactContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -427,6 +452,11 @@ export type NewsContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -503,6 +533,11 @@ export type PerformancesContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -584,6 +619,11 @@ export type PhotosInfoContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -660,6 +700,11 @@ export type PremieresContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -739,6 +784,11 @@ export type ProjectEncoreContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -816,6 +866,11 @@ export type RecordingsContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -892,6 +947,11 @@ export type IndexContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -967,6 +1027,7 @@ export type IndexData = {
   news: any;
   live: {
     image: any;
+    imageSet: any;
     label: string;
     items: any;
   } | null;
@@ -993,6 +1054,11 @@ export type ConcertoOfferingsSlugContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -1092,6 +1158,11 @@ export type PathRestContext = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {
@@ -1170,6 +1241,11 @@ export type _404Context = {
     site: any;
     title: any;
     canonical: string;
+    description: any;
+    share: {
+      image: any;
+      alt: any;
+    };
     slug: any;
     background: any;
     hero: {

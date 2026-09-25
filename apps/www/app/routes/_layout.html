@@ -3,7 +3,7 @@
   import { db } from '../lib/db.js';
   import { heroOf, pageAt } from '../lib/pages.js';
   import { figure } from '../lib/quotes.js';
-  import { image, prose, smartypants } from '../lib/site.js';
+  import { image, plain, prose, smartypants } from '../lib/site.js';
 
   // Every page reads this. It is one query set for the whole build, memoised in
   // module scope — the loaders run eight at a time with no shared context, so
@@ -32,7 +32,14 @@
       // same function every link on the site is built with. The request path
       // does not: the build asks for `/applause`, and a canonical built from it
       // told crawlers to move off the `/applause/` they have indexed for years.
-      canonical: `https://timothymcallister.com${page ? urlFor(page) : here}`,
+      // None for a URL that is no page: a 404 naming itself canonical asked
+      // for the missing address to be indexed.
+      canonical: page ? `https://timothymcallister.com${urlFor(page)}` : '',
+      // What a search result or a shared link says under the title: the start
+      // of the page's own text. Every page said the site's name, v5's too, so
+      // no result told one page from another and a shared link had no summary.
+      description: describePage(site, page),
+      share: share(page ? hero(site, page) : null),
       slug: page?.slug ?? '',
       background: page?.background_color ?? '#0a0a0b',
       hero: page ? hero(site, page) : null,
@@ -103,6 +110,40 @@
     return { prerender: [{ where: { or: urls.map((href) => ({ href_matches: href })) }, eagerness: 'moderate' }] };
   }
 
+  /**
+   * A page's summary for search results and shared links: the start of its
+   * own text. A listing page has none — Performances, Recordings, News — and
+   * says what it is; the home page quotes its first hero quote.
+   *
+   * @param {any} site
+   * @param {any} page
+   */
+  function describePage(site, page) {
+    const own = plain(page?.body, 155);
+    if (own) return own;
+    if (!page || page.slug === 'home') {
+      const quote = page ? hero(site, page)?.quotes?.[0] : null;
+      const said = quote ? plain(quote.body, 110) : '';
+      return said ? `${site.site.name}. ${said} — ${plain(quote.author, 40)}` : site.site.name;
+    }
+    return `${page.title} — ${site.site.name}`;
+  }
+
+  /**
+   * The image a shared link shows: the page's hero, cropped to the 1.91:1 the
+   * link previews draw, at an absolute URL, which they need.
+   *
+   * @param {any} found the page's hero, or null
+   */
+  function share(found) {
+    if (!found?.image) return { image: '', alt: '' };
+    const url = image(found.image, { width: 1200, height: 630, fit: 'cover', focal: found.focal });
+    return {
+      image: url.startsWith('/') ? `https://timothymcallister.com${url}` : url,
+      alt: found.alt || '',
+    };
+  }
+
   const iconName = (path) => String(path ?? '').split('/').pop()?.replace(/\.svg$/, '') ?? '';
 
   /**
@@ -150,7 +191,7 @@
 <body data-page="${slug}" style="--page-bg: ${background}; background-color: var(--page-bg)" />
 
 <title>${title}</title>
-<link rel="canonical" href="${canonical}" />
+<link if="canonical" rel="canonical" href="${canonical}" />
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="format-detection" content="telephone=no" />
@@ -158,7 +199,18 @@
      audio controls, the canvas before first paint — are drawn dark too. The
      light sections say `light` in the stylesheet. -->
 <meta name="color-scheme" content="dark" />
-<meta name="description" content="${site.name}" />
+<meta name="description" content="${description}" />
+<!-- How a shared link is drawn: title, summary, the hero and the address. -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="${site.name}" />
+<meta property="og:title" content="${title}" />
+<meta property="og:description" content="${description}" />
+<meta if="canonical" property="og:url" content="${canonical}" />
+<meta if="share.image" property="og:image" content="${share.image}" />
+<meta if="share.image" property="og:image:width" content="1200" />
+<meta if="share.image" property="og:image:height" content="630" />
+<meta if="share.alt" property="og:image:alt" content="${share.alt}" />
+<meta name="twitter:card" content="${share.image ? 'summary_large_image' : 'summary'}" />
 
 <!-- Inter only: it is the header, the first thing on every page. EB Garamond
      starts from the stylesheet, and at the head of the queue it competed with

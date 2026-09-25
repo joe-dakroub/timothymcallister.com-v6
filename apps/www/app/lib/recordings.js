@@ -24,7 +24,9 @@ export function card(recording, opts = {}) {
     // the older releases are CD-case ratios, not the square of the streaming era.
     artwork: image(recording.album_artwork, { width: 800, fit: 'scale-down' }),
     // A cover is drawn 376px wide at most, so a phone or a 1x screen takes 400.
-    artworkSet: srcset(recording.album_artwork, [400, 600, 800], { fit: 'scale-down' }),
+    // 480 and 640 are the steps a 1.5x or 1.75x screen needs: between 400 and
+    // 800 it took 800, a 159 KB cover where 640 would do.
+    artworkSet: srcset(recording.album_artwork, [400, 480, 640, 800], { fit: 'scale-down' }),
     body: content,
     sample,
     // Every release gets a link to its producer, unless the prose already ends

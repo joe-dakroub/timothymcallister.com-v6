@@ -8,12 +8,40 @@
 // animation ends, so a pause is one `animation-play-state` and the bar and the
 // timer cannot drift apart; resuming carries on from where the fill stopped.
 // Under reduced motion nothing fills and nothing moves on its own: the steps
-// are still there, so every item can be reached by choice.
+// are still there, so every item can be reached by choice. The preference is
+// followed while the page is open, not only read when it loads.
+//
+// Built with `createElement`, never from a string: the site's report-only
+// policy requires Trusted Types, and every page with a rotator was reporting
+// the markup this used to write with `innerHTML`.
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
-const PAUSE = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>'
-const PLAY = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 1.5l7 4.5-7 4.5z" fill="currentColor"/></svg>'
+const SVG = "http://www.w3.org/2000/svg"
+const PAUSE = "M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z"
+const PLAY = "M3 1.5l7 4.5-7 4.5z"
+
+/** A 10px glyph from one path. @param {string} d */
+function glyph(d) {
+  const svg = document.createElementNS(SVG, "svg")
+  svg.setAttribute("viewBox", "0 0 12 12")
+  svg.setAttribute("width", "10")
+  svg.setAttribute("height", "10")
+  svg.setAttribute("aria-hidden", "true")
+  const path = document.createElementNS(SVG, "path")
+  path.setAttribute("d", d)
+  path.setAttribute("fill", "currentColor")
+  svg.append(path)
+  return svg
+}
+
+/** @param {string} className @param {...(Node|string)} children */
+function span(className, ...children) {
+  const el = document.createElement("span")
+  el.className = className
+  el.append(...children)
+  return el
+}
 
 /**
  * @param {object} options
@@ -23,12 +51,12 @@ const PLAY = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"
  * @param {string} options.what  what it rotates, plural, for the labels: "quotes"
  * @param {string} options.one  one of them, for a step's label: "Quote"
  * @param {(index: number) => void} options.show  shows item `index`
+ * @param {(index: number) => string} options.describe  item `index` in words, for a screen reader
  * @param {(controls: HTMLElement) => void} options.mount  puts the controls in the page
  */
-export function rotator({ root, count, intervalMs, what, one, show, mount }) {
+export function rotator({ root, count, intervalMs, what, one, show, describe, mount }) {
   let index = 0
   let paused = false
-  const auto = !reduceMotion.matches
 
   const controls = document.createElement("div")
   controls.className = "rotator-controls"
@@ -40,7 +68,7 @@ export function rotator({ root, count, intervalMs, what, one, show, mount }) {
   toggle.type = "button"
   toggle.className = "rotator-toggle"
   const paint = () => {
-    toggle.innerHTML = `${paused ? PLAY : PAUSE}<span class="visually-hidden">${paused ? "Play" : "Pause"} ${what}</span>`
+    toggle.replaceChildren(glyph(paused ? PLAY : PAUSE), span("visually-hidden", `${paused ? "Play" : "Pause"} ${what}`))
   }
   paint()
   toggle.addEventListener("click", () => {
@@ -48,12 +76,9 @@ export function rotator({ root, count, intervalMs, what, one, show, mount }) {
     paint()
     hold()
   })
-  // `is-auto` is what gives the current step its fill animation.
-  if (auto) {
-    controls.classList.add("is-auto")
-    controls.append(toggle)
-  }
 
+  // One Tab stop for the steps, and the arrow keys between them. Every step
+  // in the Tab order made a hero eleven stops before the page's content.
   const steps = document.createElement("ol")
   steps.className = "rotator-steps"
   const buttons = Array.from({ length: count }, (_, i) => {
@@ -61,27 +86,57 @@ export function rotator({ root, count, intervalMs, what, one, show, mount }) {
     const step = document.createElement("button")
     step.type = "button"
     step.className = "rotator-step"
+    step.tabIndex = i === 0 ? 0 : -1
     step.setAttribute("aria-label", `${one} ${i + 1} of ${count}`)
-    step.innerHTML = '<span class="rotator-bar"><span class="rotator-fill"></span></span>'
-    step.addEventListener("click", () => go(i))
+    step.append(span("rotator-bar", span("rotator-fill")))
+    step.addEventListener("click", () => go(i, true))
     li.append(step)
     steps.append(li)
     return step
   })
-  controls.append(steps)
+  steps.addEventListener("keydown", (event) => {
+    const keys = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: count - 1 }
+    const to = keys[/** @type {keyof typeof keys} */ (event.key)]
+    if (to === undefined) return
+    event.preventDefault()
+    go((to + count) % count, true)
+    buttons[index].focus()
+  })
 
-  function go(next) {
+  // Said when an item changes because someone asked for it, or while nothing
+  // moves on its own. Not on every automatic turn, which would talk over
+  // whatever the listener is reading.
+  const status = span("visually-hidden")
+  status.setAttribute("role", "status")
+
+  controls.append(toggle, steps, status)
+
+  /** @param {number} next @param {boolean} [chosen] */
+  function go(next, chosen = false) {
     if (next === index) return
     buttons[index].removeAttribute("aria-current")
+    buttons[index].tabIndex = -1
     index = next
     show(index)
     buttons[index].setAttribute("aria-current", "true")
+    buttons[index].tabIndex = 0
+    status.textContent = chosen || !moving() ? describe(index) : ""
   }
   buttons[0].setAttribute("aria-current", "true")
 
   // The next item comes when the current fill ends. Only the current step
   // has an animation, so the event can come from nowhere else.
   steps.addEventListener("animationend", () => go((index + 1) % count))
+
+  // `is-auto` is what gives the current step its fill animation, and so what
+  // makes the rotator move at all.
+  const moving = () => controls.classList.contains("is-auto") && !controls.classList.contains("is-held")
+  function motion() {
+    controls.classList.toggle("is-auto", !reduceMotion.matches)
+    toggle.hidden = reduceMotion.matches
+  }
+  motion()
+  reduceMotion.addEventListener("change", motion)
 
   // Held while Pause says so, while the tab is hidden, and while keyboard
   // focus is inside, so a keyboard user is not reading an item as it goes.

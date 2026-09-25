@@ -5,9 +5,10 @@
 // several types render on one context only. That switch is here; the markup that
 // used to sit beside it is in the routes.
 
-import { asset, image, inlineProse, prose, smartypants } from './site.js';
+import { asset, image, inlineProse, prose, smartypants, srcset } from './site.js';
 import { blockLayout } from './quotes.js';
 import { card } from './recordings.js';
+import { STILLS, stillPath, upstream } from './stills.js';
 
 /** Blocks of one type, already filtered to the enabled ones by the snapshot. */
 export const of = (page, type) => (page.blocks ?? []).filter((b) => b.type === type);
@@ -46,7 +47,7 @@ export function video(src) {
     fallback: id ? '' : src,
     // Replaced by `withStills` with the stills YouTube actually has. This one
     // exists for every video.
-    thumbnail: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '',
+    thumbnail: id ? stillPath(id, 'hqdefault', 'jpg') : '',
     srcset: /** @type {string|null} */ (null),
     // Set by `withStills` from YouTube's own title, so each button and each
     // player is named for its video rather than all being "Video highlight".
@@ -54,12 +55,10 @@ export function video(src) {
   };
 }
 
-/**
- * YouTube's stills of a video, largest first, as WebP. The 4:3 ones carry
- * black bars top and bottom, which the facade's 16:9 `object-fit: cover`
- * crops away exactly, so each is as wide as it says.
- */
-const STILLS = [['maxresdefault', 1280], ['sddefault', 640], ['hqdefault', 480], ['mqdefault', 320]];
+// YouTube's stills of a video, largest first, as WebP (`STILLS` in
+// `stills.js`). The 4:3 ones carry black bars top and bottom, which the
+// facade's 16:9 `object-fit: cover` crops away exactly, so each is as wide as
+// it says. Each is served from the site: see `stills.js`.
 
 /** One probe per video per build, however many pages show it. */
 const probes = new Map();
@@ -79,10 +78,9 @@ const probes = new Map();
 function stills(id) {
   if (!probes.has(id)) {
     probes.set(id, Promise.all(STILLS.map(async ([name, width]) => {
-      const url = `https://i.ytimg.com/vi_webp/${id}/${name}.webp`;
       try {
-        const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
-        return response.ok ? /** @type {[string, number]} */ ([url, width]) : null;
+        const response = await fetch(/** @type {string} */ (upstream(id, `${name}.webp`)), { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+        return response.ok ? /** @type {[string, number]} */ ([stillPath(id, name, 'webp'), width]) : null;
       } catch {
         return null;
       }
@@ -302,6 +300,7 @@ function shape(block, { context, assets, first }) {
       // proportions, and the stylesheet drops the side-by-side grid when there
       // is no photo at all.
       image: block.image ? image(block.image, { width: 1024, fit: 'scale-down' }) : '',
+      imageSet: block.image ? srcset(block.image, [480, 768, 1024], { fit: 'scale-down' }) : '',
       count: entries.length,
       label: entries.length === 1 ? '1 excerpt' : `${entries.length} excerpts`,
       samples: entries.map((sample) => ({

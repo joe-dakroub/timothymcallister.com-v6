@@ -200,9 +200,19 @@ function openInfoForArticle(article, marker) {
 // find in page still reaches them: the browser fires `beforematch` on the
 // row, and the listener below switches the page to that row's year.
 const UNTIL_FOUND = "onbeforematch" in document.body
+// The year the rows show, once known. Null until the first filter.
+let applied = null
 
 function applyYearFilter(year) {
   if (!$list) return
+  // The build wrote this year shown and the rest hidden already. Walking all
+  // 814 rows to set what is already set cost a layout of every one of them.
+  if (applied === null && $list.dataset.year === String(year)) {
+    applied = String(year)
+    return
+  }
+  if (applied === String(year)) return
+  applied = String(year)
   const hide = UNTIL_FOUND ? "until-found" : true
   for (const item of $list.querySelectorAll("[data-year]")) {
     const match = !!year && item.dataset.year === String(year)
@@ -386,7 +396,13 @@ async function initMap() {
 /** Show one year, as a chip does: a history entry, the list, the markers. */
 function showYear(href) {
   history.pushState({}, "", href)
-  return syncSidebarToYear({ scroll: false })
+  const year = syncSidebarToYear({ scroll: false })
+  const status = document.getElementById("year-status")
+  if (status) {
+    const count = $list?.querySelectorAll(`article[data-year="${year}"]`).length ?? 0
+    status.textContent = `${count} performance${count === 1 ? "" : "s"} in ${year}`
+  }
+  return year
 }
 
 // Find in page matched a row in another year: show that year.
@@ -453,6 +469,19 @@ if ($list) {
 //     the cached promise, so subsequent `importLibrary` calls reject
 //     reliably.
 
+// The one script URL the site sets, through the one Trusted Types policy it
+// makes. The site's report-only policy requires Trusted Types, and a plain
+// string here was reported on every page with a map. It passes Google's Maps
+// loader and nothing else.
+const mapsPolicy = window.trustedTypes?.createPolicy("maps", {
+  createScriptURL(url) {
+    if (new URL(url).origin === "https://maps.googleapis.com") return url
+    throw new TypeError(`Not the Maps loader: ${url}`)
+  },
+})
+/** @param {string} url */
+const scriptUrl = (url) => mapsPolicy?.createScriptURL(url) ?? url
+
 function loadGoogleMaps(opts) {
   const ns      = (window.google ||= {})
   const maps    = (ns.maps ||= {})
@@ -471,7 +500,7 @@ function loadGoogleMaps(opts) {
       }
       params.set("callback", "google.maps." + CALLBK)
       const s = document.createElement("script")
-      s.src   = `https://maps.googleapis.com/maps/api/js?${params}`
+      s.src   = /** @type {string} */ (scriptUrl(`https://maps.googleapis.com/maps/api/js?${params}`))
       s.async = true
       s.onerror = () => reject(new Error(SCRIPT + " could not load."))
       maps[CALLBK] = resolve

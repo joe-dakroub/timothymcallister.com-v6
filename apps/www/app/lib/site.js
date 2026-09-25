@@ -167,8 +167,56 @@ const marks = (text) => text
  * from v5 by their apostrophes alone.
  */
 export function prose(source) {
-  return smartypants(renderMarkdown(source));
+  return markFootnoteRefs(smartypants(renderMarkdown(source)));
 }
+
+/**
+ * v5's footnote markers. The repertoire uses `*`, `^`, `+` and `#` as
+ * references — leading a legend entry ("*Dedicated to Tim McAllister") and
+ * trailing a list item ("Saxophone Concerto *") — and v5 wrapped each in
+ * `<sup class="ref">`, which the stylesheet shrinks and raises so it reads as a
+ * reference rather than as punctuation. Ported exactly: only text between
+ * tags, never inside `pre`, `code`, `script` or `style`. Tier 2 could not see
+ * it go, because a marker is not a word.
+ *
+ * @param {string} html
+ */
+export function markFootnoteRefs(html) {
+  const out = [];
+  let i = 0;
+  while (i < html.length) {
+    const skip = html.slice(i).match(/^<(pre|code|script|style)\b[\s\S]*?<\/\1>/i);
+    if (skip) {
+      out.push(skip[0]);
+      i += skip[0].length;
+      continue;
+    }
+    if (html[i] === '<') {
+      const end = html.indexOf('>', i);
+      if (end >= 0) {
+        out.push(html.slice(i, end + 1));
+        i = end + 1;
+        continue;
+      }
+    }
+    const next = html.indexOf('<', i);
+    const stop = next < 0 ? html.length : next;
+    out.push(markRefs(html.slice(i, stop)));
+    i = stop;
+  }
+  return out.join('');
+}
+
+/**
+ * A marker leading a word, or ending the text between two tags. Anchored to
+ * the end of the segment, not to any space, so a `+` between two words stays.
+ *
+ * @param {string} text
+ */
+const markRefs = (text) => text.replace(
+  /(^|\s)([*^+#])(?=[A-Za-z])|([*^+#])(?=$)/g,
+  (_match, lead, leading, trailing) => (leading ? `${lead}<sup class="ref">${leading}</sup>` : `<sup class="ref">${trailing}</sup>`),
+);
 
 /**
  * The words a link may not stand on alone, as Lighthouse lists them: "here",
@@ -213,6 +261,9 @@ export function inlineProse(source) {
 /** Plain text, for a meta description or a search excerpt. */
 export function plain(source, length = 200) {
   const text = String(source ?? '')
+    // A body may hold markup as well as markdown: a ticket note is often a
+    // paragraph in tags. A tag is not text.
+    .replace(/<[^>]+>/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`]/g, '')

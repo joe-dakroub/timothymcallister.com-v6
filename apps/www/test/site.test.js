@@ -197,14 +197,29 @@ test('a report is accepted and logged without its query', async () => {
     const res = await app.request('http://localhost/reports', {
       method: 'POST',
       headers: { 'content-type': 'application/reports+json' },
-      body: JSON.stringify([{ type: 'csp-violation', url: 'https://timothymcallister.com/biography/?q=secret#x', body: { blockedURL: 'inline' } }]),
+      body: JSON.stringify([{
+        type: 'csp-violation',
+        url: 'https://timothymcallister.com/biography/?q=secret#x',
+        body: { blockedURL: 'inline', sourceFile: 'https://s.example/a.js?token=secret' },
+      }]),
     });
     assert.equal(res.status, 204);
+
+    // Only what a browser sends a report as, and nothing past the limit —
+    // refused on the length it declares, before it is read.
+    const post = (type, body, headers = {}) => app.request('http://localhost/reports', {
+      method: 'POST', headers: { 'content-type': type, ...headers }, body,
+    });
+    // A form's types are the framework's CSRF guard's (403); this one reaches the handler.
+    assert.equal((await post('application/json', '[]')).status, 415);
+    assert.equal((await post('application/reports+json', '[]', { 'content-length': String(65 * 1024) })).status, 413);
+    assert.equal((await post('application/reports+json', `["${'é'.repeat(40 * 1024)}"]`)).status, 413, 'counted in bytes');
   } finally {
     console.log = log;
   }
   assert.equal(logged.length, 1);
   assert.match(logged[0], /https:\/\/timothymcallister\.com\/biography\//);
+  assert.match(logged[0], /https:\/\/s\.example\/a\.js/);
   assert.doesNotMatch(logged[0], /secret/);
 });
 
@@ -268,5 +283,17 @@ test('a concert that has happened keeps its notes and loses its links', async ()
       assert.doesNotMatch(event, /<a\b[^>]*class="extra-link/, `${url}: a past concert has no button`);
       assert.doesNotMatch(event, /class="extra-link[^"]*note[^"]*"[^>]*>[^]*?<a\b/, `${url}: nor a link in its note`);
     }
+  }
+});
+
+test("a video's still comes from the site, never straight from YouTube", async () => {
+  for (const [url, html] of pages) assert.doesNotMatch(html, /i\.ytimg\.com/, `${url} names YouTube's image host`);
+  const concerto = pages.get('/concerto-offerings/john-adams/');
+  assert.match(concerto, /src="\/video-stills\/[A-Za-z0-9_-]+\/[a-z]+\.(webp|jpg)"/);
+
+  // The path fetches YouTube's stills and nothing else.
+  const { app } = await import('@transclude/core/production');
+  for (const path of ['/video-stills/ChiynCzpuYQ/secret.txt', '/video-stills/../x/hqdefault.jpg', '/video-stills/a/hqdefault.jpg']) {
+    assert.equal((await app.request(`http://localhost${path}`)).status, 404, path);
   }
 });

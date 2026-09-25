@@ -4,7 +4,7 @@
   import { blockOf } from '../lib/pages.js';
   import { describe, siteToday } from '../lib/performances.js';
   import { card } from '../lib/recordings.js';
-  import { asset, describeLinks, image, plainDate, prose } from '../lib/site.js';
+  import { asset, describeLinks, image, plainDate, prose, srcset } from '../lib/site.js';
 
   // `/` is its own route rather than a case inside the catch-all, because the
   // catch-all's parameter cannot be empty.
@@ -37,6 +37,7 @@
       live: live
         ? {
           image: live.image ? image(live.image, { width: 1024, fit: 'scale-down' }) : '',
+          imageSet: live.image ? srcset(live.image, [480, 768, 1024], { fit: 'scale-down' }) : '',
           label: (live.refs ?? []).length === 1 ? '1 excerpt' : `${(live.refs ?? []).length} excerpts`,
           items: (live.refs ?? []).map((ref) => ({
             slug: ref.entry.slug,
@@ -121,7 +122,7 @@
       class="live-excerpts ${live.image ? '' : 'no-image'}"
       id="live-excerpts"
     >
-      <img if="live.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${live.image}" />
+      <img if="live.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${live.image}" srcset="${live.imageSet}" sizes="(min-width: 64em) 32rem, calc(100vw - 3rem)" />
       <div class="live-column">
         <div class="live-header">
           <h2>Live Excerpts</h2>
@@ -133,7 +134,7 @@
               <h3 class="title">${item.title}</h3>
               <p class="byline">
                 <span if="item.composer" class="composer">${item.composer}</span>
-                <span class="duration" data-duration></span>
+                <time class="duration" data-duration></time>
               </p>
             </div>
             <button

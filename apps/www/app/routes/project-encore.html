@@ -157,7 +157,7 @@
 
       <div else-if="block.type === 'live_excerpts'" class="container">
         <section class="live-excerpts ${block.image ? '' : 'no-image'}" id="live-excerpts">
-          <img if="block.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${block.image}" />
+          <img if="block.image" alt="" class="live-image" height="800" width="800" loading="lazy" src="${block.image}" srcset="${block.imageSet}" sizes="(min-width: 64em) 32rem, calc(100vw - 3rem)" />
           <div class="live-column">
             <div class="live-header">
               <h2>Live Excerpts</h2>
@@ -175,7 +175,7 @@
                   <h3 class="title">${sample.title}</h3>
                   <p class="byline">
                     <span if="sample.composer" class="composer">${sample.composer}</span>
-                    <span class="duration" data-duration></span>
+                    <time class="duration" data-duration></time>
                   </p>
                 </div>
                 <button
