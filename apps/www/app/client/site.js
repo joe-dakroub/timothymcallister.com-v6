@@ -57,7 +57,7 @@ if ($dialog) {
     })
   }
 
-  // Leaving the page with the menu open: close it at once, with no slide, so
+  // Leaving the page with the menu open: close it at once, with no fade, so
   // the view transition's snapshot — taken after `pageswap` — and a page
   // restored from the back/forward cache both show it closed.
   const closeNow = () => {

@@ -13,7 +13,7 @@ import { endpoints, middleware, pages } from './dist/server/entry.js';
 import manifestText from './dist/routes.json';
 import sitemapXml from './dist/static/sitemap.xml';
 import config from './transclude.config.js';
-import { SECURITY_HEADERS } from './app/lib/headers.js';
+import { headersFor } from './app/lib/headers.js';
 
 // There is no JSON module type in Workers, so `wrangler.json` brings the manifest
 // in as Text and it is parsed here. Importing it as an object gives a route table
@@ -56,7 +56,7 @@ export default {
     const response = new URL(request.url).pathname === '/sitemap.xml'
       ? new Response(sitemapXml, {
         headers: [
-          ...SECURITY_HEADERS,
+          ...headersFor(request.url),
           ['Content-Type', 'application/xml; charset=utf-8'],
           ['Cache-Control', 'public, max-age=3600'],
         ],

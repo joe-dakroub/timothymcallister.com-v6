@@ -94,7 +94,10 @@
       // `null`, not `''`, so the attribute is dropped rather than left empty.
       target: page.link_url ? '_blank' : null,
       rel: page.link_url ? 'noopener' : null,
-      current: !page.link_url && href === here ? 'page' : null,
+      // Compared without the trailing slash: every link has one and the path
+      // the build renders does not, so `/biography/` never matched
+      // `/biography` and no page was ever marked as the one you are on.
+      current: !page.link_url && href.replace(/\/$/, '') === here.replace(/\/$/, '') ? 'page' : null,
     };
   }
 
@@ -251,7 +254,10 @@
     <p class="site-logo" id="logo"><a href="/">${site.header}</a></p>
     <button class="menu-toggle" id="menu-open" type="button" aria-expanded="false" aria-controls="menu">
       <span class="label">Menu</span>
-      <svg-icon name="menu"></svg-icon>
+      <!-- Drawn here rather than from the sprite: a symbol's insides cannot be
+           styled through `<use>`, and the bars move between ≡ and × as the
+           menu opens and closes. The same three bars in both buttons. -->
+      <span class="icon menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="bar" x="3" y="6.25" width="18" height="1.5" rx="0.75" /><rect class="bar" x="3" y="11.25" width="18" height="1.5" rx="0.75" /><rect class="bar" x="3" y="16.25" width="18" height="1.5" rx="0.75" /></svg></span>
     </button>
   </div>
 </header>
@@ -264,7 +270,7 @@
     <div class="menu-head">
       <button class="menu-close" id="menu-close" type="button" aria-label="Close menu" autofocus>
         <span class="label">Close</span>
-        <svg-icon name="close"></svg-icon>
+        <span class="icon menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="bar" x="3" y="6.25" width="18" height="1.5" rx="0.75" /><rect class="bar" x="3" y="11.25" width="18" height="1.5" rx="0.75" /><rect class="bar" x="3" y="16.25" width="18" height="1.5" rx="0.75" /></svg></span>
       </button>
     </div>
 

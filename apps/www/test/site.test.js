@@ -143,9 +143,10 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   // v5 set these from a `_headers` file, which only Workers static assets read.
   // Served by the app, the file was a download and the site had none of them.
   const { app } = await import('@transclude/core/production');
-  const res = await app.request('http://localhost/biography/');
+  const res = await app.request('https://timothymcallister.com/biography/');
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.match(res.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
   assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self' 'inline-speculation-rules'/);
   assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
   assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
@@ -160,6 +161,13 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   assert.doesNotMatch(res.headers.get('content-security-policy') ?? '', /cloudflareinsights/);
 
   assert.equal((await app.request('http://localhost/_headers')).status, 404);
+
+  // Over plain HTTP — the dev server, reached from a phone at a LAN address —
+  // nothing may send the page's requests to an `https://` it does not serve.
+  const plain = await app.request('http://192.168.0.2:1961/biography/');
+  assert.doesNotMatch(plain.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
+  assert.match(plain.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.equal(plain.headers.get('strict-transport-security'), null);
 });
 
 test('a file from public/ says how long to keep it', async () => {
@@ -296,4 +304,15 @@ test("a video's still comes from the site, never straight from YouTube", async (
   for (const path of ['/video-stills/ChiynCzpuYQ/secret.txt', '/video-stills/../x/hqdefault.jpg', '/video-stills/a/hqdefault.jpg']) {
     assert.equal((await app.request(`http://localhost${path}`)).status, 404, path);
   }
+});
+
+test('the menu marks the page you are on, and opens its group', () => {
+  // Every link ends in a slash and the path the build renders does not, so
+  // the two never matched and no page was ever marked.
+  const current = (url) => [...pages.get(url).matchAll(/<a\b[^>]*aria-current="page"[^>]*href="([^"]+)"|<a\b[^>]*href="([^"]+)"[^>]*aria-current="page"/g)]
+    .map((m) => m[1] ?? m[2]);
+  assert.deepEqual(current('/biography/'), ['/biography/']);
+  assert.deepEqual(current('/concerto-offerings/john-adams/'), ['/concerto-offerings/john-adams/']);
+  assert.match(pages.get('/concerto-offerings/john-adams/'), /<details class="nav-group" open/);
+  assert.deepEqual(current('/'), [], 'the home page is the wordmark, not a menu item');
 });

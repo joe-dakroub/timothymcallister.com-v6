@@ -4,7 +4,7 @@
 
 import { hold } from './lib/bindings.js';
 import { acceptReports } from '@tmc/content/reports';
-import { SECURITY_HEADERS } from './lib/headers.js';
+import { headersFor } from './lib/headers.js';
 import { serveStill } from './lib/stills.js';
 
 // Which paths the build must not write to a file because only middleware holds
@@ -39,7 +39,7 @@ export default function server(app) {
     // A redirect's headers are immutable, and it has nothing to protect.
     if (c.res.status >= 300 && c.res.status < 400) return;
 
-    for (const [name, value] of SECURITY_HEADERS) c.res.headers.set(name, value);
+    for (const [name, value] of headersFor(c.req.url)) c.res.headers.set(name, value);
 
     // A file from public/ left the worker with a validator and no lifetime, so
     // a browser asked again for every font on every page. Pages revalidate and

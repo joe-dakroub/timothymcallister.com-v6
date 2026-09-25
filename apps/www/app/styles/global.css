@@ -984,19 +984,24 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  /* `dvh` accounts for the dynamic browser chrome (iOS URL bar etc)
-     so the chevron divider peek at the bottom is visible from the
-     start. On portrait mobile we drop the share so the next section
-     header peeks too; on larger viewports we cap the absolute max
-     so the hero doesn't run away on tall portrait monitors. */
+  /* `svh` is the viewport with the browser's bars shown, so the chevron
+     divider peek at the bottom is visible from the start. On portrait
+     mobile we drop the share so the next section header peeks too; on
+     larger viewports we cap the absolute max so the hero doesn't run
+     away on tall portrait monitors.
+
+     Not `dvh`, which v5 used: it follows iOS Safari's address bar as it
+     collapses and returns while the page scrolls, so the hero grew and
+     shrank, and its `cover` photograph was rescaled with it. `svh` is the
+     same height at the top of the page and does not move. */
   height: 90vh;
-  height: min(90dvh, 800px);
+  height: min(90svh, 800px);
   background-size: cover;
   background-repeat: no-repeat;
   transition: filter var(--duration-2) var(--ease);
 
   @media (min-width: 48em) {
-    height: min(90dvh, 56rem);
+    height: min(90svh, 56rem);
   }
 }
 .hero.is-blurred {
@@ -1164,13 +1169,16 @@ body {
     }
   }
 
-  &[aria-current="true"] {
-    color: var(--color-cyan-500);
+  /* v6 writes `page`, the value that says what is current; v5 wrote `true`.
+     The accent, not v5's cyan-500, which is Lc 54.7 on the menu's black
+     where 20px text needs 60 (see APCA). */
+  &[aria-current] {
+    color: var(--accent);
     cursor: default;
     pointer-events: none;
 
     & svg {
-      fill: var(--color-cyan-500);
+      fill: var(--accent);
     }
   }
 
@@ -4292,6 +4300,19 @@ html.hide-site-header .site-header {
 html.scrolled .year-chips > ol {
   padding-inline-end: max(8rem, env(safe-area-inset-right));
 }
+/* Below 64em, where Premieres' year strip is a row rather than the desktop's
+   rail, it is one header tall, with its years centred on the Menu button's
+   line when it pins, as Performances' strip is. It was 91px, with the years
+   10px below the button. */
+@media (max-width: 63.99em) {
+  .premiere-jumplist {
+    padding-block: 0;
+  }
+  .premiere-jumplist > ol {
+    min-height: var(--header-height);
+    padding-block: 0;
+  }
+}
 /* Premieres pins its year strip the same way below 64em, where it is a row
    rather than the desktop's rail, and its last years sat behind the button. */
 @media (max-width: 63.99em) {
@@ -4570,16 +4591,28 @@ dialog.site-menu {
   border: 0;
   padding-inline-start: 0;
   color: var(--ink);
+  /* It materializes rather than slides: from a blur to sharp, faded in, and
+     grown a little out of the corner the Menu button is in. Closing runs the
+     same way back. The ported slide's transform is taken off. */
+  transform: none;
+  transform-origin: top right;
   transition:
-    transform var(--duration-2) var(--ease),
+    opacity var(--duration-2) var(--ease),
+    scale var(--duration-2) var(--ease),
+    filter var(--duration-2) var(--ease),
     overlay var(--duration-2) var(--ease) allow-discrete,
     display var(--duration-2) var(--ease) allow-discrete;
 }
 dialog.site-menu:not([open]) {
   display: none;
+  opacity: 0;
+  scale: 0.97;
+  filter: blur(12px);
 }
 dialog.site-menu[open] {
-  transform: translateX(0);
+  opacity: 1;
+  scale: 1;
+  filter: none;
 }
 dialog.site-menu::backdrop {
   background: rgb(0 0 0 / 0.5);
@@ -4594,7 +4627,9 @@ dialog.site-menu[open]::backdrop {
 }
 @starting-style {
   dialog.site-menu[open] {
-    transform: translateX(calc(18rem + env(safe-area-inset-right)));
+    opacity: 0;
+    scale: 0.97;
+    filter: blur(12px);
   }
   dialog.site-menu[open]::backdrop {
     opacity: 0;
@@ -4831,7 +4866,7 @@ html.hide-site-header .site-logo:focus-within {
 }
 
 /* Motion the ported sheet did not give a reduced-motion rule: the menu's
-   slide, the menu groups' chevron, the hero's jump-link arrows, the video
+   entrance, the menu groups' chevron, the hero's jump-link arrows, the video
    thumbnails' zoom, and the page crossfade. */
 @media (prefers-reduced-motion: reduce) {
   dialog.site-menu,
@@ -4895,4 +4930,41 @@ html.hide-site-header .site-logo:focus-within {
    ran out of its column. */
 .prose a {
   overflow-wrap: anywhere;
+}
+
+/* The menu's icon: three bars, ≡ on the Menu button and × on the dialog's
+   Close button, which sits exactly where the Menu button is. The dialog's
+   button starts as ≡ and turns to × as the menu slides in; the Menu button is
+   × while the menu is open and turns back to ≡ as it slides away. The outer
+   bars move to the middle and turn 45°, and the middle one fades. */
+.menu-icon .bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    translate var(--duration-2) var(--ease),
+    rotate var(--duration-2) var(--ease),
+    opacity var(--duration-1) var(--ease);
+}
+:is(.site-menu .menu-close, html.display-menu .menu-toggle) .menu-icon .bar:nth-child(1) {
+  translate: 0 5px;
+  rotate: 45deg;
+}
+:is(.site-menu .menu-close, html.display-menu .menu-toggle) .menu-icon .bar:nth-child(2) {
+  opacity: 0;
+}
+:is(.site-menu .menu-close, html.display-menu .menu-toggle) .menu-icon .bar:nth-child(3) {
+  translate: 0 -5px;
+  rotate: -45deg;
+}
+@starting-style {
+  dialog.site-menu[open] .menu-close .menu-icon .bar {
+    translate: 0 0;
+    rotate: 0deg;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-icon .bar {
+    transition: none;
+  }
 }

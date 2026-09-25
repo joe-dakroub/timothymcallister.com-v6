@@ -68,3 +68,23 @@ export const SECURITY_HEADERS = [
   ['Content-Security-Policy', ENFORCED.join('; ')],
   ['Content-Security-Policy-Report-Only', REPORT_ONLY.join('; ')],
 ];
+
+/**
+ * The headers for a response to `url`. Over plain HTTP — the dev server
+ * reached from a phone at the machine's LAN address — without the two that
+ * only mean something over HTTPS. `upgrade-insecure-requests` sends every
+ * request the page makes to `https://`, which the dev server does not answer,
+ * so a phone got a page with no stylesheet and links that went nowhere.
+ * Browsers leave `localhost` alone, which is why a desktop never showed it.
+ * HSTS over HTTP is ignored anyway. Production is always HTTPS.
+ *
+ * @param {string} url
+ */
+export function headersFor(url) {
+  if (new URL(url).protocol === 'https:') return SECURITY_HEADERS;
+  return SECURITY_HEADERS
+    .filter(([name]) => name !== 'Strict-Transport-Security')
+    .map(([name, value]) => [name, name === 'Content-Security-Policy' ? PLAIN_HTTP_POLICY : value]);
+}
+
+const PLAIN_HTTP_POLICY = ENFORCED.filter((directive) => directive !== 'upgrade-insecure-requests').join('; ');
