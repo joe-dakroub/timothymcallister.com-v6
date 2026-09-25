@@ -4433,7 +4433,12 @@ body[data-page="recordings"]::before {
    full speed leaves a corner at the solid edge, and on a smooth, light
    backdrop — a studio wall — the eye draws that corner as a line. The strengths
    are the lightest that keep the text at APCA's minimums over the brightest
-   of the site's photos: Lc 75 for the quote, 60 for the wordmark and Menu. */
+   of the site's photos, with about 4 Lc to spare for the next one: Lc 75 for
+   the quote, 60 for the wordmark and Menu. Measured in September 2026 over
+   every hero, every quote, at four widths — the worst were 78.8 (Guillaume
+   Connesson) and 64.4 (Paul Moravec). The top band covers the header's one
+   line of text and falls off by 7rem; it reached 12rem when the Pause button
+   sat under the wordmark. */
 /* One curve for the quote, its band and the band's size. */
 :root {
   --ease-quote: cubic-bezier(0.4, 0, 0.2, 1);
@@ -4453,22 +4458,22 @@ body[data-page="recordings"]::before {
 }
 .hero::before {
   inset-block-start: 0;
-  height: 12rem;
+  height: 7rem;
   background: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0.5) 3.5rem,
-    rgb(0 0 0 / 0.49) 4.21rem,
-    rgb(0 0 0 / 0.463) 4.92rem,
-    rgb(0 0 0 / 0.422) 5.62rem,
-    rgb(0 0 0 / 0.37) 6.33rem,
-    rgb(0 0 0 / 0.312) 7.04rem,
-    rgb(0 0 0 / 0.25) 7.75rem,
-    rgb(0 0 0 / 0.188) 8.46rem,
-    rgb(0 0 0 / 0.13) 9.17rem,
-    rgb(0 0 0 / 0.078) 9.88rem,
-    rgb(0 0 0 / 0.037) 10.58rem,
-    rgb(0 0 0 / 0.01) 11.29rem,
-    rgb(0 0 0 / 0) 12rem
+    rgb(0 0 0 / 0.43) 3rem,
+    rgb(0 0 0 / 0.422) 3.33rem,
+    rgb(0 0 0 / 0.398) 3.67rem,
+    rgb(0 0 0 / 0.363) 4rem,
+    rgb(0 0 0 / 0.319) 4.33rem,
+    rgb(0 0 0 / 0.268) 4.67rem,
+    rgb(0 0 0 / 0.215) 5rem,
+    rgb(0 0 0 / 0.162) 5.33rem,
+    rgb(0 0 0 / 0.111) 5.67rem,
+    rgb(0 0 0 / 0.067) 6rem,
+    rgb(0 0 0 / 0.032) 6.33rem,
+    rgb(0 0 0 / 0.008) 6.67rem,
+    rgb(0 0 0 / 0) 7rem
   );
 }
 .hero::after {
@@ -4477,18 +4482,18 @@ body[data-page="recordings"]::before {
   height: calc(var(--solid) + 14rem);
   background: linear-gradient(
     to top,
-    rgb(0 0 0 / 0.62) calc(var(--solid) + 0rem),
-    rgb(0 0 0 / 0.608) calc(var(--solid) + 1.17rem),
-    rgb(0 0 0 / 0.574) calc(var(--solid) + 2.33rem),
-    rgb(0 0 0 / 0.523) calc(var(--solid) + 3.5rem),
-    rgb(0 0 0 / 0.459) calc(var(--solid) + 4.67rem),
-    rgb(0 0 0 / 0.387) calc(var(--solid) + 5.83rem),
-    rgb(0 0 0 / 0.31) calc(var(--solid) + 7rem),
-    rgb(0 0 0 / 0.233) calc(var(--solid) + 8.17rem),
-    rgb(0 0 0 / 0.161) calc(var(--solid) + 9.33rem),
-    rgb(0 0 0 / 0.097) calc(var(--solid) + 10.5rem),
-    rgb(0 0 0 / 0.046) calc(var(--solid) + 11.67rem),
-    rgb(0 0 0 / 0.012) calc(var(--solid) + 12.83rem),
+    rgb(0 0 0 / 0.55) calc(var(--solid) + 0rem),
+    rgb(0 0 0 / 0.539) calc(var(--solid) + 1.17rem),
+    rgb(0 0 0 / 0.509) calc(var(--solid) + 2.33rem),
+    rgb(0 0 0 / 0.464) calc(var(--solid) + 3.5rem),
+    rgb(0 0 0 / 0.407) calc(var(--solid) + 4.67rem),
+    rgb(0 0 0 / 0.343) calc(var(--solid) + 5.83rem),
+    rgb(0 0 0 / 0.275) calc(var(--solid) + 7rem),
+    rgb(0 0 0 / 0.207) calc(var(--solid) + 8.17rem),
+    rgb(0 0 0 / 0.143) calc(var(--solid) + 9.33rem),
+    rgb(0 0 0 / 0.086) calc(var(--solid) + 10.5rem),
+    rgb(0 0 0 / 0.041) calc(var(--solid) + 11.67rem),
+    rgb(0 0 0 / 0.011) calc(var(--solid) + 12.83rem),
     rgb(0 0 0 / 0) calc(var(--solid) + 14rem)
   );
   opacity: 0;
