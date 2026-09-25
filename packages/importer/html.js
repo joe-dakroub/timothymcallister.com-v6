@@ -36,12 +36,24 @@ function pages(root) {
     for (const name of readdirSync(dir)) {
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) walk(full, `${url}${name}/`);
-      else if (name === 'index.html') out.set(url, unannotated(readFileSync(full, 'utf8')));
+      else if (name === 'index.html') out.set(url, withoutPastLinks(unannotated(readFileSync(full, 'utf8'))));
     }
   };
 
   walk(root, '/');
   return out;
+}
+
+/**
+ * A concert's More information and Ticket information buttons, taken off every
+ * event that is not upcoming. The site stopped showing them once a concert has
+ * happened, because the pages they point at are taken down — v5 still has them
+ * on every past event. The new side has none to take off; stripping both sides
+ * keeps this one rule rather than a copy per tier.
+ */
+function withoutPastLinks(html) {
+  return html.replace(/<article\b[^>]*class="h-event[^"]*"[^>]*>[\s\S]*?<\/article>/g, (event) =>
+    /class="upcoming-tag"/.test(event) ? event : event.replace(/<a\b[^>]*class="extra-link[^"]*"[^>]*>[\s\S]*?<\/a>/g, ''));
 }
 
 const ENTITIES = {

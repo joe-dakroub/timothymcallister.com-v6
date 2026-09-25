@@ -243,3 +243,30 @@ test('below-the-fold photos wait, and no row repeats its place as JSON', () => {
   assert.doesNotMatch(list, /data-payload=|data-latitude=/);
   assert.match(list, /<article[^>]*\sdata-lat="/);
 });
+
+test('a concert that has happened keeps its notes and loses its links', async () => {
+  const { describe } = await import('../app/lib/performances.js');
+  const concert = {
+    slug: 'x', title: 'Recital', location: 'Hill Auditorium',
+    event_url: 'https://example.org/recital',
+    ticket_url: 'Free. Contact <a href="https://example.org">example.org</a> for details',
+  };
+  const past = describe({ ...concert, date: '2026-09-24 19:30' }, '2026-09-25');
+  assert.equal(past.eventUrl, '');
+  assert.equal(past.ticketNote, 'Free. Contact example.org for details');
+
+  const tonight = describe({ ...concert, date: '2026-09-25 19:30' }, '2026-09-25');
+  assert.equal(tonight.eventUrl, 'https://example.org/recital', 'the day of the concert is not past');
+  assert.match(tonight.ticketNote, /<a href="https:\/\/example.org">/);
+
+  // And on the built pages: no past event carries a button, or a link in a note.
+  for (const url of ['/', '/performances/']) {
+    const events = pages.get(url).match(/<article\b[^>]*class="h-event[\s\S]*?<\/article>/g) ?? [];
+    const past = events.filter((e) => !e.includes('class="upcoming-tag"'));
+    assert.ok(past.length > 0, `${url} lists past concerts`);
+    for (const event of past) {
+      assert.doesNotMatch(event, /<a\b[^>]*class="extra-link/, `${url}: a past concert has no button`);
+      assert.doesNotMatch(event, /class="extra-link[^"]*note[^"]*"[^>]*>[^]*?<a\b/, `${url}: nor a link in its note`);
+    }
+  }
+});

@@ -17,6 +17,17 @@ export function describe(performance, today) {
   const latitude = performance.latitude ?? 0;
   const longitude = performance.longitude ?? 0;
 
+  // A concert that has happened keeps its notes and loses its links. An event
+  // or ticket page is taken down after the night: of sixty such links sampled
+  // in September 2026, half were a 404 or a host that no longer answered. The
+  // CMS keeps both fields; the site stops pointing at them the morning after,
+  // when the nightly build runs.
+  const upcoming = date >= today;
+  const note = (value) => {
+    const text = noteOrNull(value);
+    return describeLinks(upcoming ? text : unlinked(text), performance.title);
+  };
+
   return {
     slug: performance.slug,
     title: performance.title,
@@ -25,7 +36,7 @@ export function describe(performance, today) {
     month: SHORT_MONTHS[(month ?? 1) - 1] ?? '',
     day: String(day ?? ''),
     time: clockTime(time),
-    upcoming: date >= today,
+    upcoming,
     location: performance.location ?? '',
     latitude,
     longitude,
@@ -40,10 +51,10 @@ export function describe(performance, today) {
     // straight into `href` unescaped, so the markup broke out of the attribute
     // and the text landed in the page by accident. Here a value that is not a
     // link is shown as what it is.
-    eventUrl: linkOrNull(performance.event_url),
-    eventNote: describeLinks(noteOrNull(performance.event_url), performance.title),
-    ticketUrl: linkOrNull(performance.ticket_url),
-    ticketNote: describeLinks(noteOrNull(performance.ticket_url), performance.title),
+    eventUrl: upcoming ? linkOrNull(performance.event_url) : '',
+    eventNote: note(performance.event_url),
+    ticketUrl: upcoming ? linkOrNull(performance.ticket_url) : '',
+    ticketNote: note(performance.ticket_url),
     // The summary sits on one line inside the row, so it cannot be paragraphs.
     summary: describeLinks(inlineProse(performance.body ?? '').replace(/<\/p>\s*<p>/g, ' '), performance.title),
   };
@@ -64,6 +75,9 @@ const linkOrNull = (value) => (isUrl(value) ? String(value).trim() : '');
  */
 const noteOrNull = (value) =>
   (!value || isUrl(value) ? '' : String(value).replace(/\s+/g, ' ').trim());
+
+/** A note's links as their text, for a concert that has happened. */
+const unlinked = (html) => html.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
 
 function clockTime(time) {
   if (!time) return '';
