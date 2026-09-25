@@ -324,6 +324,35 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
 }
 
 /**
+ * Puts an open tile menu under its ⋯, right edges aligned, or above it when
+ * there is no room below. A fixed box is placed against the viewport — or
+ * against an ancestor with a transform or containment, if one is ever added —
+ * so the menu is first put at 0,0 and the difference is where that landed.
+ *
+ * @param {HTMLDetailsElement} details
+ */
+function place(details) {
+  const menu = /** @type {HTMLElement|null} */ (details.querySelector('.media-tile-menu'));
+  const button = details.querySelector('summary');
+  if (!menu || !button) return;
+  Object.assign(menu.style, { position: 'fixed', top: '0px', left: '0px', right: 'auto', margin: '0' });
+  const origin = menu.getBoundingClientRect();
+  const at = button.getBoundingClientRect();
+  const gap = 4;
+  const below = at.bottom + gap + origin.height <= innerHeight;
+  const top = below ? at.bottom + gap : Math.max(gap, at.top - gap - origin.height);
+  const left = Math.max(gap, at.right - origin.width);
+  menu.style.top = `${top - origin.top}px`;
+  menu.style.left = `${left - origin.left}px`;
+}
+
+/** Gives a closed menu back to the stylesheet. @param {HTMLDetailsElement} details */
+function unplace(details) {
+  const menu = /** @type {HTMLElement|null} */ (details.querySelector('.media-tile-menu'));
+  for (const name of ['position', 'top', 'left', 'right', 'margin']) menu?.style.removeProperty(name);
+}
+
+/**
  * The old tile menu's two actions that need a script: Copy URL and Delete.
  * Edit and Download are links, and the menu itself is a `<details>`. This also
  * gives the menus what the old one had — one open at a time, and a click
@@ -364,13 +393,25 @@ export function wireTileMenus(root, signal, { report, removed } = {}) {
     'toggle',
     (event) => {
       const details = /** @type {HTMLDetailsElement} */ (event.target);
-      if (!details.matches?.('.media-tile-menu-wrap') || !details.open) return;
+      if (!details.matches?.('.media-tile-menu-wrap')) return;
+      if (!details.open) return unplace(details);
       for (const other of open()) if (other !== details) other.open = false;
       if (!report) say('', false);
-      actions(details)[0]?.focus();
+      place(details);
+      actions(details)[0]?.focus({ preventScroll: true });
     },
     { signal, capture: true },
   );
+
+  // The list scrolls inside its own box, which cut off a menu opened on one of
+  // its last rows. An open menu is fixed to the viewport beside its ⋯ instead,
+  // and follows it while anything scrolls. The guide's way is a popover with
+  // anchor positioning; this is its fallback, for a menu that has to stay a
+  // `<details>` so it works with no script — where it is the ported
+  // `position: absolute` under the button again.
+  const follow = () => { for (const details of open()) place(details); };
+  document.addEventListener('scroll', follow, { signal, capture: true, passive: true });
+  window.addEventListener('resize', follow, { signal });
 
   root.addEventListener(
     'keydown',

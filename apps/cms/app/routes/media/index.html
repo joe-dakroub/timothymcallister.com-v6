@@ -231,11 +231,13 @@
 <div class="media-gallery-card">
 <div class="media-gallery-toolbar">
   <search aria-label="Media">
+    <clear-search>
     <form method="get">
       <input type="hidden" name="folder" value="${folder}" />
       <input type="hidden" name="view" value="${view}" />
       <input type="search" name="q" value="${q}" placeholder="Search…" aria-label="Search media" autocomplete="off" />
     </form>
+    </clear-search>
   </search>
 
   <!-- Picking a folder is the whole of this form, so picking one submits it.

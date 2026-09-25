@@ -1,0 +1,28 @@
+<script element>
+  export const prototype = {
+    // A search box submits on Enter, and emptying it asks nothing, so the list
+    // stayed narrowed and a reload kept `?q=` and showed the same rows. When
+    // the box is emptied — by the clear button, Escape or deleting the text —
+    // this asks again with no search, keeping the form's other fields.
+    //
+    // Only when the page was narrowed: emptying a box that searched for
+    // nothing yet has nothing to undo, and a reload there is only a flicker.
+    connected({ signal }) {
+      const form = this.querySelector('form');
+      const box = /** @type {HTMLInputElement|null} */ (form?.querySelector('input[type="search"]') ?? null);
+      if (!form || !box) return;
+
+      box.addEventListener('input', () => {
+        if (box.value !== '' || !new URLSearchParams(location.search).get(box.name)) return;
+        const query = new URLSearchParams();
+        for (const [name, value] of new FormData(form)) {
+          if (typeof value === 'string' && value !== '') query.append(name, value);
+        }
+        const rest = query.toString();
+        location.assign(location.pathname + (rest ? `?${rest}` : ''));
+      }, { signal });
+    },
+  };
+</script>
+
+<slot></slot>

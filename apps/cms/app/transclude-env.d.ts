@@ -53,6 +53,18 @@ export type BlockListMembers = {
   }): void;
 };
 
+/** Properties of `<clear-search>`, from its <script element> block. */
+export type ClearSearchProps = {};
+
+/** Members of `<clear-search>`, from its `export const prototype`. */
+export type ClearSearchMembers = {
+  connected({
+    signal
+  }: {
+    signal: any;
+  }): void;
+};
+
 /** Properties of `<confirm-form>`, from its <script element> block. */
 export type ConfirmFormProps = {
   message: string;
@@ -824,6 +836,7 @@ declare global {
   interface HTMLElementTagNameMap {
     "auto-submit": HTMLElement & AutoSubmitProps & AutoSubmitMembers;
     "block-list": HTMLElement & BlockListProps & BlockListMembers;
+    "clear-search": HTMLElement & ClearSearchProps & ClearSearchMembers;
     "confirm-form": HTMLElement & ConfirmFormProps & ConfirmFormMembers;
     "file-rows": HTMLElement & FileRowsProps & FileRowsMembers;
     "focal-point": HTMLElement & FocalPointProps & FocalPointMembers;

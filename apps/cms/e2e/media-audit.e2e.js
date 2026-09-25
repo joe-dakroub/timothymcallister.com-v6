@@ -140,6 +140,34 @@ test('Upload is in the Tab order, in the library and in a gallery, with a visibl
   assert.deepEqual(b.errors(), []);
 });
 
+test("an open ⋯ menu is above the rows after it, and not cut off by the list's box", async () => {
+  const { page } = b;
+  // Two files, so the first has a row after it for the menu to cover, and the
+  // last has the bottom of the list's scroll box just under it.
+  await upload(page, 'uploads', tinyPng('menu-over-1'));
+  await upload(page, 'uploads', tinyPng('menu-over-2'));
+  for (const [view, which] of [['table', 'first'], ['table', 'last'], ['grid', 'first'], ['grid', 'last']]) {
+    await page.goto(`${BASE}/media?folder=uploads&view=${view}`);
+    await page.locator('.media-tile-menu-wrap > summary')[which]().click();
+    // The menu is placed on `toggle`, a task after the click, which is also
+    // when its first action takes the focus. The summary has it before then.
+    await page.waitForFunction(() => document.activeElement?.closest('.media-tile-menu-wrap[open] .media-tile-menu'));
+    const missed = await page.evaluate(() => {
+      const menu = /** @type {HTMLElement} */ (document.querySelector('.media-tile-menu-wrap[open] .media-tile-menu'));
+      const r = menu.getBoundingClientRect();
+      let count = 0;
+      for (let y = r.top + 4; y < r.bottom - 4; y += 6) {
+        for (let x = r.left + 4; x < r.right - 4; x += 6) {
+          if (!menu.contains(document.elementFromPoint(x, y))) count += 1;
+        }
+      }
+      return count;
+    });
+    assert.equal(missed, 0, `nothing covers or cuts off the ${which} menu in the ${view} view`);
+  }
+  assert.deepEqual(b.errors().filter((e) => !/\/thumb\/.*404|404.*\/thumb\//.test(e)), []);
+});
+
 test("a tile's ⋯ menu: first action focused, arrows, Home and End, Escape and Tab", async () => {
   const { page } = b;
   const key = await upload(page, 'uploads', tinyPng('menu-keys'));

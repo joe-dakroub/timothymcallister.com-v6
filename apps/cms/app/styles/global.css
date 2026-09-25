@@ -3313,6 +3313,12 @@ auto-submit {
   display: contents;
 }
 
+/* `clear-search` is an input handler too, and the toolbar lays out the search
+   box inside it. */
+clear-search {
+  display: contents;
+}
+
 /* With the element between them, `.media-gallery-toolbar > *` no longer reaches
    the form, so the height it was giving is said here instead. */
 .media-gallery-toolbar form {
@@ -3475,8 +3481,16 @@ dialog.media-gallery-modal .media-gallery-card {
   background: var(--bg-hover);
   color: var(--text);
 }
+/* The ported rule raises a tile or row whose menu is not `[hidden]`, and this
+   menu is a `<details>`, which is never `[hidden]` — so every row was raised to
+   the same level, and each one painted over the open menu of the row above it.
+   Only the one whose menu is open is raised. */
+.media-gallery-tile:has(.media-tile-menu-wrap:not([open])),
+tr:has(.media-tile-menu-wrap:not([open])) {
+  z-index: auto;
+}
 /* Above its neighbours while open, so the next tile's kebab does not sit on
-   the menu. The ported rule does this for a menu that is `[hidden]` when shut. */
+   the menu. */
 .media-gallery-cell:has(.media-tile-menu-wrap[open]),
 tr:has(.media-tile-menu-wrap[open]) {
   position: relative;

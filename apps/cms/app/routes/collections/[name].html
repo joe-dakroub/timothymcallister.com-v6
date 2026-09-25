@@ -132,6 +132,7 @@
          which is the thing a 817-row list needs. -->
     <!-- Both are `display: contents`: the toolbar lays out the input. -->
     <search class="list-search-form" aria-label="${label}">
+    <clear-search>
     <form class="list-search-form" method="get">
       <input
         type="search"
@@ -142,6 +143,7 @@
         aria-label="Search ${label}"
       />
     </form>
+    </clear-search>
     </search>
 
     <a class="btn primary" href="/collections/${collection}/new">+ New entry</a>

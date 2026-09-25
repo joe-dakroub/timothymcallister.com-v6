@@ -107,6 +107,27 @@ test('a long list pages, and a row is a link anywhere on it', async () => {
   assert.deepEqual(b.errors(), []);
 });
 
+test("emptying a list's search box shows the whole list again", async () => {
+  const { page } = b;
+  await page.goto(`${BASE}/collections/performances`);
+  const all = await page.locator('.pagination-info').textContent();
+  const box = page.locator('.toolbar input[name="q"]');
+  await box.fill('concerto');
+  await Promise.all([page.waitForURL(/q=concerto/), box.press('Enter')]);
+  assert.notEqual(await page.locator('.pagination-info').textContent(), all, 'the search narrowed the list');
+
+  // The clear button, Escape and deleting the text all empty the box the same
+  // way: an input event with no value.
+  await Promise.all([page.waitForURL(`${BASE}/collections/performances`), page.locator('.toolbar input[name="q"]').fill('')]);
+  assert.equal(await page.locator('.pagination-info').textContent(), all);
+  assert.equal(await page.locator('.toolbar input[name="q"]').inputValue(), '');
+
+  // The media library keeps its folder and view, and drops only the search.
+  await page.goto(`${BASE}/media?view=table&q=zzz`);
+  await Promise.all([page.waitForURL(`${BASE}/media?view=table`), page.locator('input[aria-label="Search media"]').fill('')]);
+  assert.deepEqual(b.errors(), []);
+});
+
 test('the theme follows the switch and survives a reload', async () => {
   const { page } = b;
   await page.goto(`${BASE}/pages`);
