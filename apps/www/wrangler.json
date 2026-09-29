@@ -32,10 +32,6 @@
     {
       "pattern": "timothymcallister.com",
       "custom_domain": true
-    },
-    {
-      "pattern": "www.timothymcallister.com",
-      "custom_domain": true
     }
   ],
   "env": {

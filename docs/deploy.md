@@ -10,8 +10,14 @@ so the new stack can run next to the live site without touching it:
 
 | | Production | Staging |
 | --- | --- | --- |
-| Site | `tmc-www` — `timothymcallister.com`, `www.` | `tmc-www-staging` — `staging.timothymcallister.com` |
+| Site | `tmc-www` — `timothymcallister.com` | `tmc-www-staging` — `staging.timothymcallister.com` |
 | CMS | `tmc-cms` — `cms.timothymcallister.com` | `tmc-cms-staging` — `cms-staging.timothymcallister.com` |
+
+**`www.` is not the site's.** It is a proxied CNAME to the apex, and a zone
+redirect rule ("Redirect from WWW to root") answers it with a 301 before any
+worker runs. A custom domain for it on `tmc-www` would collide with that record
+on deploy, and would serve the site on two hosts if it did not. Leave both as
+they are.
 
 Staging reads and writes the same D1 database and the same R2 bucket as
 production will, because until cutover nothing live uses either — the old site
@@ -49,10 +55,13 @@ Connected to this repository, watching `main`.
 | Deploy command | `npx wrangler deploy --config apps/www/wrangler.json` |
 | Root directory | `/` |
 
-Until cutover it is connected to `tmc-www-staging` instead, with
+Until cutover only `tmc-www-staging` is connected to `main`, with
 `--env staging` on the end of the deploy command. Workers Build refuses a
 deploy whose worker name does not match the connected worker, which is what
-keeps a push to `main` from ever reaching the live hostnames by accident.
+keeps a push to `main` from ever reaching the live hostnames by accident. The
+production trigger is created on `tmc-www` beforehand, watching a branch nothing
+pushes to, and moves to `main` at cutover (see *Creating the workers before the
+day*). The staging trigger can stay.
 
 Build variables — the first three are what make the build read the *deployed*
 database rather than a local one that does not exist in CI:
@@ -143,13 +152,52 @@ green.
    and a load on top of it fails on the first id already there.
 4. `npm run deploy:cms` — `cms.timothymcallister.com` moves to `tmc-cms`. Run
    from a terminal, wrangler asks before it takes a hostname from another
-   worker ("used as a domain for timothymcallister-cms"): answer yes. Then set
-   the production secrets if they are not set yet.
-5. Reconnect Workers Build to `tmc-www` with the production deploy command, and
-   run a build — `timothymcallister.com` and `www.` move to `tmc-www`. In a build
-   there is no terminal, so wrangler moves them without asking.
-6. Point the CMS's `DEPLOY_HOOK` at the production build's hook, and save any
-   entry to see a build start.
+   worker ("used as a domain for timothymcallister-cms"): answer yes. The
+   secrets are already on the worker (see *Creating the workers before the
+   day*), so it answers with the editor rather than a 500.
+5. Point the `tmc-www` trigger at `main` (`cf builds triggers update
+   d8f8dddb-321d-4852-8852-e3adeaa58d4b --branch-includes main`) and start a build — `timothymcallister.com`
+   moves to `tmc-www`. In a build there is no terminal, so wrangler moves it
+   without asking.
+6. Save any entry in the CMS to see the deploy hook start a build.
+
+## Creating the workers before the day
+
+`tmc-www` and `tmc-cms` do not exist until something deploys them, and the first
+real deploy of each takes its hostname from the old worker. Two things need the
+worker earlier than that: a secret is set on a worker, and a Workers Build
+trigger is keyed on the worker's *tag*, not its name. So each is created first as
+a stub on no hostname — a one-line worker and this config:
+
+```json
+{ "name": "tmc-www", "main": "index.js", "compatibility_date": "2026-01-01", "workers_dev": false }
+```
+
+`npx wrangler deploy --config <stub>/wrangler.json` answers "No targets
+deployed". The worker serves nothing, workers.dev and preview URLs are off, and
+the first real deploy replaces its code. `workers_dev: false` is the part that
+matters: with no routes, wrangler turns workers.dev on by default. Nothing
+shorter works — `wrangler versions upload` refuses a worker that does not exist
+yet ("run the `deploy` command first"), and `cf` has no command that creates an
+empty one.
+
+With the stubs deployed:
+
+- **`tmc-cms`**: set the four secrets on it (`wrangler secret put`, or `cf
+  workers secrets bulk`).
+- **`tmc-www`**: `cf builds triggers create` with the staging trigger's
+  repository connection and build token — `cf builds triggers list
+  --external-script-id <staging tag>` shows both — the production deploy
+  command, and a branch nothing pushes to. Then set the build variables (`cf
+  builds triggers environment-variables upsert`) and create the deploy hook
+  (`cf builds deploy-hooks create`, branch `main`); its URL is the CMS's
+  `DEPLOY_HOOK`.
+
+**A trigger on `tmc-www` watching `main` is a live deploy on the next push.** The
+name check in *Cloudflare Workers Build* stops protecting anything once the
+production worker exists and is connected, which is why the trigger watches
+another branch until step 5. Do not call the deploy hook before the day either:
+it builds `main` with the production deploy command.
 
 ## Loading the deployed database
 
