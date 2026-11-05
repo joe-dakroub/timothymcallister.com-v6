@@ -18,9 +18,9 @@ import { COLLECTIONS } from '@tmc/content/schema';
 // number here moves when a file is added there — `news`, `performances` and
 // `recordings` each gained one or more after the migration was first verified.
 const EXPECTED = {
-  pages: 29, news: 26, performances: 824, recordings: 54, quotes: 149, premieres: 164,
+  pages: 29, news: 27, performances: 824, recordings: 54, quotes: 149, premieres: 164,
   'premiere-categories': 3, 'composers-performers': 153, producers: 23, links: 28,
-  'live-excerpts': 20, contacts: 5, 'social-links': 5,
+  'live-excerpts': 20, contacts: 5, 'social-links': 6,
 };
 
 /** Every file under a content tree, as `collection/filename` -> raw text. */

@@ -4584,6 +4584,10 @@ body[data-page="recordings"] .hero.scrim-live {
    dialog's own. */
 dialog.site-menu {
   inset-inline-start: auto;
+  /* Wide enough for the Follow row with the padding at both ends: five
+     1.75rem icons, Opus 3's 3.5rem, five 1rem gaps and 1.5rem each side.
+     The ported 18rem clipped the Opus 3 logo at the edge. */
+  width: min(calc(20.25rem + env(safe-area-inset-right)), 100vw);
   height: auto;
   max-width: none;
   max-height: none;
