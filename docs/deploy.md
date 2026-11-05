@@ -156,10 +156,21 @@ green.
    secrets are already on the worker (see *Creating the workers before the
    day*), so it answers with the editor rather than a 500.
 5. Point the `tmc-www` trigger at `main` (`cf builds triggers update
-   d8f8dddb-321d-4852-8852-e3adeaa58d4b --branch-includes main`) and start a build — `timothymcallister.com`
-   moves to `tmc-www`. In a build there is no terminal, so wrangler moves it
-   without asking.
+   d8f8dddb-321d-4852-8852-e3adeaa58d4b --branch-includes main`) and start a
+   build — `timothymcallister.com` moves to `tmc-www`. In a build there is no
+   terminal, so wrangler moves it without asking.
 6. Save any entry in the CMS to see the deploy hook start a build.
+7. Raise the minimum TLS version to 1.2. Both answer 1.0 and 1.1 today, and
+   they are two settings: the zone's covers every host but one, and the media
+   bucket's custom domain carries its own.
+
+   ```sh
+   cf zones settings edit min_tls_version --body '{"value":"1.2"}' -z 1d3b99c8fa7db8830032b91681a31eea
+   npx wrangler r2 bucket domain update timothymcallister-media --domain media.timothymcallister.com --min-tls 1.2
+   ```
+
+   `curl --tlsv1.1 --tls-max 1.1 https://<host>/` should then fail on the apex,
+   `www.` and `media.`.
 
 ## Creating the workers before the day
 
