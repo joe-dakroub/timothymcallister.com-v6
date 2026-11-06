@@ -31,6 +31,70 @@ git push origin main:staging        # put staging back to what is live
 `tmc-www-staging` trigger's production branch is `staging`, and so is the branch
 of its deploy hook, which the staging CMS calls on a save and every night.
 
+### Shipping a change through staging
+
+`main` is the live site: a push to it builds `timothymcallister.com`. Do not
+commit to `main` work that is waiting for approval. Use a branch.
+
+1. **Branch from `main`** and do the work there. Before you push it anywhere,
+   run what CI does not: `npm run check`, `npm test`, `npm test --workspace
+   @tmc/cms`, `npm test --workspace @tmc/www`, and for a CMS change
+   `npm run test:e2e --workspace @tmc/cms`.
+2. **Look at staging before you overwrite it.** Someone may be showing it.
+
+   ```sh
+   git fetch origin
+   git log --oneline origin/main..origin/staging
+   ```
+
+   No output means staging is the same as `main`, and you can use it. A list of
+   commits that are not yours means it is in use: ask before you push. To show
+   two changes at once, merge both into one branch and push that branch.
+3. **Push the branch to staging.**
+
+   ```sh
+   git push --force origin my-change:staging
+   ```
+
+   Workers Build builds the staging **site** in a few minutes. It does not build
+   the CMS. If the change touches `apps/cms` (or `packages/content` in a way the
+   CMS uses), deploy the staging CMS by hand:
+
+   ```sh
+   npm run build --workspace @tmc/cms
+   npx wrangler deploy --config apps/cms/wrangler.json --env staging
+   ```
+
+   If the change needs a migration, it must go to the live database first
+   (`npm run db:migrate:remote`), because staging has no database of its own.
+   The migration must also work with the code on `main`. Ask before you run it.
+4. **Check it** on `staging.timothymcallister.com` (and `cms-staging.` for a CMS
+   change). Then send the link for approval.
+5. **When it is approved, merge it to `main` and push.** Use a fast-forward
+   merge, so `main` gets the same commits that staging showed:
+
+   ```sh
+   git checkout main
+   git pull --ff-only
+   git rebase main my-change        # only if main moved
+   git merge --ff-only my-change
+   git push origin main
+   ```
+
+   The push builds the live site. A CMS change also needs
+   `npm run deploy:cms`.
+6. **Put staging back to `main`**, so the next person finds it free:
+
+   ```sh
+   git push --force origin main:staging
+   ```
+
+   If you deployed the staging CMS from the branch, deploy it again from `main`
+   (the two commands in step 3). Then delete the branch, local and remote.
+
+If the change is not approved, do step 6 and keep or delete the branch. Nothing
+went to `main`, so the live site did not change.
+
 Staging reads and writes the **live** D1 database and R2 bucket. That is what
 makes the staging site worth showing — a code change on real content — and it
 has three consequences:
