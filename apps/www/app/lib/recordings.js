@@ -39,5 +39,26 @@ export function card(recording, opts = {}) {
   };
 }
 
+/**
+ * A release as the recordings index draws it: a small square of its cover.
+ * Square and cropped, unlike the card's, so the column reads as one even line
+ * of covers. 72 for a 1.5x screen at rest, 144 for a 2x screen when the cover
+ * is magnified under the pointer.
+ *
+ * @param {any} recording
+ */
+export function mini(recording) {
+  const key = recording.album_artwork ?? '';
+  return {
+    slug: recording.slug,
+    title: recording.title,
+    cover: key ? image(key, { width: 72, height: 72 }) : '',
+    // `srcset` from `site.js` sets the width alone, and a square needs both.
+    coverSet: key && !key.endsWith('.svg')
+      ? [72, 144].map((w) => `${image(key, { width: w, height: w })} ${w}w`).join(', ')
+      : '',
+  };
+}
+
 const endsWithLink = (html) =>
   /<\/a>[\s.,!?…"”]*<\/p>\s*$/.test(html) || /<\/a>[\s.,!?…"”]*$/.test(html);

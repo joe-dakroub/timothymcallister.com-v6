@@ -1,7 +1,7 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
-  import { card } from '../lib/recordings.js';
+  import { card, mini } from '../lib/recordings.js';
 
   export default async () => {
     const site = await loadSnapshot(await db());
@@ -10,6 +10,7 @@
     return {
       title: page?.title ?? 'Recordings',
       recordings: site.recordings.map((recording) => card(recording)),
+      index: site.recordings.map((recording) => mini(recording)),
     };
   };
 </script>
@@ -19,6 +20,26 @@
   <div class="container">
     <h1>${title}</h1>
   </div>
+  <!-- The index and the list share one box: on a wide screen the index is a
+       sticky column beside the list, and on a narrow one a strip that sticks
+       to the bottom of the screen while the list is in view. It comes first,
+       so a keyboard reaches it before fifty-odd recordings. Each cover is a
+       link to its recording, which works with no script at all;
+       `recording-index.js` adds the magnifier, the slider and the cover that
+       follows the page. -->
+  <div class="recordings-indexed">
+  <nav class="recording-index" aria-label="Recordings index">
+    <ol class="recording-index-list">
+      <li each="item of index" key="item.slug">
+        <a href="#${item.slug}" data-slug="${item.slug}">
+          <img if="item.cover" alt="${item.title}" src="${item.cover}" srcset="${item.coverSet}" sizes="4.5rem" width="72" height="72" loading="lazy" decoding="async" />
+          <span else class="recording-index-blank">${item.title}</span>
+        </a>
+      </li>
+    </ol>
+    <div class="recording-index-track" aria-hidden="true"><span class="recording-index-thumb"></span></div>
+    <span class="recording-index-tip" aria-hidden="true"></span>
+  </nav>
   <!-- A list, and one `.container` per row rather than one around them all: the
        row is what `recordings.js` observes and what carries the vertical rhythm
        (`.recording-item` pads its own block), and the container inside it is
@@ -66,9 +87,11 @@
       </div>
     </li>
   </ul>
+  </div>
 </section>
 
 <script>
   import "/app/client/audio-player.js";
   import "/app/client/recordings.js";
+  import "/app/client/recording-index.js";
 </script>

@@ -1,20 +1,22 @@
 <script server>
   import { loadSnapshot } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
-  import { describeLinks, plainDate, prose } from '../lib/site.js';
+  import { newsBody } from '../lib/news.js';
+  import { plainDate } from '../lib/site.js';
 
   export default async () => {
     const site = await loadSnapshot(await db());
     const page = site.pages.get('news');
+    const bodies = await Promise.all(site.news.map((item) => newsBody(item.body ?? '', item.title)));
 
     return {
       title: page?.title ?? 'News',
-      articles: site.news.map((item) => ({
+      articles: site.news.map((item, i) => ({
         slug: item.slug,
         title: item.title,
         date: item.date,
         when: plainDate(item.date),
-        body: describeLinks(prose(item.body ?? ''), item.title),
+        body: bodies[i].body,
       })),
     };
   };
@@ -37,3 +39,8 @@
     </ul>
   </div>
 </section>
+
+<!-- A video in a news entry is the concerto pages' facade (`lib/news.js`). -->
+<script>
+  import "/app/client/video-facade.js";
+</script>

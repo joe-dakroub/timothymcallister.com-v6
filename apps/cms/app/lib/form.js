@@ -255,7 +255,7 @@ export async function editorModel(db, collection, rows, { invalid = '' } = {}) {
   });
   const slots = {
     venue: venue.length ? slot('venue', 'Venue / Location') : null,
-    body: c.formats.includes('md') ? slot('body', c.bodyLabel ?? 'Body') : null,
+    body: c.formats.includes('md') ? { ...slot('body', c.bodyLabel ?? 'Body'), embeds: Boolean(c.embeds) } : null,
   };
 
   return {
@@ -274,6 +274,7 @@ export async function editorModel(db, collection, rows, { invalid = '' } = {}) {
 /** Every key a field carries, empty — so a slot is the same shape as a field. */
 const BLANK = {
   venue: false, refCollection: '', folder: '', accept: '', required: false, placeholder: '', numeric: false,
+  embeds: false,
   pattern: '', message: '', errorId: '', invalid: false,
   value: '', date: '', time: '', checked: false, options: [], selected: new Set(),
 };

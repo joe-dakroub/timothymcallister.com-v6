@@ -17,6 +17,7 @@
     "./d1-node": "./d1-node.js",
     "./save": "./save.js",
     "./markdown": "./markdown.js",
+    "./embeds": "./embeds.js",
     "./r2-s3": "./r2-s3.js",
     "./reports": "./reports.js"
   },

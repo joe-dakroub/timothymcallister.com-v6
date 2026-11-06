@@ -316,3 +316,51 @@ test('the menu marks the page you are on, and opens its group', () => {
   assert.match(pages.get('/concerto-offerings/john-adams/'), /<details class="nav-group" open/);
   assert.deepEqual(current('/'), [], 'the home page is the wordmark, not a menu item');
 });
+
+test('the recordings index has one cover for every recording, each a link to it', () => {
+  const html = pages.get('/recordings/');
+  const index = /<nav class="recording-index"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+  const links = [...index.matchAll(/<a href="#([^"]+)" data-slug="\1"/g)].map((m) => m[1]);
+  const items = [...html.matchAll(/<li[^>]*class="recording-item"[^>]*id="([^"]+)"|<li[^>]*id="([^"]+)"[^>]*class="recording-item"/g)]
+    .map((m) => m[1] ?? m[2]);
+
+  assert.equal(links.length, EXPECTED.recordings);
+  assert.deepEqual(links, items, 'the index lists the recordings in the order the page does');
+  // Named by the cover's description, which is the recording's title.
+  assert.doesNotMatch(index, /<img(?![^>]*\balt="[^"]+")[^>]*>/, 'a cover with no name');
+  assert.ok(html.indexOf('class="recording-index"') < html.indexOf('class="recording-list"'), 'the index comes first');
+});
+
+test("a news entry's pictures and videos are drawn, and the home page shows its text alone", async () => {
+  // Nothing here should ask YouTube: no still is found, no title is known.
+  const fetched = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  try {
+    const { newsBody, newsExcerpt } = await import('../app/lib/news.js');
+    const source = 'Out now.\n\n![The cover](news/a1b2.jpg "Photo: Jane Doe")\n\n'
+      + 'https://youtu.be/LyK8WoqHJj0\n\n[Preview video](https://www.youtube.com/watch?v=LyK8WoqHJj0)';
+    const { body, videos } = await newsBody(source, 'Fuchs release');
+
+    assert.equal(videos, 1);
+    assert.match(body, /<figure class="news-embed news-image"><img src="[^"]*news\/a1b2\.jpg" srcset="[^"]+" sizes="[^"]+" alt="The cover" loading="lazy"/);
+    assert.match(body, /<figcaption>Photo: Jane Doe<\/figcaption>/);
+    assert.match(body, /<button class="video-facade" type="button" data-video-id="LyK8WoqHJj0" data-title="Video highlight"/);
+    assert.match(body, /src="\/video-stills\/LyK8WoqHJj0\/hqdefault\.jpg"/);
+    assert.match(body, /<p><a href="https:\/\/www\.youtube\.com\/watch\?v=LyK8WoqHJj0">Preview video<\/a><\/p>/,
+      'a named link stays a link');
+
+    const excerpt = newsExcerpt(source, 'Fuchs release');
+    assert.doesNotMatch(excerpt, /<figure|<img|video-facade/);
+    assert.match(excerpt, /Out now\./);
+  } finally {
+    globalThis.fetch = fetched;
+  }
+
+  assert.ok(scriptsOf(pages.get('/news/')).some((file) => /^video-facade-/.test(file)), 'the news page loads the player');
+  // Only one page runs the index, so the build folds it into that page's entry.
+  assert.ok(
+    scriptsOf(pages.get('/recordings/')).some((file) =>
+      readFileSync(path.join('dist/client/assets', file), 'utf8').includes('.recording-index-list')),
+    'the recordings page runs its index',
+  );
+});

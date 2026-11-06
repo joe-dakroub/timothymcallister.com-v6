@@ -42,6 +42,8 @@
  * @property {Record<string, Field>} fields   keyed by dotted path in the file
  * @property {string[]} list         field paths the index table shows, in order
  * @property {string} [bodyLabel]    what the markdown body is called here
+ * @property {boolean} [embeds]      the body takes pictures and YouTube videos:
+ *   the editor offers Image and Video, and the site draws them (`embeds.js`)
  * @property {'title'|'date-desc'|'order'} sort   the CMS list's order
  * @property {'date-asc'|'filename'|'order'} [siteSort] the site's order, where
  *   v5's build ordered the collection differently from the admin's list. The
@@ -180,6 +182,7 @@ export const COLLECTIONS = {
     },
     list: ['date', 'title', 'published'],
     bodyLabel: 'Content (markdown)',
+    embeds: true,
     sort: 'date-desc',
     searchable: ['title'],
   },

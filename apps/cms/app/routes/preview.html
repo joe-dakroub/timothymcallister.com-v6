@@ -1,6 +1,8 @@
 <script server>
   // Aliased: a page module already defines `render`, and the compiler says so.
   import { render as renderMarkdown } from '@tmc/content/markdown';
+  import { embeds, escape } from '@tmc/content/embeds';
+  import { previewUrl } from '../lib/media.js';
 
   export const prerender = false;
 
@@ -9,9 +11,23 @@
   // which existed only because the preview had nowhere else to go.
   export default async ({ action }) => ({ rendered: action?.rendered ?? '' });
 
+  // A body that takes pictures and videos (`embeds` in the registry) previews
+  // them as the site will place them: a picture at its size, and a video as
+  // its still, named — not the player, which is the site's to load.
+  const drawers = {
+    image: ({ src, alt, caption }) => {
+      const url = /^https?:\/\//.test(src) ? src : previewUrl(src, 1280);
+      return `<figure class="md-embed"><img src="${escape(url)}" alt="${escape(alt)}" loading="lazy">`
+        + (caption ? `<figcaption>${escape(caption)}</figcaption>` : '') + '</figure>';
+    },
+    video: (id) => `<figure class="md-embed"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">`
+      + `<figcaption>YouTube video ${escape(id)}</figcaption></figure>`,
+  };
+
   export const POST = async ({ request }) => {
     const form = await request.formData();
-    return { rendered: renderMarkdown(String(form.get('body') ?? '')) };
+    const rendered = renderMarkdown(String(form.get('body') ?? ''));
+    return { rendered: form.get('embeds') ? embeds(rendered, drawers) : rendered };
   };
 </script>
 

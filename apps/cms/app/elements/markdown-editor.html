@@ -43,6 +43,16 @@
       // toolbar, textarea, preview, cheatsheet, and the stylesheet counts on it.
       /** @type {HTMLElement} */ (this.querySelector('.md-cheatsheet')).before(textarea, preview);
 
+      // Pictures and videos, where the body takes them (`embeds` in the
+      // registry). The page puts a `media-browse` and the hidden input it fills
+      // inside this element; with them here, Image and Video are shown, and
+      // without them the editor is the plain one every other body has.
+      const browse = this.querySelector('media-browse');
+      const picked = /** @type {HTMLInputElement|null} */ (this.querySelector('input[data-md-image]'));
+      const gallery = /** @type {HTMLDialogElement|null} */ (browse?.querySelector('dialog') ?? null);
+      const embeds = Boolean(browse && picked && gallery);
+      for (const node of this.querySelectorAll('[data-md-embed]')) /** @type {HTMLElement} */ (node).hidden = !embeds;
+
       const tabs = [...this.querySelectorAll('.md-tab')];
       const fullscreen = /** @type {HTMLElement} */ (this.querySelector('[data-md-action="fullscreen"]'));
       /** @type {AbortController|null} */
@@ -54,6 +64,7 @@
 
         const body = new FormData();
         body.append('body', textarea.value);
+        if (embeds) body.append('embeds', '1');
         preview.textContent = 'Rendering…';
 
         try {
@@ -98,6 +109,58 @@
         textarea.setSelectionRange(from + marks[0].length, to + marks[0].length);
       };
 
+      /**
+       * Put a block of its own — a picture, a video — where the caret is, with
+       * a blank line either side, which is what makes it a paragraph alone and
+       * so what the site draws as a picture or a video. Then select `[from,
+       * to]` inside it.
+       *
+       * @param {string} text
+       * @param {[number, number]} select
+       */
+      const insertBlock = (text, [from, to]) => {
+        const { selectionStart, selectionEnd, value } = textarea;
+        const before = value.slice(0, selectionStart);
+        const after = value.slice(selectionEnd);
+        const lead = !before.trim() ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+        const tail = !after.trim() ? '' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+        textarea.value = before + lead + text + tail + after;
+        const at = before.length + lead.length;
+        textarea.focus();
+        textarea.setSelectionRange(at + from, at + to);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+
+      // The gallery writes its choice into the hidden input; this turns it into
+      // markdown with the caret in the brackets, where the description goes.
+      /** @type {[number, number]|null} */
+      let placed = null;
+      picked?.addEventListener(
+        'input',
+        () => {
+          const key = picked.value.trim();
+          picked.value = '';
+          if (!key) return;
+          const target = /[\s()<>]/.test(key) ? `<${key}>` : key;
+          insertBlock(`![](${target})`, [2, 2]);
+          placed = [textarea.selectionStart, textarea.selectionEnd];
+        },
+        { signal },
+      );
+      // Closing the gallery gives the focus back to Image, which opened it.
+      // After a choice it belongs in the text, at the description. `close` is
+      // queued, so it runs after the dialog has given the focus back.
+      gallery?.addEventListener(
+        'close',
+        () => {
+          if (!placed) return;
+          textarea.focus();
+          textarea.setSelectionRange(...placed);
+          placed = null;
+        },
+        { signal },
+      );
+
       this.addEventListener(
         'click',
         async (event) => {
@@ -128,6 +191,16 @@
           }
 
           const action = closest(event, '.md-btn')?.dataset.mdAction;
+          if (action === 'image') {
+            gallery?.showModal();
+            return;
+          }
+          if (action === 'video') {
+            // Selected whole, so pasting a link replaces it.
+            const url = 'https://www.youtube.com/watch?v=';
+            insertBlock(url, [0, url.length]);
+            return;
+          }
           if (action) wrap(action);
         },
         { signal },
@@ -170,6 +243,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      </button>
+      <button type="button" class="md-btn" data-md-action="image" data-md-embed hidden title="Insert a picture" aria-label="Insert a picture">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
+        </svg>
+      </button>
+      <button type="button" class="md-btn" data-md-action="video" data-md-embed hidden title="Insert a YouTube video" aria-label="Insert a YouTube video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="3" /><polygon points="10 9 15 12 10 15 10 9" />
         </svg>
       </button>
       <button type="button" class="md-btn" data-md-action="fullscreen" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">
@@ -222,6 +305,13 @@
     <pre><code>&gt; A blockquote line.</code></pre>
     <h3>Horizontal rule</h3>
     <pre><code>---</code></pre>
+    <div data-md-embed hidden>
+      <h3>Pictures &amp; videos</h3>
+      <p>Put each on a line of its own, with a blank line above and below. Image and Video in the toolbar write them for you.</p>
+      <pre><code>![What the picture shows](news/photo.jpg "An optional caption")
+
+https://www.youtube.com/watch?v=VIDEO_ID</code></pre>
+    </div>
   </div>
 </dialog>
 

@@ -322,7 +322,15 @@ export async function assetUses(db, key) {
     ).bind(key),
   );
 
-  const fields = [...columns.map(([, , label]) => label), 'Block image', 'File downloads', 'Photo downloads'];
+  // A picture inside a body — a news entry's, which the editor's Image button
+  // writes as markdown — is a key in the text, not in a column. `instr`, not
+  // LIKE, which D1 refuses for a pattern this long. A key is a folder and a
+  // UUID, so it is never part of another key.
+  statements.push(
+    db.prepare('SELECT id, collection, title FROM entries WHERE instr(body, ?1) > 0').bind(key),
+  );
+
+  const fields = [...columns.map(([, , label]) => label), 'Block image', 'File downloads', 'Photo downloads', 'Body'];
   const answers = await db.batch(statements);
 
   /** @type {Map<string, any>} */

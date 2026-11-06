@@ -932,6 +932,7 @@ export type RecordingsContext = {
 export type RecordingsData = {
   title: any;
   recordings: any;
+  index: any;
 };
 
 /** The `ctx` argument of `index`'s <script server> loader. */

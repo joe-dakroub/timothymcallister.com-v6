@@ -4972,3 +4972,268 @@ html.hide-site-header .site-logo:focus-within {
     transition: none;
   }
 }
+
+/* -----------------------------------------------------------------
+ * News: a picture or a video inside an entry
+ *
+ * The CMS writes a picture as markdown's image and a video as a
+ * YouTube address alone on its line; `lib/news.js` draws each as a
+ * figure — a resized image, or the concerto pages' video facade.
+ * ----------------------------------------------------------------- */
+.news-embed {
+  margin: var(--space-8) 0;
+
+  & > img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+  }
+  & > figcaption {
+    margin-block-start: var(--space-3);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--color-neutral-600);
+  }
+}
+.news-video > iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* -----------------------------------------------------------------
+ * Recordings index
+ *
+ * A column of small covers beside the list from 64em, and a strip
+ * stuck to the bottom of the screen below it. Each cover is a link to
+ * its recording. `recording-index.js` grows the covers near the mouse
+ * (`scale`, set per cover), names the one under it (`--tip-at`), and
+ * draws the slider's thumb (`--thumb-start`, `--thumb-size`), which
+ * lights while anything scrolls (`[data-scrolling]`).
+ * ----------------------------------------------------------------- */
+.recordings-indexed {
+  display: flex;
+  flex-direction: column;
+}
+
+.recording-index {
+  --cover: 2.5rem;
+  /* Room on every side for a cover at its largest (1.6x), which the
+     list's scroll box would otherwise cut off. */
+  --swell: calc(var(--cover) * 0.35);
+
+  order: 1;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 5;
+  background: rgb(0 0 0 / 0.72);
+  backdrop-filter: blur(16px);
+  padding-block-end: env(safe-area-inset-bottom);
+}
+
+.recording-index-list {
+  position: relative; /* what each cover's offset is measured from */
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--swell);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, black var(--swell), black calc(100% - var(--swell)), transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  & > li {
+    flex: none;
+  }
+  & a {
+    position: relative;
+    display: block;
+    width: var(--cover);
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    opacity: 0.6;
+    transition:
+      scale 120ms var(--ease),
+      opacity var(--duration-1) var(--ease);
+
+    &:hover,
+    &:focus-visible,
+    &[aria-current] {
+      opacity: 1;
+    }
+    &[aria-current] {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+  }
+  & img,
+  & .recording-index-blank {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+  }
+  /* A release with no cover yet: its title, too small to read, on a
+     tile the size of a cover. The tip names it. */
+  & .recording-index-blank {
+    display: block;
+    overflow: hidden;
+    padding: 2px;
+    font-size: 6px;
+    line-height: 1.1;
+    color: var(--ink);
+    background: var(--color-neutral-800);
+  }
+}
+
+/* The slider: a hairline between the index and the page, with a thumb
+   for where the index is scrolled. The line is the hit area's middle,
+   so a press near it is a press on it. */
+.recording-index-track {
+  position: absolute;
+  inset-inline: var(--space-4);
+  inset-block-start: -6px;
+  block-size: 14px;
+  touch-action: none;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 6px;
+    block-size: 2px;
+    border-radius: 1px;
+    background: rgb(255 255 255 / 0.12);
+  }
+}
+.recording-index-thumb {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: var(--thumb-start, 0);
+  inline-size: var(--thumb-size, 0);
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--ink-muted);
+  opacity: 0.35;
+  transition:
+    opacity var(--duration-2) var(--ease),
+    background-color var(--duration-2) var(--ease);
+}
+.recording-index:is([data-scrolling], [data-dragging]) .recording-index-thumb,
+.recording-index-track:hover .recording-index-thumb {
+  opacity: 1;
+  background: var(--accent);
+}
+
+/* The name of the cover under the mouse or the focus. */
+.recording-index-tip {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-start: var(--tip-at, 50%);
+  translate: -50% 0;
+  max-inline-size: min(20rem, calc(100vw - 2rem));
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  background: rgb(0 0 0 / 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-1) var(--ease);
+}
+.recording-index[data-tip] .recording-index-tip {
+  opacity: 1;
+}
+
+@media (min-width: 64em) {
+  .recordings-indexed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .recording-index {
+    --cover: 2.75rem;
+
+    order: 0;
+    inset-block: 0 auto;
+    block-size: 100svh;
+    display: flex;
+    padding-block: var(--space-4);
+    background: none;
+    backdrop-filter: none;
+  }
+  .recording-index-list {
+    flex-direction: column;
+    overflow: hidden auto;
+    padding-inline: calc(var(--space-6) + var(--swell)) var(--swell);
+    mask-image: linear-gradient(to bottom, transparent, black var(--swell), black calc(100% - var(--swell)), transparent);
+  }
+  .recording-index-track {
+    inset-inline: auto -6px;
+    inset-block: var(--space-6);
+    inline-size: 14px;
+    block-size: auto;
+
+    &::before {
+      inset-inline: 6px auto;
+      inset-block: 0;
+      inline-size: 2px;
+      block-size: auto;
+    }
+  }
+  .recording-index-thumb {
+    inset-inline: 5px auto;
+    inset-block-start: var(--thumb-start, 0);
+    inline-size: 4px;
+    block-size: var(--thumb-size, 0);
+  }
+  .recording-index-tip {
+    inset-block: var(--tip-at, 50%) auto;
+    inset-inline: calc(100% + var(--space-4)) auto;
+    translate: 0 -50%;
+  }
+}
+
+/* A chosen cover crossfades the page to its recording
+   (`recording-index.js`): slower than a page change's 200ms, since the
+   whole view changes at once. The index stays put through it — it is the
+   same index before and after, and fading it would flash the cover that
+   was just clicked. */
+.recording-index {
+  view-transition-name: recording-index;
+}
+html.recording-jump::view-transition-old(root),
+html.recording-jump::view-transition-new(root) {
+  animation-duration: 450ms;
+  animation-timing-function: ease-in-out;
+}
+html.recording-jump::view-transition-group(recording-index) {
+  animation: none;
+}
+html.recording-jump::view-transition-old(recording-index) {
+  display: none;
+}
+html.recording-jump::view-transition-new(recording-index) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recording-index-list a {
+    transition: none;
+  }
+}
