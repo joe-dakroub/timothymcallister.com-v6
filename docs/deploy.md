@@ -19,16 +19,32 @@ worker runs. A custom domain for it on `tmc-www` would collide with that record
 on deploy, and would serve the site on two hosts if it did not. Leave both as
 they are.
 
-Staging reads and writes the same D1 database and the same R2 bucket as
-production will, because until cutover nothing live uses either — the old site
-and CMS run from the old repository. Two things follow from sharing:
+**Staging is the `staging` branch.** A push to it builds the staging site, so a
+change can be shown on `staging.timothymcallister.com` before it goes to `main`:
 
-- **Media is shared with the live site.** The bucket behind
-  `media.timothymcallister.com` is the old site's too. An upload is harmless; a
-  delete removes a file the live site may still show. Do not delete media on
-  staging.
-- **The staging site answers `X-Robots-Tag: noindex, nofollow`** (`NOINDEX` in
-  `env.staging`), so a search engine that finds it does not index the site twice.
+```sh
+git push origin my-change:staging   # show a change on staging
+git push origin main:staging        # put staging back to what is live
+```
+
+`--force` is fine on `staging`; nothing is built on top of it. The
+`tmc-www-staging` trigger's production branch is `staging`, and so is the branch
+of its deploy hook, which the staging CMS calls on a save and every night.
+
+Staging reads and writes the **live** D1 database and R2 bucket. That is what
+makes the staging site worth showing — a code change on real content — and it
+has three consequences:
+
+- **The staging CMS edits live content.** A save on `cms-staging` changes the
+  database the live site is built from; the live site shows it at its next
+  build (a save in the live CMS, a push to `main`, or the nightly build).
+- **A branch that needs a migration needs it on the live database first**, and
+  the migration has to suit the code on `main` too.
+- **Media is shared with the live site.** An upload is harmless; a delete
+  removes a file the live site may show. Do not delete media on staging.
+
+The staging site answers `X-Robots-Tag: noindex, nofollow` (`NOINDEX` in
+`env.staging`), so a search engine that finds it does not index the site twice.
 
 Deploy either by hand with `--env staging`:
 
@@ -55,13 +71,10 @@ Connected to this repository, watching `main`.
 | Deploy command | `npx wrangler deploy --config apps/www/wrangler.json` |
 | Root directory | `/` |
 
-Until cutover only `tmc-www-staging` is connected to `main`, with
-`--env staging` on the end of the deploy command. Workers Build refuses a
-deploy whose worker name does not match the connected worker, which is what
-keeps a push to `main` from ever reaching the live hostnames by accident. The
-production trigger is created on `tmc-www` beforehand, watching a branch nothing
-pushes to, and moves to `main` at cutover (see *Creating the workers before the
-day*). The staging trigger can stay.
+`tmc-www` watches `main`, and `tmc-www-staging` watches `staging` with
+`--env staging` on the end of its deploy command. Workers Build refuses a deploy
+whose worker name does not match the connected worker, so neither trigger can
+deploy onto the other's hostname.
 
 Build variables — the first three are what make the build read the *deployed*
 database rather than a local one that does not exist in CI:
