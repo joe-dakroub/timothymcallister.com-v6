@@ -318,6 +318,14 @@
         <span class="media-gallery-name" title="${item.key}">${item.name}</span>
       </button>
       <audio if="item.audio" class="media-gallery-audio" controls preload="none" src="${item.url}" aria-label="${item.name}"></audio>
+      <!-- With script, the player above is hidden and this plays it from the
+           thumbnail, opposite the ⋯ — `wireTilePlayers`. Beside the tile, not
+           in it, for the same reason the player is. Without script it stays
+           hidden and the native controls are the player. -->
+      <button if="item.audio" type="button" class="media-tile-play" aria-label="Play ${item.name}">
+        <svg class="media-tile-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        <svg class="media-tile-pause-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1" /><rect x="13.5" y="5.5" width="4" height="13" rx="1" /></svg>
+      </button>
       <!-- The old tile menu: Edit, Copy URL, Download, Delete. A `<details>`
            opens it with no script; copying and deleting need one, and
            `wireTileMenus` does both. Inside a field's gallery, Edit opens

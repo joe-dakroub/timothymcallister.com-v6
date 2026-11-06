@@ -6,7 +6,9 @@
 // own gallery: Browse, choose, Cancel, Select, remove, upload and drop.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { BASE, openBrowser, save, startCms, tinyPng } from './harness.js';
 
@@ -65,6 +67,69 @@ test('an upload from the library lands in its folder, and search and the two vie
   // Its thumbnail loads — from the bucket, since no media zone is configured.
   const src = await page.locator(`.media-gallery-tile[data-key="${key}"] img`).getAttribute('src');
   assert.equal((await page.request.get(BASE + src)).status(), 200);
+  assert.deepEqual(b.errors(), []);
+});
+
+/** Three seconds of silence as a WAV: 8 kHz, mono, 8-bit. */
+function silentWav() {
+  const samples = 8000 * 3;
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0); head.writeUInt32LE(36 + samples, 4); head.write('WAVE', 8);
+  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34);
+  head.write('data', 36); head.writeUInt32LE(samples, 40);
+  const file = path.join(tmpdir(), `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
+  writeFileSync(file, Buffer.concat([head, Buffer.alloc(samples, 128)]));
+  return file;
+}
+
+test('an audio sample plays and pauses from the ▶ on its card, one at a time', async () => {
+  const { page } = b;
+  // A folder with no images is always a list, so an image goes in first; and a
+  // folder of audio alone is a list until then, so the key comes from the flash.
+  await upload(page, 'uploads', tinyPng('beside-audio'));
+  const send = async () => {
+    await page.goto(`${BASE}/media?folder=uploads`);
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+      page.locator('form.media-upload input[type="file"]').setInputFiles(silentWav()),
+    ]);
+    return (await page.locator('.flash.ok').textContent()).replace(/^Uploaded /, '').trim();
+  };
+  const one = await send();
+  const two = await send();
+  const grid = `${BASE}/media?folder=uploads&view=grid`;
+  await page.goto(grid);
+  await page.locator('.media-gallery-grid').waitFor();
+  const cell = (key) => page.locator('.media-gallery-cell').filter({ has: page.locator(`[data-key="${key}"]`) });
+  const playing = (key) => cell(key).locator('audio').evaluate((a) => !a.paused);
+
+  // The card carries the control; the native player under it is gone.
+  assert.equal(await cell(one).locator('audio').isVisible(), false, 'the native player is hidden');
+  const button = cell(one).locator('.media-tile-play');
+  assert.match(await button.getAttribute('aria-label'), /^Play /);
+
+  await button.click();
+  await page.waitForFunction((k) => [...document.querySelectorAll('.media-gallery-cell')]
+    .find((c) => c.querySelector(`[data-key="${k}"]`))?.querySelector('.media-tile-play[data-playing]'), one);
+  assert.equal(await playing(one), true);
+  assert.match(await button.getAttribute('aria-label'), /^Pause /);
+  assert.equal(page.url(), grid, 'playing does not open the file');
+
+  // A second sample stops the first.
+  await cell(two).locator('.media-tile-play').click();
+  await page.waitForFunction(([a, b]) => {
+    const chip = (k) => [...document.querySelectorAll('.media-gallery-cell')]
+      .find((c) => c.querySelector(`[data-key="${k}"]`))?.querySelector('.media-tile-play');
+    return chip(b)?.hasAttribute('data-playing') && !chip(a)?.hasAttribute('data-playing');
+  }, [one, two]);
+  assert.equal(await playing(one), false);
+  assert.equal(await playing(two), true);
+  assert.match(await button.getAttribute('aria-label'), /^Play /, 'the first card shows ▶ again');
+
+  await cell(two).locator('.media-tile-play').click();
+  await page.waitForFunction(() => !document.querySelector('.media-tile-play[data-playing]'));
+  assert.equal(await playing(two), false);
   assert.deepEqual(b.errors(), []);
 });
 

@@ -3672,6 +3672,65 @@ aside.sidebar a.current,
   outline-offset: 2px;
 }
 
+/* An audio sample plays from its card: a ▶ chip opposite the ⋯, the same size
+   and colours. `wireTilePlayers` drives the native player, which is hidden
+   once script runs — in the grid it was a row of its own under every card,
+   and at a card's width that row was a play button and nothing else. Without
+   script the chip is hidden and the player stays. The top corner rather than
+   the thumbnail's bottom: the cell is the only box the chip can be placed
+   against, and placing it lower takes either the name's line height or
+   container units, whose containment would make the cell the containing
+   block for the ⋯ menu, which is `position: fixed`. The list view keeps its
+   column of players. */
+.media-tile-play {
+  display: none;
+}
+[data-js] .media-gallery-cell > .media-gallery-audio {
+  display: none;
+}
+[data-js] .media-tile-play {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.375rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}
+.media-tile-play:hover {
+  background: var(--bg-panel);
+  border-color: var(--text-muted);
+}
+.media-tile-play[data-playing] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.media-tile-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.media-tile-play svg {
+  width: 1rem;
+  height: 1rem;
+  display: block;
+}
+.media-tile-play .media-tile-pause-icon,
+.media-tile-play[data-playing] .media-tile-play-icon {
+  display: none;
+}
+.media-tile-play[data-playing] .media-tile-pause-icon {
+  display: block;
+}
+
 /* ------------------------------------------------------------------------
    Audit, September 2026 — the Modern Web Guidance guides
    ------------------------------------------------------------------------ */

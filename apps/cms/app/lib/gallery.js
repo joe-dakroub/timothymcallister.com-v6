@@ -197,6 +197,7 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'center' }));
   };
 
+  wireTilePlayers(slot, signal);
   wireTileMenus(slot, signal, {
     // The count is the gallery's live line, so a refusal is said there, and
     // stays until the next click redraws it.
@@ -231,7 +232,7 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     'click',
     (event) => {
       const node = target(event);
-      if (node.closest('.media-tile-menu-wrap, audio')) return;
+      if (node.closest('.media-tile-menu-wrap, .media-tile-play, audio')) return;
       const row = /** @type {HTMLElement|null} */ (node.closest('[data-key]'));
       if (!row) return;
 
@@ -510,4 +511,60 @@ export function wireTileMenus(root, signal, { report, removed } = {}) {
     },
     { signal },
   );
+}
+
+/**
+ * Plays an audio sample from the ▶ on its tile.
+ *
+ * The tile is a link on the library page and a toggle in a field's gallery, so
+ * a player inside it would choose the file rather than play it. The native
+ * player sits beside the tile instead, and in the grid it made a row of its
+ * own under every card — which, at a tile's width, was a play button and
+ * nothing else. With script that player is hidden and this button drives it;
+ * without, the button is hidden and the player is still there.
+ *
+ * One sample plays at a time, the list view's players included, and the
+ * button follows the player rather than the other way round, so a sample that
+ * ends, fails or is paused elsewhere puts the ▶ back.
+ *
+ * @param {HTMLElement} root
+ * @param {AbortSignal} signal
+ */
+export function wireTilePlayers(root, signal) {
+  const audioIn = (/** @type {Element|null} */ cell) =>
+    /** @type {HTMLAudioElement|null} */ (cell?.querySelector('audio.media-gallery-audio') ?? null);
+
+  const show = (/** @type {HTMLAudioElement} */ audio) => {
+    const button = audio.parentElement?.querySelector('.media-tile-play');
+    if (!button) return;
+    const playing = !audio.paused && !audio.ended;
+    button.toggleAttribute('data-playing', playing);
+    button.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${audio.getAttribute('aria-label') ?? ''}`.trim());
+  };
+
+  root.addEventListener(
+    'click',
+    (event) => {
+      const button = target(event).closest('.media-tile-play');
+      if (!button) return;
+      const audio = audioIn(button.parentElement);
+      if (!audio) return;
+      if (audio.paused) audio.play().catch(() => show(audio));
+      else audio.pause();
+    },
+    { signal },
+  );
+
+  // Media events do not bubble, so they are heard on the way down.
+  const heard = (/** @type {Event} */ event) => {
+    const audio = /** @type {HTMLElement} */ (event.target);
+    if (!(audio instanceof HTMLAudioElement)) return;
+    if (event.type === 'play') {
+      for (const other of root.querySelectorAll('audio')) if (other !== audio) other.pause();
+    }
+    show(audio);
+  };
+  for (const type of ['play', 'pause', 'ended', 'error']) {
+    root.addEventListener(type, heard, { signal, capture: true });
+  }
 }
