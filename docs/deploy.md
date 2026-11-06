@@ -135,9 +135,15 @@ Apply remote before deploying anything that depends on a new column.
 
 ## Cutover
 
-The old workers are `timothymcallister-v5` (the site) and `timothymcallister-cms`.
-They hold the production hostnames until the new ones are deployed onto them, and
-they stay deployed afterwards — moving a custom domain back is the rollback.
+**Done on 6 November 2026.** What follows is the record of how.
+
+The old workers were `timothymcallister-v5` (the site) and `timothymcallister-cms`.
+They held the production hostnames until the new ones were deployed onto them,
+and stayed deployed for the day so that moving a custom domain back was the
+rollback. Both were deleted once the old repository was archived. A bad deploy
+now rolls back to an earlier version of `tmc-www` or `tmc-cms`
+(`npx wrangler rollback --name <worker>`), and content to an earlier point with
+D1 Time Travel.
 
 Before the day: `npm test`, `npm test --workspace @tmc/cms`,
 `npm run test:e2e --workspace @tmc/cms` and `npm test --workspace @tmc/www`, all
@@ -218,5 +224,4 @@ with `wrangler d1 execute --remote --file`. The FTS triggers fill the search
 index as the rows go in. `scripts/dump-rows.js` writes the file; its header has the
 commands.
 
-The old repository stays as the content backup for one release cycle. Nothing
-reads it after cutover.
+The old repository is archived on GitHub, read-only. Nothing reads it.
