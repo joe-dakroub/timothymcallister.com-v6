@@ -5017,11 +5017,16 @@ html.hide-site-header .site-logo:focus-within {
   flex-direction: column;
 }
 
+/* `--swell` is the room the list's scroll box keeps on every side of a
+   cover, which it would otherwise cut off. Touch and reduced motion have
+   no magnifier, so it is room for the current cover's ring alone (2px
+   and a 2px gap). With a mouse a cover grows to 1.6x (`MAX` in
+   `recording-index.js`): 0.3 of its size past each edge, and its ring
+   grows with it. */
 .recording-index {
   --cover: 2.5rem;
-  /* Room on every side for a cover at its largest (1.6x), which the
-     list's scroll box would otherwise cut off. */
-  --swell: calc(var(--cover) * 0.35);
+  --ring: 4px;
+  --swell: calc(var(--ring) + 4px);
 
   order: 1;
   position: sticky;
@@ -5030,6 +5035,12 @@ html.hide-site-header .site-logo:focus-within {
   background: rgb(0 0 0 / 0.72);
   backdrop-filter: blur(16px);
   padding-block-end: env(safe-area-inset-bottom);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .recording-index {
+    --swell: calc(var(--cover) * 0.3 + var(--ring) * 1.6 + 2px);
+  }
 }
 
 .recording-index-list {
