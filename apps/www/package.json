@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@tmc/content": "*",
-    "@transclude/core": "^1.1.1"
+    "@transclude/core": "^1.5.0"
   },
   "devDependencies": {
     "miniflare": "^4",
