@@ -99,6 +99,14 @@ test('a long list pages, and a row is a link anywhere on it', async () => {
   assert.notEqual(await page.locator('table.entries tbody tr').first().textContent(), firstPage);
   assert.match(info, /of \d{3,}/, 'the total counts every performance');
 
+  // The current page keeps its accent under the pointer: the ported hover rule
+  // outranked `.active` and left dark text on a dark background.
+  const current = page.locator('a.page-btn.active');
+  const paint = () => current.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const resting = await paint();
+  await current.hover();
+  assert.equal(await paint(), resting, 'hovering the current page keeps its background');
+
   // A click on a cell that is not the title still opens the entry.
   const row = page.locator('table.entries tbody tr').first();
   const href = await row.locator('a').first().getAttribute('href');

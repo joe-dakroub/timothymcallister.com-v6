@@ -3172,6 +3172,14 @@ row-links {
   text-decoration: none;
 }
 
+/* The ported hover rule is `.page-btn:hover:not([disabled])`, which outranks
+   `.page-btn.active` — so hovering the current page swapped the accent for
+   `--bg-hover` and left `--on-accent` text on it, unreadable in dark mode.
+   Equal specificity, later in the sheet: the current page keeps its colours. */
+.page-btn.active:hover {
+  background: var(--accent);
+}
+
 /* The gallery a media field opens is a `<dialog>`, so the browser centres it and
    paints the backdrop. `.md-modal` did both by hand for a `<div>` and reaches
    nothing here — what does reach, now there is a card inside,
