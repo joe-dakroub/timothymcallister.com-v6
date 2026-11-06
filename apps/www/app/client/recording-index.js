@@ -260,6 +260,34 @@ function wire(nav) {
   }, { threshold: [0, 0.25, 0.5, 0.75, 1] })
   for (const item of items) watch.observe(item)
 
+  // A jump passes recordings whose covers have not loaded yet. Each holds a
+  // square until it does, and three covers are not square: one above the
+  // chosen recording loads a moment after the jump and pushes it down the
+  // screen. Chrome's scroll anchoring puts it back; Safari has none. So for a
+  // moment after a jump the recording is held at the top whenever the list
+  // changes size — until the visitor scrolls, presses a key or touches the
+  // page, which is theirs to move.
+  /** @type {AbortController|undefined} */
+  let holding
+
+  /** @param {HTMLElement} item */
+  const hold = (item) => {
+    holding?.abort()
+    const stop = new AbortController()
+    holding = stop
+    const end = () => stop.abort()
+    setTimeout(end, 2500)
+    for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) {
+      window.addEventListener(type, end, { passive: true, signal: stop.signal })
+    }
+    const settle = new ResizeObserver(() => {
+      if (!stop.signal.aborted) item.scrollIntoView({ block: "start" })
+    })
+    const list = item.parentElement
+    if (list) settle.observe(list)
+    stop.signal.addEventListener("abort", () => settle.disconnect())
+  }
+
   // A chosen cover crossfades the page to its recording rather than scrolling
   // through every recording between: the page jumps, and a view transition
   // fades the old view out and the new one in. Where the browser has no view
@@ -277,6 +305,7 @@ function wire(nav) {
       // link alone would have done. The same address twice moves nothing.
       if (location.hash === `#${item.id}`) item.scrollIntoView({ block: "start" })
       else location.hash = item.id
+      hold(item)
     }
 
     if (reduceMotion.matches) return jump()
