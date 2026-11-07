@@ -5264,3 +5264,45 @@ html.recording-jump::view-transition-new(recording-index) {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+
+/* Latest Recording splits into a cover column and a text column only
+   when its own column has room for both. From 48em the home page puts
+   it beside Recent News, and on a phone held sideways or a tablet that
+   left a half of about 400px and a cover of 185. Below 38rem of its own
+   the card stacks: the cover at the home page's usual 23.5rem, then the
+   text. A container query, because the room it needs is its column's
+   and not the screen's. */
+.home-intro .latest-recording {
+  container: latest-recording / inline-size;
+}
+@container latest-recording (max-width: 38rem) {
+  .home-intro .latest-recording > .recording-card {
+    display: flex;
+    flex-direction: column;
+
+    & > .cover {
+      inline-size: 100%;
+      max-inline-size: 23.5rem;
+    }
+  }
+}
+
+/* A phone held sideways: the hero is under 32em tall, and a quote at the
+   desktop's size — 20px, up to five lines, with its attribution, the
+   controls and the jump links under it — filled it to the name at the
+   top. Here a quote is the body size every other quote on the site is,
+   and three lines at most, in the same 34rem column, which keeps the
+   subject of the photo clear. The band behind it follows, since the
+   rotator measures the quote. */
+@media (orientation: landscape) and (max-height: 32em) {
+  .hero .quote {
+    gap: var(--space-3);
+
+    & blockquote {
+      font-size: var(--text-base);
+      line-height: 1.5;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
+}
