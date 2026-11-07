@@ -5306,3 +5306,16 @@ html.recording-jump::view-transition-new(recording-index) {
     }
   }
 }
+
+/* The menu's Follow row sticks to the bottom of the menu, and the top
+   half of its backing fades to nothing so the links fade out under it.
+   On a phone held sideways the menu is under 32em tall, the Close row
+   and the Follow row took most of it, and a link sat in the clear half
+   behind "Follow". There the row comes after the last link instead, and
+   nothing scrolls under it; Close still stays at the top. */
+@media (max-height: 32em) {
+  .site-menu .menu-foot {
+    position: static;
+    background: none;
+  }
+}
