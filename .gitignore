@@ -13,3 +13,4 @@ dist
 .tmc-verify
 .tmc-test-state
 .tmc-e2e-state
+.tmc-staging-rows.sql

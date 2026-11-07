@@ -65,9 +65,10 @@ commit to `main` work that is waiting for approval. Use a branch.
    npx wrangler deploy --config apps/cms/wrangler.json --env staging
    ```
 
-   If the change needs a migration, it must go to the live database first
-   (`npm run db:migrate:remote`), because staging has no database of its own.
-   The migration must also work with the code on `main`. Ask before you run it.
+   If the change needs a migration, apply it to the staging database
+   (`npm run db:staging:migrate`). It goes to the live database
+   (`npm run db:migrate:remote`) after the merge, before the push to `main`
+   builds the live site — ask before you run that one.
 4. **Check it** on `staging.timothymcallister.com` (and `cms-staging.` for a CMS
    change). Then send the link for approval.
 5. **When it is approved, merge it to `main` and push.** Use a fast-forward
@@ -95,17 +96,24 @@ commit to `main` work that is waiting for approval. Use a branch.
 If the change is not approved, do step 6 and keep or delete the branch. Nothing
 went to `main`, so the live site did not change.
 
-Staging reads and writes the **live** D1 database and R2 bucket. That is what
-makes the staging site worth showing — a code change on real content — and it
-has three consequences:
+Staging has **its own D1 database**, `tmc-content-staging`
+(`9969021f-b509-43a5-ab5e-a1c0c3a4c2f0`), filled from a copy of the live one.
+A save on `cms-staging` changes staging alone, so content that only new code
+can show — a news entry with a video, before the code that draws it is live —
+can be tried there. It has two consequences:
 
-- **The staging CMS edits live content.** A save on `cms-staging` changes the
-  database the live site is built from; the live site shows it at its next
-  build (a save in the live CMS, a push to `main`, or the nightly build).
-- **A branch that needs a migration needs it on the live database first**, and
-  the migration has to suit the code on `main` too.
-- **Media is shared with the live site.** An upload is harmless; a delete
-  removes a file the live site may show. Do not delete media on staging.
+- **Staging falls behind.** What is edited in the live CMS reaches staging only
+  when it is copied again. `npm run db:staging:refresh` empties staging and
+  fills it from live (`scripts/live-rows.js`, which only reads live). It
+  replaces anything saved on staging, so look before you run it.
+- **Media is still shared with the live site**: one R2 bucket. An upload is
+  harmless; a delete removes a file the live site may show. Do not delete media
+  on staging.
+
+Two things choose the staging database, and both must name it: `env.staging`
+in each `wrangler.json` (the staging CMS, and the staging site's worker), and
+the `D1_DATABASE_ID` build variable on the `tmc-www-staging` trigger, which is
+what the staging site's build reads its content from.
 
 The staging site answers `X-Robots-Tag: noindex, nofollow` (`NOINDEX` in
 `env.staging`), so a search engine that finds it does not index the site twice.
@@ -147,7 +155,7 @@ database rather than a local one that does not exist in CI:
 | --- | --- |
 | `CF_ACCOUNT_ID` | `64b9fd51252c336e06c0ec8b38f4e6f2` |
 | `CF_API_TOKEN` | account token, `D1:Read`. **Secret.** |
-| `D1_DATABASE_ID` | `07d459dc-b2ca-44f0-8f7f-17bb8844d8ba` |
+| `D1_DATABASE_ID` | `07d459dc-b2ca-44f0-8f7f-17bb8844d8ba` on `tmc-www`; `9969021f-b509-43a5-ab5e-a1c0c3a4c2f0` (`tmc-content-staging`) on `tmc-www-staging` |
 | `R2_PUBLIC_URL` | `https://media.timothymcallister.com` |
 | `IMAGE_RESIZE_BASE` | `https://media.timothymcallister.com/cdn-cgi/image` |
 | `MAPS_API_KEY` | the browser key for the performance map |

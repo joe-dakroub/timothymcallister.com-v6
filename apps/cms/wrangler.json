@@ -48,8 +48,8 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "tmc-content",
-          "database_id": "07d459dc-b2ca-44f0-8f7f-17bb8844d8ba",
+          "database_name": "tmc-content-staging",
+          "database_id": "9969021f-b509-43a5-ab5e-a1c0c3a4c2f0",
           "migrations_dir": "../../migrations"
         }
       ],
