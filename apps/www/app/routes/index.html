@@ -22,7 +22,8 @@
     const upcoming = thisYear.filter((p) => String(p.date ?? '').slice(0, 10) >= today).length;
 
     const news = blockOf(page, 'news');
-    const teasers = await Promise.all((news?.refs ?? []).map((ref) => newsTeaser(ref.entry.body ?? '', ref.entry.title)));
+    const teasers = await Promise.all((news?.refs ?? []).map((ref) =>
+      newsTeaser(ref.entry.body ?? '', ref.entry.title, { assets: site.assets })));
     const live = blockOf(page, 'live_excerpts');
 
     return {

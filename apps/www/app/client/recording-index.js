@@ -188,6 +188,10 @@ function wire(nav) {
     if (link && link.matches(":focus-visible")) showTip(/** @type {HTMLAnchorElement} */ (link))
   })
   list.addEventListener("focusout", hideTip)
+  // The name can sit over the page, so Escape takes it away (WCAG 1.4.13).
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && nav.hasAttribute("data-tip")) hideTip()
+  })
 
   // ------------------------------------------------- the current recording
 
@@ -306,6 +310,15 @@ function wire(nav) {
       if (location.hash === `#${item.id}`) item.scrollIntoView({ block: "start" })
       else location.hash = item.id
       hold(item)
+      // The focus goes with the page: to the recording's title, so the next
+      // Tab is inside the recording and a screen reader says where it is. Left
+      // on the cover, the next Tab went on through the index. `tabindex="-1"`
+      // makes the title focusable without putting it in the Tab order.
+      const heading = /** @type {HTMLElement|null} */ (item.querySelector("h2"))
+      if (heading) {
+        heading.tabIndex = -1
+        heading.focus({ preventScroll: true })
+      }
     }
 
     if (reduceMotion.matches) return jump()

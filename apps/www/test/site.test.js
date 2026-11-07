@@ -349,6 +349,14 @@ test("a news entry's pictures and videos are drawn, and the home page shows the 
     assert.match(body, /<p><a href="https:\/\/www\.youtube\.com\/watch\?v=LyK8WoqHJj0">Preview video<\/a><\/p>/,
       'a named link stays a link');
 
+    // A picture the markdown left undescribed takes the media library's
+    // description; the first entry's first picture is not lazy.
+    const assets = new Map([['news/a1b2.jpg', { alt: 'Library alt' }]]);
+    const plain = await newsBody('![](news/a1b2.jpg)\n\n![](news/c3d4.jpg)', 'T', { assets, eager: true });
+    assert.match(plain.body, /alt="Library alt" decoding="async"/, 'described from the library, and eager');
+    assert.match(plain.body, /alt="" loading="lazy"/, 'a second picture stays lazy, and an undescribed file stays decorative');
+    assert.match(body, /loading="lazy"/, 'pictures are lazy unless the entry says it is first');
+
     // The rotator: the text without them, and the first one — the picture —
     // on its own.
     const teaser = await newsTeaser(source, 'Fuchs release');

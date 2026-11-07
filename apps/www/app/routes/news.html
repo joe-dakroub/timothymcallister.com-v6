@@ -7,7 +7,8 @@
   export default async () => {
     const site = await loadSnapshot(await db());
     const page = site.pages.get('news');
-    const bodies = await Promise.all(site.news.map((item) => newsBody(item.body ?? '', item.title)));
+    const bodies = await Promise.all(site.news.map((item, i) =>
+      newsBody(item.body ?? '', item.title, { assets: site.assets, eager: i === 0 })));
 
     return {
       title: page?.title ?? 'News',

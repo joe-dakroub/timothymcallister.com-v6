@@ -25,15 +25,19 @@ const PLAY = '<span class="video-play-icon" aria-hidden="true"><svg viewBox="0 0
  *
  * @param {string} source markdown
  * @param {string} title  the entry's, which names its links for a screen reader
+ * @param {Drawing} [opts]
  * @returns {Promise<{ body: string, videos: number }>}
  */
-export async function newsBody(source, title) {
+export async function newsBody(source, title, { assets, eager = false } = {}) {
   /** @type {string[]} */
   const ids = [];
+  let pictures = 0;
   // `embeds` before `describeLinks`: a bare address is found as a link whose
   // text is the address, and the hidden context would be text inside it too.
   const drawn = describeLinks(embeds(prose(source ?? ''), {
-    image: figure,
+    // Only the first picture of the first entry can be in the first screen,
+    // and a lazy image there is fetched late.
+    image: (picture) => figure(described(picture, assets), SIZES, eager && pictures++ === 0),
     // A marker for now: a video's still and its name are asked of YouTube, which
     // `embeds` cannot wait for.
     video: (id) => `<!--video:${ids.push(id) - 1}-->`,
@@ -55,6 +59,25 @@ export async function newsBody(source, title) {
 const TEASER_SIZES = '(min-width: 64em) 26rem, calc(100vw - 4rem)';
 
 /**
+ * @typedef {object} Drawing
+ * @property {Map<string, { alt?: string | null }>} [assets] the media library's
+ *   rows, whose alt text describes a picture the markdown left undescribed
+ * @property {boolean} [eager] the entry is the first on the page, so its first
+ *   picture may be in the first screen
+ */
+
+/**
+ * A picture with no description in the markdown takes the one the media
+ * library holds for the file, so `![](key)` is not read as decorative when
+ * the file was described where it was uploaded.
+ *
+ * @param {import('@tmc/content/embeds').Picture} picture
+ * @param {Drawing['assets']} assets
+ */
+const described = (picture, assets) =>
+  picture.alt.trim() ? picture : { ...picture, alt: assets?.get(picture.src)?.alt?.trim() ?? '' };
+
+/**
  * An entry as the home page's rotator shows it: the text without its pictures
  * and videos, and the first of them on its own. The rotator clamps the text to
  * a few lines, so one picture or video is what it has room for; the rest are
@@ -62,9 +85,10 @@ const TEASER_SIZES = '(min-width: 64em) 26rem, calc(100vw - 4rem)';
  *
  * @param {string} source
  * @param {string} title
+ * @param {Drawing} [opts]
  * @returns {Promise<{ body: string, media: string }>}
  */
-export async function newsTeaser(source, title) {
+export async function newsTeaser(source, title, { assets } = {}) {
   /** @type {{ picture?: import('@tmc/content/embeds').Picture, id?: string } | null} */
   let first = null;
   const text = embeds(prose(source ?? ''), {
@@ -79,7 +103,7 @@ export async function newsTeaser(source, title) {
   });
 
   let media = '';
-  if (first?.picture) media = figure(first.picture, TEASER_SIZES);
+  if (first?.picture) media = figure(described(first.picture, assets), TEASER_SIZES);
   else if (first?.id) {
     const clip = video(`https://www.youtube-nocookie.com/embed/${first.id}`);
     await withStills([{ videos: [clip] }]);
@@ -91,13 +115,14 @@ export async function newsTeaser(source, title) {
 /**
  * @param {import('@tmc/content/embeds').Picture} picture
  * @param {string} [sizes]
+ * @param {boolean} [eager]
  */
-function figure({ src, alt, caption }, sizes = SIZES) {
+function figure({ src, alt, caption }, sizes = SIZES, eager = false) {
   if (!src) return '';
   const set = srcset(src, WIDTHS, { fit: 'scale-down' });
   const img = `<img src="${escape(image(src, { width: 760, fit: 'scale-down' }))}"`
     + (set ? ` srcset="${escape(set)}" sizes="${sizes}"` : '')
-    + ` alt="${escape(alt)}" loading="lazy" decoding="async">`;
+    + ` alt="${escape(alt)}"${eager ? '' : ' loading="lazy"'} decoding="async">`;
   // The caption gets the pass the prose around it had: it is text, and a
   // quote in it should curl as one in the paragraph above does.
   const cap = caption ? `<figcaption>${smartypants(escape(caption))}</figcaption>` : '';

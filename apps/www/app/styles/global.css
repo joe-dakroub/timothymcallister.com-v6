@@ -5115,7 +5115,9 @@ html.hide-site-header .site-logo:focus-within {
   inset-inline: var(--space-4);
   inset-block-start: -6px;
   block-size: 14px;
-  touch-action: none;
+  /* A drag along the strip is the slider's; the page still scrolls across
+     it. The column below takes the other axis. */
+  touch-action: pan-y;
   cursor: pointer;
 
   &::before {
@@ -5200,6 +5202,7 @@ html.hide-site-header .site-logo:focus-within {
     inset-block: var(--space-6);
     inline-size: 14px;
     block-size: auto;
+    touch-action: pan-x;
 
     &::before {
       inset-inline: 6px auto;
@@ -5225,8 +5228,9 @@ html.hide-site-header .site-logo:focus-within {
    (`recording-index.js`): slower than a page change's 200ms, since the
    whole view changes at once. The index stays put through it — it is the
    same index before and after, and fading it would flash the cover that
-   was just clicked. */
-.recording-index {
+   was just clicked. Named only for the jump, so a page change does not
+   carry it. */
+html.recording-jump .recording-index {
   view-transition-name: recording-index;
 }
 html.recording-jump::view-transition-old(root),
@@ -5318,4 +5322,39 @@ html.recording-jump::view-transition-new(recording-index) {
     position: static;
     background: none;
   }
+}
+
+/* The slider's line and thumb are backgrounds, which forced colours paint
+   over, and a resting thumb at a third of its colour is too faint for
+   someone who asked for more contrast. A chosen recording's title takes
+   the focus after a jump from the index (`recording-index.js`). */
+@media (prefers-contrast: more) {
+  .recording-index-thumb {
+    opacity: 1;
+    background: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  .recording-index-track::before,
+  .recording-index-thumb {
+    forced-color-adjust: none;
+  }
+  .recording-index-track::before {
+    background: GrayText;
+  }
+  .recording-index-thumb {
+    opacity: 1;
+    background: CanvasText;
+  }
+  .recording-index:is([data-scrolling], [data-dragging]) .recording-index-thumb {
+    background: Highlight;
+  }
+  .recording-index-list a[aria-current] {
+    outline-color: Highlight;
+  }
+}
+.recording-item h2[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
 }
