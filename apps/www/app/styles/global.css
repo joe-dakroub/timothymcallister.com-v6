@@ -5248,3 +5248,19 @@ html.recording-jump::view-transition-new(recording-index) {
     transition: none;
   }
 }
+
+/* An entry's first picture or video in the home page's Recent News
+   (`newsTeaser` in `lib/news.js`), under its date. Its text is cut to
+   two lines rather than four, so an entry with a video makes the column
+   only a little taller. */
+.recent-news .news-media > .news-embed {
+  margin: 0;
+
+  & > figcaption {
+    display: none;
+  }
+}
+.news-rotator .news-article.has-media .prose {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

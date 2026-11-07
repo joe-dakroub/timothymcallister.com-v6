@@ -6,7 +6,7 @@
 // facade a concerto page's video highlights use: YouTube's still, served from
 // this site, and the player only once someone presses play.
 
-import { embeds, escape, withoutEmbeds } from '@tmc/content/embeds';
+import { embeds, escape } from '@tmc/content/embeds';
 import { video, withStills } from './blocks.js';
 import { describeLinks, image, prose, smartypants, srcset } from './site.js';
 
@@ -50,21 +50,53 @@ export async function newsBody(source, title) {
   };
 }
 
+// The home page's Recent News column: a third of the container from 64em, the
+// screen less its gutters below that.
+const TEASER_SIZES = '(min-width: 64em) 26rem, calc(100vw - 4rem)';
+
 /**
- * The body as text alone, for the home page's rotator: it shows four lines,
- * and a picture there would be all four.
+ * An entry as the home page's rotator shows it: the text without its pictures
+ * and videos, and the first of them on its own. The rotator clamps the text to
+ * a few lines, so one picture or video is what it has room for; the rest are
+ * on the news page.
  *
  * @param {string} source
  * @param {string} title
+ * @returns {Promise<{ body: string, media: string }>}
  */
-export const newsExcerpt = (source, title) => describeLinks(withoutEmbeds(prose(source ?? '')), title);
+export async function newsTeaser(source, title) {
+  /** @type {{ picture?: import('@tmc/content/embeds').Picture, id?: string } | null} */
+  let first = null;
+  const text = embeds(prose(source ?? ''), {
+    image: (picture) => {
+      first ??= { picture };
+      return '';
+    },
+    video: (id) => {
+      first ??= { id };
+      return '';
+    },
+  });
 
-/** @param {import('@tmc/content/embeds').Picture} picture */
-function figure({ src, alt, caption }) {
+  let media = '';
+  if (first?.picture) media = figure(first.picture, TEASER_SIZES);
+  else if (first?.id) {
+    const clip = video(`https://www.youtube-nocookie.com/embed/${first.id}`);
+    await withStills([{ videos: [clip] }]);
+    media = facade(clip, TEASER_SIZES);
+  }
+  return { body: describeLinks(text, title), media };
+}
+
+/**
+ * @param {import('@tmc/content/embeds').Picture} picture
+ * @param {string} [sizes]
+ */
+function figure({ src, alt, caption }, sizes = SIZES) {
   if (!src) return '';
   const set = srcset(src, WIDTHS, { fit: 'scale-down' });
   const img = `<img src="${escape(image(src, { width: 760, fit: 'scale-down' }))}"`
-    + (set ? ` srcset="${escape(set)}" sizes="${SIZES}"` : '')
+    + (set ? ` srcset="${escape(set)}" sizes="${sizes}"` : '')
     + ` alt="${escape(alt)}" loading="lazy" decoding="async">`;
   // The caption gets the pass the prose around it had: it is text, and a
   // quote in it should curl as one in the paragraph above does.
@@ -72,13 +104,16 @@ function figure({ src, alt, caption }) {
   return `<figure class="news-embed news-image">${img}${cap}</figure>`;
 }
 
-/** @param {ReturnType<typeof video>} clip */
-function facade(clip) {
+/**
+ * @param {ReturnType<typeof video>} clip
+ * @param {string} [sizes]
+ */
+function facade(clip, sizes = SIZES) {
   const name = escape(clip.title);
   return '<figure class="news-embed news-video">'
     + `<button class="video-facade" type="button" data-video-id="${escape(clip.id)}" data-title="${name}" aria-label="Play video: ${name}">`
     + `<img src="${escape(clip.thumbnail)}"`
-    + (clip.srcset ? ` srcset="${escape(clip.srcset)}" sizes="${SIZES}"` : '')
+    + (clip.srcset ? ` srcset="${escape(clip.srcset)}" sizes="${sizes}"` : '')
     + ' alt="" loading="lazy" width="1280" height="720">'
     + PLAY
     + '</button></figure>';

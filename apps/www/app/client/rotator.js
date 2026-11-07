@@ -149,6 +149,14 @@ export function rotator({ root, count, intervalMs, what, one, show, describe, mo
     controls.classList.toggle("is-held", paused || document.hidden || reading)
   }
   root.addEventListener("focusin", hold)
+  // A video started inside stops the rotation for good, as Pause does: the
+  // next item would hide the player while it plays.
+  root.addEventListener("click", (event) => {
+    if (paused || !(event.target instanceof Element) || !event.target.closest(".video-facade")) return
+    paused = true
+    paint()
+    hold()
+  })
   // After the focus has moved, so `activeElement` is where it went.
   root.addEventListener("focusout", () => setTimeout(hold))
   document.addEventListener("visibilitychange", hold)

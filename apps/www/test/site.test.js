@@ -331,12 +331,12 @@ test('the recordings index has one cover for every recording, each a link to it'
   assert.ok(html.indexOf('class="recording-index"') < html.indexOf('class="recording-list"'), 'the index comes first');
 });
 
-test("a news entry's pictures and videos are drawn, and the home page shows its text alone", async () => {
+test("a news entry's pictures and videos are drawn, and the home page shows the first of them", async () => {
   // Nothing here should ask YouTube: no still is found, no title is known.
   const fetched = globalThis.fetch;
   globalThis.fetch = async () => new Response(null, { status: 404 });
   try {
-    const { newsBody, newsExcerpt } = await import('../app/lib/news.js');
+    const { newsBody, newsTeaser } = await import('../app/lib/news.js');
     const source = 'Out now.\n\n![The cover](news/a1b2.jpg "Photo: Jane Doe")\n\n'
       + 'https://youtu.be/LyK8WoqHJj0\n\n[Preview video](https://www.youtube.com/watch?v=LyK8WoqHJj0)';
     const { body, videos } = await newsBody(source, 'Fuchs release');
@@ -349,14 +349,24 @@ test("a news entry's pictures and videos are drawn, and the home page shows its 
     assert.match(body, /<p><a href="https:\/\/www\.youtube\.com\/watch\?v=LyK8WoqHJj0">Preview video<\/a><\/p>/,
       'a named link stays a link');
 
-    const excerpt = newsExcerpt(source, 'Fuchs release');
-    assert.doesNotMatch(excerpt, /<figure|<img|video-facade/);
-    assert.match(excerpt, /Out now\./);
+    // The rotator: the text without them, and the first one — the picture —
+    // on its own.
+    const teaser = await newsTeaser(source, 'Fuchs release');
+    assert.doesNotMatch(teaser.body, /<figure|<img|video-facade/);
+    assert.match(teaser.body, /Out now\./);
+    assert.match(teaser.media, /^<figure class="news-embed news-image"><img [^>]*alt="The cover"/);
+    assert.doesNotMatch(teaser.media, /video-facade/, 'one, not every one');
+
+    const clip = await newsTeaser('https://youtu.be/LyK8WoqHJj0\n\nWatch this.', 'Clip');
+    assert.match(clip.media, /<button class="video-facade"[^>]*data-video-id="LyK8WoqHJj0"/);
+    assert.equal(clip.body.trim(), '<p>Watch this.</p>');
   } finally {
     globalThis.fetch = fetched;
   }
 
-  assert.ok(scriptsOf(pages.get('/news/')).some((file) => /^video-facade-/.test(file)), 'the news page loads the player');
+  for (const url of ['/news/', '/']) {
+    assert.ok(scriptsOf(pages.get(url)).some((file) => /^video-facade-/.test(file)), `${url} loads the player`);
+  }
   // Only one page runs the index, so the build folds it into that page's entry.
   assert.ok(
     scriptsOf(pages.get('/recordings/')).some((file) =>
