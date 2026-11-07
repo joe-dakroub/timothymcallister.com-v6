@@ -198,6 +198,19 @@ function wire(nav) {
   /** @type {HTMLAnchorElement|undefined} */
   let current
 
+  // Whether someone is about to choose a cover: a mouse over the index, or
+  // the keyboard in it. Not `:hover`, which a phone keeps on whatever was
+  // tapped last — after one tap the strip stopped following the page. Not
+  // any focus either: a tapped link keeps it.
+  let pointing = false
+  nav.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse") pointing = true
+  })
+  nav.addEventListener("pointerleave", () => {
+    pointing = false
+  })
+  const choosing = () => pointing || nav.matches(":has(:focus-visible)")
+
   // ------------------------------------------------------------- keyboard
 
   /** @param {HTMLAnchorElement} link */
@@ -234,7 +247,7 @@ function wire(nav) {
     // moving along the index.
     if (!nav.matches(":focus-within")) rove(link)
 
-    if (nav.matches(":hover, :focus-within")) return
+    if (choosing()) return
     const down = vertical()
     const offset = down
       ? link.offsetTop - (list.clientHeight - link.offsetHeight) / 2
@@ -284,8 +297,16 @@ function wire(nav) {
     for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) {
       window.addEventListener(type, end, { passive: true, signal: stop.signal })
     }
+    // Any scroll this did not make is the visitor's, and ends the hold: a
+    // drag on the scrollbar sends none of the events above.
+    let held = window.scrollY
+    window.addEventListener("scroll", () => {
+      if (Math.abs(window.scrollY - held) > 2) end()
+    }, { passive: true, signal: stop.signal })
     const settle = new ResizeObserver(() => {
-      if (!stop.signal.aborted) item.scrollIntoView({ block: "start" })
+      if (stop.signal.aborted) return
+      item.scrollIntoView({ block: "start" })
+      held = window.scrollY
     })
     const list = item.parentElement
     if (list) settle.observe(list)
