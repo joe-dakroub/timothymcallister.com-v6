@@ -5384,3 +5384,120 @@ html.recording-jump::view-transition-new(recording-index) {
     color: var(--color-neutral-600);
   }
 }
+
+/* -----------------------------------------------------------------
+ * Recordings: the cover stays put while its text scrolls
+ *
+ * `.cover` keeps the cover's place in the card; `.cover-art` inside it
+ * is the picture and its play button. On a screen with room beside the
+ * text for a cover, every cover is fixed at the middle of the screen in
+ * its column — `left` is left `auto`, so it keeps the column's place —
+ * and only the current one shows: as the line between two recordings
+ * passes the middle of the screen, one cover fades out as the next fades
+ * in (a scroll-driven animation on each row's view timeline). A hidden
+ * cover takes no clicks, and its play button, reached by Tab, brings its
+ * row to the middle first (`recordings.js`).
+ *
+ * A browser without scroll-driven animations has no way to say which
+ * cover is current, so there each row clips its own cover instead
+ * (`clip-path`, which, unlike `overflow`, cuts what is fixed inside it):
+ * a cover shows while its row passes the middle, and the next one is
+ * uncovered as its row comes up. On a smaller screen the covers scroll
+ * with the text and fade in as they arrive.
+ * ----------------------------------------------------------------- */
+.page-recordings .recording-card > .cover > .cover-art {
+  position: relative;
+
+  & > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@media (min-width: 40em) and (min-height: 40em) {
+  .page-recordings .recording-item {
+    view-timeline: --recording block;
+  }
+  /* The box holds a square of the column, which is what the art takes up
+     at most, so the row is as tall as it was. */
+  .page-recordings .recording-card > .cover {
+    block-size: 23.5rem;
+  }
+  .page-recordings .recording-card > .cover > .cover-art {
+    --cover-size: 23.5rem;
+
+    position: fixed;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    inline-size: var(--cover-size);
+
+    /* A taller-than-square cover keeps its shape and fits the square. */
+    & > img {
+      inline-size: auto;
+      max-inline-size: 100%;
+      max-block-size: var(--cover-size);
+    }
+  }
+
+  @supports (animation-timeline: --recording) {
+    /* In as the row's top edge passes the middle of the screen, out as its
+       bottom edge does, each over 8rem of scroll. The bottom of one row is
+       the top of the next, so the two run together: a crossfade. Under
+       reduced motion the same switch happens at the line, with no fade. */
+    .page-recordings .recording-card > .cover > .cover-art {
+      animation:
+        cover-in linear both,
+        cover-out linear both;
+      animation-timeline: --recording, --recording;
+      animation-range:
+        entry-crossing calc(50svh - 4rem) entry-crossing calc(50svh + 4rem),
+        entry-crossing calc(100% + 50svh - 4rem) entry-crossing calc(100% + 50svh + 4rem);
+
+      @media (prefers-reduced-motion: reduce) {
+        animation-range:
+          entry-crossing 50svh entry-crossing calc(50svh + 1px),
+          entry-crossing calc(100% + 50svh) entry-crossing calc(100% + 50svh + 1px);
+      }
+    }
+  }
+  @supports not (animation-timeline: --recording) {
+    .page-recordings .recording-item {
+      clip-path: inset(0);
+    }
+  }
+}
+
+@media not ((min-width: 40em) and (min-height: 40em)) {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .page-recordings .recording-card > .cover > .cover-art {
+        animation: cover-arrive linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 60%;
+      }
+    }
+  }
+}
+
+/* Hidden takes no clicks either: the covers lie one over another, and the
+   last of them would otherwise catch every click meant for the one shown. */
+@keyframes cover-in {
+  from {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@keyframes cover-out {
+  to {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@keyframes cover-arrive {
+  from {
+    opacity: 0;
+  }
+}
