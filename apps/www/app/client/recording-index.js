@@ -259,7 +259,11 @@ function wire(nav) {
     // moving along the index.
     if (!nav.matches(":focus-within")) rove(link)
 
-    if (choosing()) return
+    if (!choosing()) center(link)
+  }
+
+  /** The index scrolled to put this cover in its middle. @param {HTMLAnchorElement} link */
+  const center = (link) => {
     const down = vertical()
     const offset = down
       ? link.offsetTop - (list.clientHeight - link.offsetHeight) / 2
@@ -269,6 +273,24 @@ function wire(nav) {
       behavior: reduceMotion.matches ? "auto" : "smooth",
     })
   }
+
+  // The site's footer is fixed too, and slides up over the bottom of the
+  // screen at the end of the page — over the strip, or the foot of the
+  // column, which hid the last covers. The index moves out of its way by the
+  // footer's height (the stylesheet, under `html.footer-revealed`), and when
+  // the column comes out shorter, the current cover is put back in its middle.
+  const footer = document.querySelector(".site-footer")
+  if (footer instanceof HTMLElement) {
+    new ResizeObserver(() => {
+      nav.style.setProperty("--footer-block", `${footer.offsetHeight}px`)
+    }).observe(footer)
+  }
+  let tall = list.clientHeight
+  new ResizeObserver(() => {
+    const shorter = list.clientHeight < tall - 1
+    tall = list.clientHeight
+    if (shorter && current && !choosing()) center(current)
+  }).observe(list)
 
   // The most visible recording is the current one. Each crossing reports only
   // the items that crossed, so the ratios are kept and compared across all.

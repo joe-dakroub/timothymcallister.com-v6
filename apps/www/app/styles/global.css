@@ -5038,7 +5038,17 @@ html.hide-site-header .site-logo:focus-within {
   background: rgb(0 0 0 / 0.72);
   backdrop-filter: blur(16px);
   padding-block-end: env(safe-area-inset-bottom);
-  transition: opacity var(--duration-2) var(--ease);
+  transition:
+    opacity var(--duration-2) var(--ease),
+    translate var(--duration-2) var(--ease),
+    inset-block-end var(--duration-2) var(--ease);
+
+  /* The footer slides up over the bottom of the screen at the end of the
+     page; the strip rides up on top of it, at the footer's pace. Its height
+     is `--footer-block`, from `recording-index.js`. */
+  html.footer-revealed & {
+    translate: 0 calc(-1 * var(--footer-block, 0px));
+  }
 
   /* Unseen and out of the way of the pointer until the recordings are on
      screen — but still in the Tab order, so the keyboard that reaches it
@@ -5215,6 +5225,13 @@ html.hide-site-header .site-logo:focus-within {
     inset-block: 0;
     inset-inline: 0 auto;
     display: flex;
+
+    /* The column ends where the footer starts, so its last covers can be
+       scrolled to rather than sit under the footer. */
+    html.footer-revealed & {
+      translate: none;
+      inset-block-end: var(--footer-block, 0px);
+    }
     padding-block: var(--space-4);
     background: none;
     backdrop-filter: none;
