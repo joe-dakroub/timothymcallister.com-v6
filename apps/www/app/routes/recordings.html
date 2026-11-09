@@ -54,25 +54,20 @@
     >
       <div class="container">
         <article class="recording-card">
-          <!-- The cover box keeps the cover's place in the card; the art inside is
-               what stays at one point on screen while the text scrolls, on a
-               screen with room for it (the v6 section of the stylesheet). -->
           <div class="cover">
-            <div class="cover-art">
-              <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, calc(100vw - 3rem)" width="800" height="800" />
-              <div if="recording.sample" class="audio-overlay">
-                <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
-                <button
-                  class="audio-button"
-                  data-size="lg"
-                  data-url="${recording.sample}"
-                  aria-pressed="false"
-                  aria-label="Play sample of ${recording.title}"
-                >
-                  <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
-                  <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
-                </button>
-              </div>
+            <img alt="" loading="lazy" src="${recording.artwork}" srcset="${recording.artworkSet}" sizes="(min-width: 48em) 24rem, calc(100vw - 3rem)" width="800" height="800" />
+            <div if="recording.sample" class="audio-overlay">
+              <noscript><audio controls preload="none" src="${recording.sample}"></audio></noscript>
+              <button
+                class="audio-button"
+                data-size="lg"
+                data-url="${recording.sample}"
+                aria-pressed="false"
+                aria-label="Play sample of ${recording.title}"
+              >
+                <span class="icon" data-id="audio-player-play-icon"><svg-icon name="play"></svg-icon></span>
+                <span class="icon hidden" data-id="audio-player-stop-icon"><svg-icon name="stop"></svg-icon></span>
+              </button>
             </div>
           </div>
           <div class="body">

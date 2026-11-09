@@ -73,17 +73,3 @@ const topObserver = new IntersectionObserver(([entry]) => {
   $hero?.classList.remove(HERO_BLUR)
 }, { threshold: 0 })
 topObserver.observe($topSentinel)
-
-// On a screen with room for it, every cover sits fixed at the middle of the
-// screen and only the current one shows (the v6 section of the stylesheet).
-// Tab still reaches each cover's play button in order, and a focused button
-// on a hidden cover would be a focus ring nobody can see. Its row is brought
-// to the middle instead, which is what makes its cover the one shown.
-document.addEventListener("focusin", (event) => {
-  const art = event.target instanceof Element ? event.target.closest(".cover-art") : null
-  if (!art || getComputedStyle(art).position !== "fixed") return
-  art.closest(".recording-item")?.scrollIntoView({
-    block: "center",
-    behavior: reduceMotion.matches ? "auto" : "smooth",
-  })
-})
