@@ -23,12 +23,13 @@
   <!-- The index and the list share one box: on a wide screen the index is a
        sticky column beside the list, and on a narrow one a strip that sticks
        to the bottom of the screen while the list is in view. It comes first,
-       so a keyboard reaches it before fifty-odd recordings. Each cover is a
+       so a keyboard reaches it before fifty-odd recordings. It is fixed to the
+       screen and shown once the recordings are on it. Each cover is a
        link to its recording, which works with no script at all;
        `recording-index.js` adds the magnifier, the slider and the cover that
        follows the page. -->
   <div class="recordings-indexed">
-  <nav class="recording-index" aria-label="Recordings index">
+  <nav class="recording-index" aria-label="Recordings index" data-away>
     <ol class="recording-index-list">
       <li each="item of index" key="item.slug">
         <a href="#${item.slug}" data-slug="${item.slug}">

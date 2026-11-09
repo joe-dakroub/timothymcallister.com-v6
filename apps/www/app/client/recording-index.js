@@ -46,6 +46,18 @@ function wire(nav) {
       : box.left + link.offsetLeft - list.scrollLeft + link.offsetWidth / 2
   }
 
+  // ------------------------------------------------------------ arriving
+
+  // The index is fixed where it will be and unseen until the recordings
+  // reach the screen: their list in the top two thirds of it. It goes again
+  // once the list has scrolled away above.
+  const shelf = document.querySelector(".recording-list")
+  if (shelf) {
+    new IntersectionObserver(([entry]) => {
+      nav.toggleAttribute("data-away", !entry?.isIntersecting)
+    }, { rootMargin: "0px 0px -35% 0px" }).observe(shelf)
+  }
+
   // ------------------------------------------------------------- slider
 
   const drawThumb = () => {

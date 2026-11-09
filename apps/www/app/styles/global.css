@@ -5005,14 +5005,21 @@ html.hide-site-header .site-logo:focus-within {
 /* -----------------------------------------------------------------
  * Recordings index
  *
- * A column of small covers beside the list from 64em, and a strip
- * stuck to the bottom of the screen below it. Each cover is a link to
- * its recording. `recording-index.js` grows the covers near the mouse
- * (`scale`, set per cover), names the one under it (`--tip-at`), and
- * draws the slider's thumb (`--thumb-start`, `--thumb-size`), which
- * lights while anything scrolls (`[data-scrolling]`).
+ * A column of small covers on the left from 64em, and a strip along the
+ * bottom of the screen below it. Each cover is a link to its recording.
+ * Either is fixed to the screen: it does not scroll up with the page and
+ * catch, it waits where it will be, unseen (`[data-away]`), and fades in
+ * once the recordings reach the screen. `recording-index.js` says when,
+ * grows the covers near the mouse (`scale`, set per cover), names the
+ * one under it (`--tip-at`), and draws the slider's thumb
+ * (`--thumb-start`, `--thumb-size`), which lights while anything
+ * scrolls (`[data-scrolling]`).
  * ----------------------------------------------------------------- */
 .recordings-indexed {
+  --cover: 2.5rem;
+  --ring: 4px;
+  --swell: calc(var(--ring) + 4px);
+
   display: flex;
   flex-direction: column;
 }
@@ -5024,21 +5031,36 @@ html.hide-site-header .site-logo:focus-within {
    `recording-index.js`): 0.3 of its size past each edge, and its ring
    grows with it. */
 .recording-index {
-  --cover: 2.5rem;
-  --ring: 4px;
-  --swell: calc(var(--ring) + 4px);
-
-  order: 1;
-  position: sticky;
+  position: fixed;
+  inset-inline: 0;
   inset-block-end: 0;
   z-index: 5;
   background: rgb(0 0 0 / 0.72);
   backdrop-filter: blur(16px);
   padding-block-end: env(safe-area-inset-bottom);
+  transition: opacity var(--duration-2) var(--ease);
+
+  /* Unseen and out of the way of the pointer until the recordings are on
+     screen — but still in the Tab order, so the keyboard that reaches it
+     brings it back. Without scripting nothing would ever say it is time,
+     so there it is always shown. */
+  &[data-away]:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (scripting: none) {
+    &[data-away] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .recording-index {
+  .recordings-indexed {
     --swell: calc(var(--cover) * 0.3 + var(--ring) * 1.6 + 2px);
   }
 }
@@ -5175,17 +5197,23 @@ html.hide-site-header .site-logo:focus-within {
 }
 
 @media (min-width: 64em) {
+  /* The column is held empty for the index, which is fixed and so takes
+     no room of its own: a cover, the space before it, and the room a
+     grown cover needs either side. */
   .recordings-indexed {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-  }
-  .recording-index {
     --cover: 2.75rem;
 
-    order: 0;
-    inset-block: 0 auto;
-    block-size: 100svh;
+    display: grid;
+    grid-template-columns: calc(var(--cover) + var(--space-6) + 2 * var(--swell)) minmax(0, 1fr);
+    align-items: start;
+
+    & > .recording-list {
+      grid-column: 2;
+    }
+  }
+  .recording-index {
+    inset-block: 0;
+    inset-inline: 0 auto;
     display: flex;
     padding-block: var(--space-4);
     background: none;
