@@ -125,6 +125,7 @@ export type MediaBrowseProps = {
   target: string;
   folder: string;
   buttonclass: string;
+  browse: string;
 };
 
 /** Members of `<media-browse>`, from its `export const prototype`. */
@@ -398,6 +399,7 @@ export type MediaIndexData = {
   folder: string;
   where: string;
   picker: boolean;
+  chooser: boolean;
   folders: any;
   q: string;
   view: string;

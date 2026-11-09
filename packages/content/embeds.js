@@ -38,6 +38,33 @@ export function youtubeId(url) {
 }
 
 /**
+ * What a file from the media library is, by its extension — the same reading
+ * the CMS uploads by (`MIME` in its `media.js`). `![…](key)` is how the editor
+ * writes every one of them; each kind is drawn as itself.
+ *
+ * @param {string} src
+ * @returns {'image'|'audio'|'video'|'file'}
+ */
+export function kindOf(src) {
+  const path = String(src ?? '').split(/[?#]/)[0].toLowerCase();
+  if (/\.(mp3|wav|m4a|ogg)$/.test(path)) return 'audio';
+  if (/\.(mp4|mov|webm)$/.test(path)) return 'video';
+  if (/\.(pdf|docx?|zip)$/.test(path)) return 'file';
+  return 'image';
+}
+
+/** A file's own name, for when nothing else names it. @param {string} src */
+export function fileName(src) {
+  const name = String(src ?? '').split(/[?#]/)[0].split('/').pop() ?? '';
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    // A key is already decoded (`key` below), and may hold a bare `%`.
+    return name;
+  }
+}
+
+/**
  * @typedef {object} Picture
  * @property {string} src     what the markdown named: a media key or an address
  * @property {string} alt

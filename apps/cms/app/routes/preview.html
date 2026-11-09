@@ -1,8 +1,8 @@
 <script server>
   // Aliased: a page module already defines `render`, and the compiler says so.
   import { render as renderMarkdown } from '@tmc/content/markdown';
-  import { embeds, escape } from '@tmc/content/embeds';
-  import { previewUrl } from '../lib/media.js';
+  import { embeds, escape, fileName, kindOf } from '@tmc/content/embeds';
+  import { previewUrl, publicUrl } from '../lib/media.js';
 
   export const prerender = false;
 
@@ -16,9 +16,16 @@
   // its still, named — not the player, which is the site's to load.
   const drawers = {
     image: ({ src, alt, caption }) => {
-      const url = /^https?:\/\//.test(src) ? src : previewUrl(src, 1280);
-      return `<figure class="md-embed"><img src="${escape(url)}" alt="${escape(alt)}" loading="lazy">`
-        + (caption ? `<figcaption>${escape(caption)}</figcaption>` : '') + '</figure>';
+      const remote = /^https?:\/\//.test(src);
+      const cap = caption ? `<figcaption>${escape(caption)}</figcaption>` : '';
+      const name = escape(alt || caption || fileName(src));
+      const kind = kindOf(src);
+      const file = escape(remote ? src : publicUrl(src));
+      if (kind === 'audio') return `<figure class="md-embed"><audio controls preload="none" src="${file}" aria-label="${name}"></audio>${cap}</figure>`;
+      if (kind === 'video') return `<figure class="md-embed"><video controls preload="none" src="${file}" aria-label="${name}"></video>${cap}</figure>`;
+      if (kind === 'file') return `<p class="md-embed"><a href="${file}" target="_blank" rel="noopener">${name}</a></p>`;
+      const url = remote ? src : previewUrl(src, 1280);
+      return `<figure class="md-embed"><img src="${escape(url)}" alt="${escape(alt)}" loading="lazy">${cap}</figure>`;
     },
     video: (id) => `<figure class="md-embed"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">`
       + `<figcaption>YouTube video ${escape(id)}</figcaption></figure>`,

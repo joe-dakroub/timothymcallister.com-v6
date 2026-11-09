@@ -81,9 +81,12 @@ function invoke(event) {
  * @param {() => string[]} options.current   the keys the field holds now
  * @param {(keys: string[]) => void} options.choose
  * @param {AbortSignal} options.signal
+ * @param {boolean} [options.browse] offer every folder, not only `folder`:
+ *   the gallery opens on `folder`, a Folder control lists the others, and an
+ *   upload still goes to `folder`
  * @returns {{ invalidate: () => void }}
  */
-export function wireGallery({ dialog, folder, multiple, current, choose, signal }) {
+export function wireGallery({ dialog, folder, multiple, current, choose, signal, browse = false }) {
   const slot = /** @type {HTMLElement} */ (dialog.querySelector('.media-gallery-slot'));
   const count = /** @type {HTMLElement} */ (dialog.querySelector('[data-count]'));
   const search = /** @type {HTMLInputElement} */ (dialog.querySelector('[data-search]'));
@@ -172,15 +175,23 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     kept = null;
   };
 
+  // The folder listed, where it can be another than the one uploads go to.
+  /** @type {string|null} */
+  let listing = null;
+  const listed = () => listing ?? folder();
+  const title = dialog.querySelector('h2');
+
   const load = async () => {
     wait();
     let failed = '';
     try {
-      const res = await fetch(`/media?folder=${encodeURIComponent(folder())}&view=${view}&picker=1&fragment=grid`);
+      const chooser = browse ? '&folders=1' : '';
+      const res = await fetch(`/media?folder=${encodeURIComponent(listed())}&view=${view}&picker=1${chooser}&fragment=grid`);
       if (!res.ok) throw new Error(`The files could not be loaded (${res.status}).`);
       const markup = await res.text();
       kept = null;
       slot.setHTMLUnsafe(markup);
+      if (browse && title) title.textContent = `Choose from ${listed() || 'all folders'}`;
     } catch (err) {
       unwait();
       loaded = false;
@@ -196,6 +207,21 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
     const first = slot.querySelector('[aria-pressed="true"]');
     if (first) requestAnimationFrame(() => first.scrollIntoView({ block: 'center' }));
   };
+
+  // The Folder control arrives with the files (`folders=1`), so it is read
+  // from the slot each time.
+  if (browse) {
+    slot.addEventListener(
+      'change',
+      (event) => {
+        const select = target(event).closest('select[data-gallery-folder]');
+        if (!(select instanceof HTMLSelectElement)) return;
+        listing = select.value;
+        load();
+      },
+      { signal },
+    );
+  }
 
   wireTilePlayers(slot, signal);
   wireTileMenus(slot, signal, {
@@ -297,6 +323,9 @@ export function wireGallery({ dialog, folder, multiple, current, choose, signal 
       if (multiple) selected.add(data.key);
       else selected = new Set([data.key]);
     }
+    // What arrived is in the upload folder; show that one, or it is selected
+    // and nowhere to be seen.
+    listing = null;
     await load();
   };
 

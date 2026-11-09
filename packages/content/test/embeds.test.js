@@ -74,3 +74,15 @@ test('what a drawer is given is the text, unescaped once', () => {
   const html = render('![Tim & Liz "live"](news/x.jpg)');
   assert.equal(embeds(html, draw), '[image news/x.jpg | Tim & Liz "live" | ]\n');
 });
+
+test('kindOf reads a library file by its extension, and fileName names it', async () => {
+  const { kindOf, fileName } = await import('../embeds.js');
+  assert.equal(kindOf('news/a.jpg'), 'image');
+  assert.equal(kindOf('news/a.MP3'), 'audio');
+  assert.equal(kindOf('recording-samples/a.m4a'), 'audio');
+  assert.equal(kindOf('news/clip.mp4'), 'video');
+  assert.equal(kindOf('downloads/programme.pdf'), 'file');
+  assert.equal(kindOf('https://example.com/a.pdf?x=1'), 'file');
+  assert.equal(fileName('downloads/My%20Programme.pdf'), 'My Programme.pdf');
+  assert.equal(fileName('downloads/100%.pdf'), '100%.pdf', 'a bare percent sign is kept');
+});

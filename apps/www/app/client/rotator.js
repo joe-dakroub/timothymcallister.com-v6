@@ -150,13 +150,18 @@ export function rotator({ root, count, intervalMs, what, one, show, describe, mo
   }
   root.addEventListener("focusin", hold)
   // A video started inside stops the rotation for good, as Pause does: the
-  // next item would hide the player while it plays.
-  root.addEventListener("click", (event) => {
-    if (paused || !(event.target instanceof Element) || !event.target.closest(".video-facade")) return
+  // next item would hide the player while it plays. A YouTube facade is a
+  // click; a player of the site's own says `play`, which does not bubble.
+  const stop = () => {
+    if (paused) return
     paused = true
     paint()
     hold()
+  }
+  root.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest(".video-facade")) stop()
   })
+  root.addEventListener("play", stop, true)
   // After the focus has moved, so `activeElement` is where it went.
   root.addEventListener("focusout", () => setTimeout(hold))
   document.addEventListener("visibilitychange", hold)

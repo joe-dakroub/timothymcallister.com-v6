@@ -1,14 +1,17 @@
-// A news entry's body, with its pictures and videos drawn.
+// A news entry's body, with its pictures, videos, sounds and files drawn.
 //
-// The CMS writes a picture as markdown's `![alt](key "caption")` and a video as
-// a YouTube address alone on its line (`embeds` in `@tmc/content/embeds`). Here
-// a picture becomes a resized, lazy image in a `<figure>`, and a video the same
-// facade a concerto page's video highlights use: YouTube's still, served from
-// this site, and the player only once someone presses play.
+// The CMS writes a file from the media library as markdown's
+// `![description](key "caption")`, and a YouTube video as its address alone on
+// its line (`embeds` in `@tmc/content/embeds`). Here each library file is drawn
+// as what it is (`kindOf`): a picture a resized, lazy image; a sound or a
+// video the browser's own player, which fetches nothing until it is played;
+// a PDF a link to it. A YouTube video is the facade a concerto page's video
+// highlights use: YouTube's still, served from this site, and the player only
+// once someone presses play.
 
-import { embeds, escape } from '@tmc/content/embeds';
+import { embeds, escape, fileName, kindOf } from '@tmc/content/embeds';
 import { video, withStills } from './blocks.js';
-import { describeLinks, image, prose, smartypants, srcset } from './site.js';
+import { asset, describeLinks, image, prose, smartypants, srcset } from './site.js';
 
 // The news column is 38rem at most (`.page-news > .container`), so 760 is a 2x
 // screen at full width and 480 a phone.
@@ -37,7 +40,7 @@ export async function newsBody(source, title, { assets, eager = false } = {}) {
   const drawn = describeLinks(embeds(prose(source ?? ''), {
     // Only the first picture of the first entry can be in the first screen,
     // and a lazy image there is fetched late.
-    image: (picture) => figure(described(picture, assets), SIZES, eager && pictures++ === 0),
+    image: (picture) => figure(described(picture, assets), SIZES, eager && kindOf(picture.src) === 'image' && pictures++ === 0),
     // A marker for now: a video's still and its name are asked of YouTube, which
     // `embeds` cannot wait for.
     video: (id) => `<!--video:${ids.push(id) - 1}-->`,
@@ -92,8 +95,10 @@ export async function newsTeaser(source, title, { assets } = {}) {
   /** @type {{ picture?: import('@tmc/content/embeds').Picture, id?: string } | null} */
   let first = null;
   const text = embeds(prose(source ?? ''), {
+    // A picture or a video is shown; a sound or a file is not. A sound left
+    // playing in an item the rotator has moved past would go on unseen.
     image: (picture) => {
-      first ??= { picture };
+      if (kindOf(picture.src) === 'image' || kindOf(picture.src) === 'video') first ??= { picture };
       return '';
     },
     video: (id) => {
@@ -119,13 +124,35 @@ export async function newsTeaser(source, title, { assets } = {}) {
  */
 function figure({ src, alt, caption }, sizes = SIZES, eager = false) {
   if (!src) return '';
+  const cap = caption ? `<figcaption>${smartypants(escape(caption))}</figcaption>` : '';
+  const kind = kindOf(src);
+  // A player is named by its description, then its caption, then its file:
+  // a figure's caption names the figure, not the control inside it.
+  const name = escape(alt || caption || fileName(src));
+
+  if (kind === 'audio') {
+    return '<figure class="news-embed news-audio">'
+      + `<audio controls preload="none" src="${escape(asset(src))}" aria-label="${name}"></audio>`
+      + (cap || (alt ? `<figcaption>${smartypants(escape(alt))}</figcaption>` : ''))
+      + '</figure>';
+  }
+  if (kind === 'video') {
+    return '<figure class="news-embed news-clip">'
+      + `<video controls playsinline preload="none" src="${escape(asset(src))}" aria-label="${name}"></video>`
+      + cap + '</figure>';
+  }
+  if (kind === 'file') {
+    const type = (fileName(src).split('.').pop() ?? '').toUpperCase();
+    return `<p class="news-embed news-file"><a href="${escape(asset(src))}">${smartypants(name)}</a>`
+      + ` <span class="news-file-type">${escape(type)}</span></p>`;
+  }
+
   const set = srcset(src, WIDTHS, { fit: 'scale-down' });
   const img = `<img src="${escape(image(src, { width: 760, fit: 'scale-down' }))}"`
     + (set ? ` srcset="${escape(set)}" sizes="${sizes}"` : '')
     + ` alt="${escape(alt)}"${eager ? '' : ' loading="lazy"'} decoding="async">`;
   // The caption gets the pass the prose around it had: it is text, and a
   // quote in it should curl as one in the paragraph above does.
-  const cap = caption ? `<figcaption>${smartypants(escape(caption))}</figcaption>` : '';
   return `<figure class="news-embed news-image">${img}${cap}</figure>`;
 }
 

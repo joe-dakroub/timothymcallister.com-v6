@@ -18,6 +18,9 @@
     // and no sign there were more. The largest folder is well inside the biggest
     // size there is, and the line below says so when one is not.
     const picker = params.has('picker');
+    // A gallery that may list any folder (`browse` in `gallery.js`) asks for its
+    // Folder control with the files, since only this knows the folders.
+    const chooser = picker && params.has('folders');
     const size = picker ? PAGE_SIZES[PAGE_SIZES.length - 1] : pageSize(params.get('size'));
 
     const [all, objects, meta] = await Promise.all([folders(), listFolder(folder), assetMeta()]);
@@ -66,6 +69,7 @@
       // toggle button and its list row has a selection button. On the page
       // itself both are links to the asset page.
       picker,
+      chooser,
       folders: all,
       q: params.get('q') ?? '',
       view,
@@ -293,6 +297,13 @@
 
 <media-grid>
 <div id="grid" fragment class="media-gallery-body">
+  <label if="chooser" class="media-gallery-folder">
+    <span>Folder</span>
+    <select data-gallery-folder>
+      <option value="" selected="${folder === ''}">All folders</option>
+      <option each="f of folders" key="f" value="${f}" selected="${f === folder}">${f}</option>
+    </select>
+  </label>
   <p if="truncated" class="flash info">${truncated}. Narrow it with a folder.</p>
   <div if="!items.length" class="empty-state">No matching files.</div>
 

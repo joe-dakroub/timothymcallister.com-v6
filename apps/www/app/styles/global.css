@@ -5358,3 +5358,29 @@ html.recording-jump::view-transition-new(recording-index) {
   outline-offset: 4px;
   border-radius: var(--radius-sm);
 }
+
+/* A sound, a video or a PDF from the media library in a news entry
+   (`figure` in `lib/news.js`). The browser's own players, at the column's
+   width; a video holds a 16:9 box until it knows its own shape. */
+.news-embed > audio {
+  display: block;
+  inline-size: 100%;
+}
+.news-embed > video {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: auto 16 / 9;
+  background: var(--color-black);
+  border-radius: var(--radius-lg);
+}
+.news-file {
+  & .news-file-type {
+    margin-inline-start: var(--space-1);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--color-neutral-600);
+  }
+}

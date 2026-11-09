@@ -357,6 +357,19 @@ test("a news entry's pictures and videos are drawn, and the home page shows the 
     assert.match(plain.body, /alt="" loading="lazy"/, 'a second picture stays lazy, and an undescribed file stays decorative');
     assert.match(body, /loading="lazy"/, 'pictures are lazy unless the entry says it is first');
 
+    // A sound, a video and a PDF from the library are each drawn as what they
+    // are, and fetch nothing until they are played or followed.
+    const kinds = await newsBody(
+      '![Live at Hill](news/hill.mp3)\n\n![](news/clip.mp4 "Rehearsal")\n\n![Programme](downloads/programme.pdf)',
+      'T',
+    );
+    assert.match(kinds.body, /<figure class="news-embed news-audio"><audio controls preload="none" src="[^"]*news\/hill\.mp3" aria-label="Live at Hill"><\/audio><figcaption>Live at Hill<\/figcaption>/);
+    assert.match(kinds.body, /<video controls playsinline preload="none" src="[^"]*news\/clip\.mp4" aria-label="Rehearsal"><\/video><figcaption>Rehearsal<\/figcaption>/);
+    assert.match(kinds.body, /<p class="news-embed news-file"><a href="[^"]*downloads\/programme\.pdf">Programme<\/a> <span class="news-file-type">PDF<\/span><\/p>/);
+    assert.doesNotMatch(kinds.body, /<img/, 'none of them is drawn as a picture');
+    const sound = await newsTeaser('![x](news/hill.mp3)\n\nText.', 'T');
+    assert.equal(sound.media, '', 'the rotator shows no sound, which would play on unseen');
+
     // The rotator: the text without them, and the first one — the picture —
     // on its own.
     const teaser = await newsTeaser(source, 'Fuchs release');

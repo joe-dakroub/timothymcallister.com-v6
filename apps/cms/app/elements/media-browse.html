@@ -8,6 +8,8 @@
     folder: 'uploads',
     /** `btn` inside a media field, `btn-link` inside a file row. */
     buttonclass: 'btn',
+    /** `folders` offers every folder in the gallery; uploads still go to `folder`. */
+    browse: '',
   };
 
   export const prototype = {
@@ -34,6 +36,7 @@
         dialog,
         folder: () => this.folder,
         multiple: false,
+        browse: this.browse === 'folders',
         current: () => {
           const key = input()?.value.trim() ?? '';
           return key ? [key] : [];

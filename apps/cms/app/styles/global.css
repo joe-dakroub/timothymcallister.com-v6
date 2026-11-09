@@ -4375,3 +4375,21 @@ markdown-editor media-browse > button[command="show-modal"] {
     color: var(--text-muted);
   }
 }
+
+/* The folder a news body's gallery lists (`browse` in `gallery.js`): any
+   folder, while uploads still go to the news folder. */
+.media-gallery-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.md-preview .md-embed {
+  & audio,
+  & video {
+    display: block;
+    width: 100%;
+  }
+}
