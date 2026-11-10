@@ -1192,8 +1192,8 @@ body {
   padding-inline-start: var(--space-4);
 }
 
-/* "(coming YY/YY)" → small cyan badge so upcoming items announce
-   their season without competing with the composer name. */
+/* A trailing "(…)" in a menu title → small cyan badge, so "(26/27)" or
+   "(new!)" announces itself without competing with the composer name. */
 .nav-link .nav-tag {
   display: inline-block;
   margin-inline-start: var(--space-2);

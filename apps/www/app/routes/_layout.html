@@ -83,14 +83,16 @@
     const href = page.link_url || urlFor(page);
     const label = page.menu_title || page.title;
 
-    // A trailing "(coming 26/27)" becomes a season badge. Split here rather than
-    // in the markup: `${…}` cannot hold a template literal, and this needs two.
-    const season = /^(.+?)\s+\(coming\s+([^)]+)\)\s*$/i.exec(label);
+    // Trailing words in brackets become a badge: "(new!)", "(26/27)". A
+    // leading "coming" is dropped, so "(coming 26/27)" is the season alone.
+    // Split here rather than in the markup: `${…}` cannot hold a template
+    // literal, and this needs two.
+    const badge = /^(.+?)\s*\(\s*(?:coming\s+)?([^()]*?)\s*\)\s*$/i.exec(label);
 
     return {
       href,
-      label: season ? season[1] : label,
-      tag: season ? season[2] : '',
+      label: badge?.[2] ? badge[1] : label,
+      tag: badge?.[2] || '',
       // `null`, not `''`, so the attribute is dropped rather than left empty.
       target: page.link_url ? '_blank' : null,
       rel: page.link_url ? 'noopener' : null,

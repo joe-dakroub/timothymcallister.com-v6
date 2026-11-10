@@ -317,6 +317,15 @@ test('the menu marks the page you are on, and opens its group', () => {
   assert.deepEqual(current('/'), [], 'the home page is the wordmark, not a menu item');
 });
 
+test('words in brackets at the end of a menu title are a badge, whatever they say', () => {
+  const html = pages.get('/');
+  const tags = [...html.matchAll(/<small class="nav-tag">([^<]*)<\/small>/g)].map((m) => m[1]);
+  assert.ok(tags.length > 0, 'the menu has a badge');
+  assert.ok(tags.every((tag) => tag && !/^coming\b|[()]/i.test(tag)), tags.join(', '));
+  const labels = [...html.matchAll(/class="nav-link[^"]*"[^>]*>([^<]*)/g)].map((m) => m[1]);
+  assert.deepEqual(labels.filter((label) => /\)\s*$/.test(label)), [], 'no menu title keeps its brackets');
+});
+
 test('the recordings index has one cover for every recording, each a link to it', () => {
   const html = pages.get('/recordings/');
   const index = /<nav class="recording-index"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
