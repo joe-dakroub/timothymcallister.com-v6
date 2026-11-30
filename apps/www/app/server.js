@@ -26,8 +26,8 @@ export default function server(app) {
   // read only by Workers static assets; this site is served by the app, so it
   // was published as a download and every header in it was lost. They are set
   // here instead, on every response the app makes, as v5 wrote them — with
-  // `'inline-speculation-rules'`, which lets the layout's inline prerender
-  // rules run under a policy that otherwise refuses inline script, and without
+  // the hash of the layout's inline prerender rules, which lets them run under
+  // a policy that otherwise refuses inline script, and without
   // Cloudflare's Web Analytics hosts: its automatic setup is off, so nothing
   // loads the beacon or reports to it. September 2026 added what the Modern Web
   // Guidance security guide asks for: reports to `/reports`, a stricter policy

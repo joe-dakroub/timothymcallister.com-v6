@@ -1,6 +1,7 @@
 <script server>
   import { loadSnapshot, urlFor } from '@tmc/content/snapshot';
   import { db } from '../lib/db.js';
+  import { SPECULATION_RULES } from '../lib/headers.js';
   import { heroOf, pageAt } from '../lib/pages.js';
   import { figure } from '../lib/quotes.js';
   import { image, plain, prose, smartypants } from '../lib/site.js';
@@ -45,7 +46,8 @@
       hero: page ? hero(site, page) : null,
       year: new Date().getFullYear(),
       nav: menu(site, here),
-      speculation: speculation(site),
+      // The prerender rules, which the policy allows by their hash.
+      speculation: SPECULATION_RULES,
       social: site.socialLinks.map((link) => ({
         url: link.url,
         title: link.title,
@@ -101,18 +103,6 @@
       // `/biography` and no page was ever marked as the one you are on.
       current: !page.link_url && href.replace(/\/$/, '') === here.replace(/\/$/, '') ? 'page' : null,
     };
-  }
-
-  /**
-   * The prerender rules: every page the site publishes, at the URL it publishes
-   * it — `/applause/`, with the slash every link carries. `moderate` starts on
-   * hover or pointerdown, so a visitor who points at a link gets the page
-   * already run, and one who does not costs nothing. A page with `link_url` is
-   * off-site and not ours to prerender.
-   */
-  function speculation(site) {
-    const urls = [...site.pages.values()].filter((page) => !page.link_url).map((page) => urlFor(page)).sort();
-    return { prerender: [{ where: { or: urls.map((href) => ({ href_matches: href })) }, eagerness: 'moderate' }] };
   }
 
   /**

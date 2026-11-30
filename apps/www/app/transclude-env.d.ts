@@ -101,9 +101,17 @@ export type RootLayoutData = {
   speculation: {
     prerender: {
       where: {
-        or: {
-          href_matches: string;
-        }[];
+        and: ({
+          or: {
+            href_matches: string;
+          }[];
+          not?: undefined;
+        } | {
+          or?: undefined;
+          not: {
+            selector_matches: string;
+          };
+        })[];
       };
       eagerness: string;
     }[];
@@ -164,9 +172,17 @@ export type ApplauseContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -245,9 +261,17 @@ export type BiographyContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -327,9 +351,17 @@ export type ConcertoOfferingsIndexContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -411,9 +443,17 @@ export type ContactContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -492,9 +532,17 @@ export type NewsContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -573,9 +621,17 @@ export type PerformancesContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -659,9 +715,17 @@ export type PhotosInfoContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -740,9 +804,17 @@ export type PremieresContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -824,9 +896,17 @@ export type ProjectEncoreContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -906,9 +986,17 @@ export type RecordingsContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -988,9 +1076,17 @@ export type IndexContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -1095,9 +1191,17 @@ export type ConcertoOfferingsSlugContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -1199,9 +1303,17 @@ export type PathRestContext = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];
@@ -1282,9 +1394,17 @@ export type _404Context = {
     speculation: {
       prerender: {
         where: {
-          or: {
-            href_matches: string;
-          }[];
+          and: ({
+            or: {
+              href_matches: string;
+            }[];
+            not?: undefined;
+          } | {
+            or?: undefined;
+            not: {
+              selector_matches: string;
+            };
+          })[];
         };
         eagerness: string;
       }[];

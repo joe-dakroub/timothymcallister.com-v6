@@ -8,6 +8,7 @@ import { disposeLocalD1 } from '@tmc/content/d1-local';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { EXPECTED } from '../../../packages/importer/verify.js';
 
 const ROOT = 'dist/static';
@@ -147,7 +148,7 @@ test("the site sends v5's security headers, and no longer publishes _headers", a
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
   assert.match(res.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
-  assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self' 'inline-speculation-rules'/);
+  assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self' 'sha256-/);
   assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
   assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.match(res.headers.get('permissions-policy') ?? '', /^camera=\(\), microphone=\(\), geolocation=\(\), /);
@@ -234,11 +235,26 @@ test('a report is accepted and logged without its query', async () => {
 test('every page is prerendered from the URL its links use', () => {
   // The framework's rules matched `/applause`, and every link is `/applause/`,
   // so only `/` was ever prerendered.
+  // The rules name the shape of a page's URL — `/`, or a path ending in a
+  // slash — so every page the site publishes must have that shape.
+  for (const url of pages.keys()) {
+    assert.ok(url === '/' || /^\/[^?#]*\/$/.test(url), `${url} is not a URL the prerender rules match`);
+  }
+});
+
+test('the prerender rules run under the policy, by their hash', async () => {
+  // `'inline-speculation-rules'` let them run before, and Safari reported the
+  // keyword as an invalid source on every page. The rules are the same text on
+  // every page, so the policy names that text by its SHA-256.
+  const { app } = await import('@transclude/core/production');
+  const res = await app.request('https://timothymcallister.com/biography/');
+  const policy = res.headers.get('content-security-policy') ?? '';
+  assert.doesNotMatch(policy, /inline-speculation-rules/);
   for (const [url, html] of pages) {
-    const rules = JSON.parse(/<script type="speculationrules">([^<]*)<\/script>/.exec(html)?.[1] ?? 'null');
-    assert.ok(rules, `${url} has no speculation rules`);
-    const hrefs = rules.prerender[0].where.or.map((rule) => rule.href_matches);
-    assert.deepEqual(hrefs.sort(), [...pages.keys()].sort(), `${url} prerenders the pages the site publishes`);
+    const text = /<script type="speculationrules">([^<]*)<\/script>/.exec(html)?.[1];
+    assert.ok(text, `${url} has no speculation rules`);
+    const hash = createHash('sha256').update(text).digest('base64');
+    assert.ok(policy.includes(`'sha256-${hash}'`), `${url}: the policy does not allow its rules (sha256-${hash})`);
   }
 });
 

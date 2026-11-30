@@ -5,6 +5,39 @@
 // the second copy each bundle holds is harmless.
 
 /**
+ * The prerender rules the layout writes into every page, as a `<script
+ * type="speculationrules">`. Every page the site publishes is a path ending in
+ * a slash, so the rules name that shape rather than listing the pages: then
+ * the text is the same on every page and in every build, and the policy can
+ * allow it by its hash. `'inline-speculation-rules'` allowed it before, and
+ * Safari, which runs no speculation rules, reports that keyword as an invalid
+ * source on every page. A link with a query — a year on /performances/ — is
+ * left out: it is the same page.
+ *
+ * `moderate` starts on hover or pointerdown, so a visitor who points at a link
+ * gets the page already run, and one who does not costs nothing.
+ */
+export const SPECULATION_RULES = {
+  prerender: [{
+    where: {
+      and: [
+        { or: [{ href_matches: '/' }, { href_matches: '/*/' }] },
+        { not: { selector_matches: 'a[href*="?"]' } },
+      ],
+    },
+    eagerness: 'moderate',
+  }],
+};
+
+/**
+ * The SHA-256 of `SPECULATION_RULES` as the layout writes them, which is
+ * `JSON.stringify` of the object. `test/site.test.js` hashes the script in
+ * every built page against this, so a change to the rules that leaves this
+ * behind fails there rather than in a browser that refuses to run them.
+ */
+const SPECULATION_HASH = "'sha256-CUx0Gi5UxhwfWpcg8cGN3ZW52kEay4Q8cvIuJxg/130='";
+
+/**
  * The policy, as a list of directives. The enforced one is v5's with the
  * reporting added; the report-only one is where it is going, sent beside it so
  * the reports say what a stricter policy would break before it breaks it.
@@ -13,7 +46,7 @@ const ENFORCED = [
   "default-src 'self'",
   // `'report-sample'` puts the first characters of a refused script in the
   // report, which is what tells an injection from a browser extension.
-  "script-src 'self' 'inline-speculation-rules' 'wasm-unsafe-eval' https://maps.googleapis.com 'report-sample'",
+  `script-src 'self' ${SPECULATION_HASH} 'wasm-unsafe-eval' https://maps.googleapis.com 'report-sample'`,
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
