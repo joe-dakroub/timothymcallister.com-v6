@@ -47,6 +47,23 @@
     return slot[PLACES];
   };
 
+  /**
+   * Focus `box`, asking again each frame until it takes the focus or half a
+   * second has gone. Whether it took it.
+   *
+   * @param {HTMLElement} box
+   * @returns {Promise<boolean>}
+   */
+  const focusSoon = async (box) => {
+    const until = performance.now() + 500;
+    for (;;) {
+      box.focus();
+      if (box.matches(':focus-within') || document.activeElement === box) return true;
+      if (performance.now() > until || !box.isConnected) return false;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  };
+
   export const prototype = {
     // Venue search for a performance.
     //
@@ -166,9 +183,16 @@
         // focused input first sent focus to `<body>`: a Tab into the venue
         // landed nowhere, and the next Tab started from the top of the page.
         // If the box will not take the focus, the input stays the control.
+        //
+        // Google's element builds its own input a frame after it is attached,
+        // and a `focus()` before then lands nowhere. One try, straight after
+        // `append`, failed every time from November 2026: the box was removed
+        // and the editor got a plain text field that saved a venue with no
+        // coordinates. So it is asked again each frame, for half a second.
         if (document.activeElement === location) {
-          box.focus();
-          if (!box.matches(':focus-within') && document.activeElement !== box) {
+          const focused = await focusSoon(box);
+          if (signal.aborted) return;
+          if (!focused) {
             box.remove();
             box = null;
             return;
