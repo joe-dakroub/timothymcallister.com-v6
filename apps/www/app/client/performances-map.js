@@ -124,10 +124,20 @@ function articleForVenue(lat, lng) {
   return items[items.length - 1] ?? null
 }
 
-function openInfoForArticle(article, marker) {
-  if (!article || !marker) return
+// Mark one row as the selected one and bring it into view. Scrolling $list
+// (not the article itself) keeps the page scroll position unchanged. Subtract
+// the scroll-padding so the row's eyebrow isn't shaved at the top.
+function markRow(article) {
+  if (!article || !$list) return
   for (const el of $list.querySelectorAll("article.active")) el.classList.remove("active")
   article.classList.add("active")
+  const li = article.closest("li") ?? article
+  const padTop = parseFloat(getComputedStyle($list).scrollPaddingBlockStart) || 0
+  $list.scrollTo({ top: li.offsetTop - $list.offsetTop - padTop, behavior: "instant" })
+}
+
+function openInfoForArticle(article, marker) {
+  if (!article || !marker) return
 
   // Capture the originally-focused element so we can return focus to it
   // if Google's auto-focus pulls it into the bubble.
@@ -135,14 +145,7 @@ function openInfoForArticle(article, marker) {
     ? document.activeElement
     : null
 
-  // Bring the matching sidebar row into view. Scrolling $list (not the
-  // article itself) keeps the page scroll position unchanged. Subtract
-  // the scroll-padding so the row's eyebrow isn't shaved at the top.
-  if ($list) {
-    const li = article.closest("li") ?? article
-    const padTop = parseFloat(getComputedStyle($list).scrollPaddingBlockStart) || 0
-    $list.scrollTo({ top: li.offsetTop - $list.offsetTop - padTop, behavior: "instant" })
-  }
+  markRow(article)
 
   // Clone, then reveal fields the list view keeps hidden (description,
   // event/ticket links). Pass the DOM node directly to setContent — no
@@ -227,11 +230,18 @@ function setMapVisible(visible) {
   $map.hidden = !visible
 }
 
+// Today in Detroit, as YYYY-MM-DD — the date the site's "upcoming" is
+// measured from (`siteToday()` at build). UTC had rolled a 9pm concert in
+// Detroit over to tomorrow, so the evening's own concert was passed over.
+function siteToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Detroit" }).format(new Date())
+}
+
 // Auto-select the next-closest event in the current year only.
 function findCurrentOrNextArticle() {
   if (!$list) return null
-  if (currentYear() !== String(new Date().getFullYear())) return null
-  const today = new Date().toISOString().slice(0, 10)
+  const today = siteToday()
+  if (currentYear() !== today.slice(0, 4)) return null
   const items = Array.from($list.querySelectorAll("article[data-slug]:not([hidden])"))
   let best = null
   let bestDate = ""
@@ -267,8 +277,11 @@ function renderMarkers(year) {
       map: googleMap,
       title: group[0].venue,
       content: buildMarkerIcon(group[0].venue),
+      gmpClickable: true,
     })
-    marker.addListener("gmp-click", () => {
+    // `addEventListener`, not `addListener`: Google warns on every marker
+    // that a `gmp-` event is a DOM event now.
+    marker.addEventListener("gmp-click", () => {
       const article = articleForVenue(lat, lng)
       openInfoForArticle(article, marker)
       scrollPerformancesIntoView()
@@ -318,16 +331,28 @@ function keepChipVisible(chip) {
   strip.scrollTo({ left: Math.max(0, target), behavior: smooth() })
 }
 
+// The marker an article sits under, or null: before the map loads, or for a
+// concert saved with no coordinates.
+function markerFor(article) {
+  const lat = parseFloat(article.dataset.lat ?? "")
+  const lng = parseFloat(article.dataset.lng ?? "")
+  if (Number.isNaN(lat) || Number.isNaN(lng)) return null
+  return markersByVenueKey.get(`${lat.toFixed(6)},${lng.toFixed(6)}`) ?? null
+}
+
+// Select the current or next concert. Its row is marked whether or not it has
+// a place; the bubble opens only when it has a marker. A concert with no
+// coordinates used to stop the selection there, so the home page showed
+// nothing selected while the next two concerts had none.
 function selectCurrentOrNext() {
   const article = findCurrentOrNextArticle()
   if (!article) return
-  const lat = parseFloat(article.dataset.lat)
-  const lng = parseFloat(article.dataset.lng)
-  if (Number.isNaN(lat) || Number.isNaN(lng)) return
-  const marker = markersByVenueKey.get(`${lat.toFixed(6)},${lng.toFixed(6)}`)
-  if (!marker) return
-  openInfoForArticle(article, marker)
-  // openInfoForArticle now handles scrolling the sidebar.
+  const marker = markerFor(article)
+  if (marker) openInfoForArticle(article, marker)
+  else {
+    infoWindow?.close()
+    markRow(article)
+  }
 }
 
 async function initMap() {
@@ -450,10 +475,7 @@ if ($list) {
   $list.addEventListener("click", (event) => {
     const article = event.target.closest("article[data-slug]")
     if (!article) return
-    const lat = parseFloat(article.dataset.lat ?? "")
-    const lng = parseFloat(article.dataset.lng ?? "")
-    if (Number.isNaN(lat) || Number.isNaN(lng)) return
-    const marker = markersByVenueKey.get(`${lat.toFixed(6)},${lng.toFixed(6)}`)
+    const marker = markerFor(article)
     if (!marker) return
     event.preventDefault()
     openInfoForArticle(article, marker)
@@ -525,6 +547,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Filter the sidebar immediately, before Maps loads, so users see
   // the current year's events even on a viewer without a Maps key.
   syncSidebarToYear({ scroll: yearWasExplicit() })
+  // And mark the current or next concert now; the map opens its bubble later.
+  markRow(findCurrentOrNextArticle())
 
   // Maps after the hero, not beside it. Loading ~150 KB of Maps script with
   // the page took the bandwidth the hero photo needed: the largest paint on
